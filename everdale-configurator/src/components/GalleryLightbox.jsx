@@ -5,13 +5,14 @@ import { Box, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react
 export default function GalleryLightbox({
   images,
   activeIndex,
-  activeVariant,
+  config,
   onChangeIndex,
   onClose,
   onInspectIn3D,
 }) {
   const [zoomed, setZoomed] = useState(false);
   const touchStartX = useRef(null);
+  const shellRef = useRef(null);
 
   const activeImage = images[activeIndex] || images[0];
 
@@ -26,17 +27,33 @@ export default function GalleryLightbox({
   };
 
   useEffect(() => {
+    const previousFocus = document.activeElement;
+    shellRef.current?.focus?.({ preventScroll: true });
+
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowLeft') handlePrev();
       else if (e.key === 'ArrowRight') handleNext();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (previousFocus && typeof previousFocus.focus === 'function') {
+        try {
+          previousFocus.focus({ preventScroll: true });
+        } catch {
+          // ignore
+        }
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, images.length]);
 
   if (!activeImage) return null;
+
+  const isMismatch =
+    (activeImage.referenceFinishId && activeImage.referenceFinishId !== config?.finish) ||
+    (activeImage.variantId && activeImage.variantId !== config?.width);
 
   return createPortal(
     <div
@@ -47,6 +64,8 @@ export default function GalleryLightbox({
       onClick={onClose}
     >
       <div
+        ref={shellRef}
+        tabIndex={-1}
         className="gallery-lightbox-shell"
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => {
@@ -65,8 +84,9 @@ export default function GalleryLightbox({
         <div className="gallery-lightbox-topbar">
           <div className="gallery-lightbox-meta">
             <span className="gallery-source-pill">
-              {activeImage.sourceLabel}
-              {activeVariant && activeVariant.id !== '31' ? ' · Shown in 31″ Reference' : ''}
+              {isMismatch
+                ? `Reference image: ${activeImage.referenceFinishName || ''}, ${activeImage.referenceSizeLabel || ''}. Your selected options appear in 3D view.`
+                : activeImage.sourceLabel}
             </span>
             <span className="gallery-lightbox-title">{activeImage.title}</span>
             <span className="gallery-lightbox-count">
@@ -85,7 +105,7 @@ export default function GalleryLightbox({
                 }}
               >
                 <Box size={15} />
-                <span>Inspect in Live 3D</span>
+                <span>View your design in 3D</span>
               </button>
             )}
             <button
@@ -95,13 +115,13 @@ export default function GalleryLightbox({
               aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
             >
               {zoomed ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
-              <span>{zoomed ? '1× Fit' : '2× Zoom'}</span>
+              <span>{zoomed ? '1× fit' : '2× zoom'}</span>
             </button>
             <button
               type="button"
               className="lightbox-close-btn"
               onClick={onClose}
-              aria-label="Close gallery lightbox"
+              aria-label="Close"
             >
               <X size={18} />
             </button>
@@ -123,7 +143,7 @@ export default function GalleryLightbox({
           <div className={`gallery-lightbox-img-wrap ${zoomed ? 'zoomed' : ''}`}>
             <img
               src={activeImage.path}
-              alt={activeImage.caption || activeImage.title}
+              alt={`${activeImage.title} — ${activeImage.referenceFinishName || ''}, ${activeImage.referenceSizeLabel || ''}`}
               onClick={() => setZoomed((z) => !z)}
               onError={(e) => {
                 if (activeImage.fallbackPath && e.currentTarget.src !== activeImage.fallbackPath) {
@@ -147,7 +167,7 @@ export default function GalleryLightbox({
 
         <div className="gallery-lightbox-footer">
           <p className="gallery-lightbox-caption">{activeImage.caption}</p>
-          <div className="gallery-lightbox-thumbs" role="tablist" aria-label="Lightbox thumbnails">
+          <div className="gallery-lightbox-thumbs" role="tablist" aria-label="Photo thumbnails">
             {images.map((img, idx) => (
               <button
                 key={img.id}
@@ -160,7 +180,7 @@ export default function GalleryLightbox({
                   onChangeIndex(idx);
                 }}
               >
-                <img src={img.path} alt={img.title} loading="lazy" />
+                <img src={img.path} alt={img.title} />
               </button>
             ))}
           </div>

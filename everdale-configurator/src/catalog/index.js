@@ -38,7 +38,12 @@ import {
   OPTION_GROUPS,
 } from './options.js';
 import { validateConfiguration, isConfigurationCustomized } from './compatibility.js';
-import { ASSET_REGISTRY, getModelForVariant, getRendersForProduct } from './assets.js';
+import {
+  ASSET_REGISTRY,
+  getModelForVariant,
+  getRendersForProduct,
+  getSpecSheetForVariant,
+} from './assets.js';
 import { PricingService } from './pricing.js';
 import { CommerceEligibilityService } from './eligibility.js';
 
@@ -85,6 +90,10 @@ export class CatalogService {
 
   static getRenders(productId, variantId = null) {
     return getRendersForProduct(productId, variantId);
+  }
+
+  static getSpecSheet(productId, variantId) {
+    return getSpecSheetForVariant(productId, variantId);
   }
 
   static getVariantHighlights(product, variant) {
@@ -136,6 +145,7 @@ export {
   ASSET_REGISTRY,
   getModelForVariant,
   getRendersForProduct,
+  getSpecSheetForVariant,
   getVariantHighlights,
   PricingService,
   CommerceEligibilityService,

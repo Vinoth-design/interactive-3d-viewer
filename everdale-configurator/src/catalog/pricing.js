@@ -49,13 +49,10 @@ export class PricingService {
     const finishCharge =
       isRoslin && product?.standardFinishes?.includes(finish.id) ? 0 : finish.priceDelta || 0;
 
-    const subtotal = roundCents(
-      effectiveBasePrice +
-        finishCharge +
-        hardwareCharge +
-        countertopCharge +
-        faucetCharge
+    const upgradePrice = roundCents(
+      finishCharge + hardwareCharge + countertopCharge + faucetCharge
     );
+    const subtotal = roundCents(effectiveBasePrice + upgradePrice);
 
     const rebateRate = options.rebateRate !== undefined ? options.rebateRate : BRAND_CONFIG.rebateRate;
     const rebateValue = roundCents(subtotal * rebateRate);
@@ -67,29 +64,32 @@ export class PricingService {
       currencySymbol: BRAND_CONFIG.currencySymbol,
       purchaseMode: isSeries ? 'series' : 'combo',
       basePrice: effectiveBasePrice,
+      upgradePrice,
       subtotal,
       rebateRate,
       rebateValue,
+      verifiedDiscount: rebateValue,
       afterRebate,
+      total: afterRebate,
       isQuoteOnly: options.isQuoteOnly || false,
       breakdown: [
         {
           id: 'base-carcass',
           label: isSeries
-            ? `${seriesBrand} ${widthOpt.baseWidthIn}″ Cabinet Series (${finish.name})`
-            : `${seriesBrand} ${widthOpt.label} Combo (${finish.name})`,
+            ? `${seriesBrand} ${widthOpt.baseWidthIn}″ Cabinet (${finish.name})`
+            : `${seriesBrand} ${widthOpt.shortWidthLabel || widthOpt.label} Base (${finish.name})`,
           amount: roundCents(effectiveBasePrice + finishCharge),
         },
         !isSeries && hardwareCharge > 0
           ? { id: 'hardware-upgrade', label: `Hardware: ${hardware.name}`, amount: hardwareCharge }
           : null,
         !isSeries && countertopCharge > 0
-          ? { id: 'countertop-upgrade', label: `Countertop: ${countertop.name}`, amount: countertopCharge }
+          ? { id: 'countertop-upgrade', label: `Top: ${countertop.name}`, amount: countertopCharge }
           : null,
         !isSeries && faucetCharge > 0
           ? {
               id: 'faucet-package',
-              label: widthOpt.basinCount === 2 ? `${faucet.name} (Dual Set)` : faucet.name,
+              label: widthOpt.basinCount === 2 ? `${faucet.name} (×2)` : faucet.name,
               amount: faucetCharge,
             }
           : null,

@@ -13,28 +13,22 @@ export default function Header({
   activeView = 'collection',
   config,
   activeVariant,
-  cartCount,
-  isSaved,
+  cartCount = 0,
+  savedCount = 0,
   onOpenCollection,
   onOpenCart,
+  onOpenSaved,
   onOpenHelp,
   onOpenScan,
-  onToggleSave,
 }) {
   const product = CatalogService.getProduct(config?.product || 'everdale-vanity');
   const variant = activeVariant || CatalogService.getVariant(config?.width || '31', product?.id);
   const isSeries = (product?.sellingCategory || config?.purchaseMode) === 'series';
-  const isRoslin = product?.id === 'roslin-series';
-  const shortBrand = isRoslin ? 'St. Paul® Roslin' : 'Everdale';
 
   const dynamicTitle =
     activeView === 'collection'
-      ? 'Vanity Collection'
-      : variant
-        ? isSeries
-          ? `${shortBrand} ${variant.baseWidthIn}″ Cabinet Series`
-          : `${shortBrand} ${variant.label} ${variant.basinCount === 2 ? 'Double' : 'Single'} Vanity`
-        : product?.name || 'Everdale Bathroom Vanity';
+      ? 'Bathroom vanities'
+      : variant?.name || product?.name || 'Everdale Vanity with Top';
 
   return (
     <header className="app-header">
@@ -43,11 +37,11 @@ export default function Header({
           type="button"
           className={`header-nav-pill ${activeView === 'collection' ? 'active' : ''}`}
           onClick={onOpenCollection}
-          title="Browse all vanity collections"
-          aria-label="Browse all vanity collections"
+          title="Browse bathroom vanities"
+          aria-label="Vanities collection"
         >
           {activeView === 'pdp' ? <ArrowLeft size={14} /> : <LayoutGrid size={14} />}
-          <span>Collection</span>
+          <span>Vanities</span>
         </button>
 
         <div className="header-brand-lockup header-hide-mobile">
@@ -56,7 +50,7 @@ export default function Header({
             <>
               <span className="header-series-divider">·</span>
               <span className="header-series-label">
-                {isSeries ? 'Series' : 'Combo'}
+                {isSeries ? 'Cabinet only' : 'Vanity with top'}
               </span>
             </>
           )}
@@ -66,11 +60,11 @@ export default function Header({
           type="button"
           className="header-outline-btn header-sku-trigger"
           onClick={onOpenScan}
-          title="Load variant configuration by showroom SKU"
-          aria-label="Lookup showroom SKU"
+          title="Find a vanity by SKU or width"
+          aria-label="Find by SKU"
         >
           <QrCode size={14} />
-          <span className="sku-btn-desktop">SKU Lookup</span>
+          <span className="sku-btn-desktop">Find by SKU</span>
           <span className="sku-btn-mobile">SKU</span>
         </button>
       </div>
@@ -83,27 +77,27 @@ export default function Header({
       </div>
 
       <div className="header-right">
-        {activeView === 'pdp' && (
-          <button
-            type="button"
-            className={`header-link-btn header-hide-mobile ${isSaved ? 'saved-active' : ''}`}
-            onClick={onToggleSave}
-            aria-pressed={isSaved}
-            title={isSaved ? 'Configuration saved' : 'Save configuration'}
-          >
-            <Bookmark size={15} fill={isSaved ? 'currentColor' : 'none'} />
-            <span>{isSaved ? 'Saved' : 'Save'}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="header-outline-btn"
+          onClick={onOpenSaved}
+          aria-label={`Saved designs (${savedCount})`}
+          title="Saved designs"
+        >
+          <Bookmark size={15} />
+          <span className="header-hide-mobile">Saved designs</span>
+          {savedCount > 0 && <span className="cart-badge-pill">{savedCount}</span>}
+        </button>
 
         <button
           type="button"
           className="header-outline-btn"
           onClick={onOpenCart}
-          aria-label="Open project bag and quote summary"
+          aria-label={`Your project (${cartCount})`}
+          title="Your project"
         >
           <ShoppingBag size={15} />
-          <span className="header-hide-mobile">Bag</span>
+          <span className="header-hide-mobile">Project bag</span>
           {cartCount > 0 && <span className="cart-badge-pill">{cartCount}</span>}
         </button>
 
@@ -111,10 +105,11 @@ export default function Header({
           type="button"
           className="header-link-btn"
           onClick={onOpenHelp}
-          aria-label="Viewer guide and controls"
+          aria-label="Help"
+          title="Help"
         >
           <HelpCircle size={16} />
-          <span className="header-hide-mobile">Guide</span>
+          <span className="header-hide-mobile">Help</span>
         </button>
       </div>
     </header>

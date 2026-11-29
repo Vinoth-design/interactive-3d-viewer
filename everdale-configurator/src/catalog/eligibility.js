@@ -43,7 +43,7 @@ export class CommerceEligibilityService {
         isCustomized,
         channel: 'quickship',
         leadTimeWeeks: config?.purchaseMode === 'series' ? '2–4 weeks' : '3–5 weeks',
-        ctaLabel: 'REQUEST QUOTE',
+        ctaLabel: 'Review quote request',
         depositPercentage: 50,
       };
     }
@@ -56,7 +56,7 @@ export class CommerceEligibilityService {
       isCustomized: false,
       channel: 'in-stock',
       leadTimeWeeks: 'Immediate',
-      ctaLabel: isDirectPurchase ? 'ADD TO CART' : 'REQUEST QUOTE',
+      ctaLabel: isDirectPurchase ? 'Add to project' : 'Review quote request',
       depositPercentage: 100,
     };
   }

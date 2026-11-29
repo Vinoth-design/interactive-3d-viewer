@@ -34,9 +34,15 @@ export const COMPATIBILITY_RULES = [
   },
   {
     id: 'RULE_COUNTERTOP_SERIES_ONLY',
-    description: 'Countertop "none" is permitted only in Series (cabinet-only) preview mode.',
+    description: 'Countertop "none" is permitted only in Cabinet only preview mode.',
     check: (config) => config.countertop !== 'none' || config.purchaseMode === 'series',
     resolve: (config) => ({ ...config, countertop: 'white-engineered-stone' }),
+  },
+  {
+    id: 'RULE_NO_TOP_NO_BACKSPLASH',
+    description: 'When no top is selected, backsplash must be cleared consistently.',
+    check: (config) => config.countertop !== 'none' || config.backsplash === 'none',
+    resolve: (config) => ({ ...config, backsplash: 'none' }),
   },
   {
     id: 'RULE_MIRROR_FRAME_TYPE',

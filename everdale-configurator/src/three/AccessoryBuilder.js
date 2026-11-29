@@ -35,11 +35,13 @@ export class AccessoryBuilder {
       envMapIntensity: 1.15,
     });
 
-    this.mirrorGlassMat = new THREE.MeshStandardMaterial({
-      color: '#e6edf1',
-      metalness: 0.94,
-      roughness: 0.04,
-      envMapIntensity: 1.1,
+    this.mirrorGlassMat = new THREE.MeshPhysicalMaterial({
+      color: '#dfe8ec',
+      metalness: 0.96,
+      roughness: 0.025,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 0.92,
     });
 
     this.mirrorFrameMat = new THREE.MeshStandardMaterial({

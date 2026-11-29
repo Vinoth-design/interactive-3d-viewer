@@ -125,15 +125,19 @@ export class BathroomRoomBuilder {
   _buildRoomShell() {
     // 1. Floor plane at Y = 0
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(10.0, 8.0), this.floorMat);
+    floor.name = 'Room_Floor';
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, 0, 2.4);
     floor.receiveShadow = true;
+    this.floorMesh = floor;
     this.root.add(floor);
 
     // 2. Back wall cleanly behind vanity/backsplash (Z = -0.244 m)
     const backWall = new THREE.Mesh(new THREE.PlaneGeometry(10.0, 4.4), this.wallMat);
+    backWall.name = 'Room_Back_Wall';
     backWall.position.set(0, 2.2, -0.244);
     backWall.receiveShadow = true;
+    this.wallMesh = backWall;
     this.root.add(backWall);
 
     // 3. Baseboard trim along back wall
@@ -144,9 +148,21 @@ export class BathroomRoomBuilder {
       envMapIntensity: 0.45,
     });
     const baseboard = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.102, 0.014), baseboardMat);
+    baseboard.name = 'Room_Baseboard';
     baseboard.position.set(0, 0.051, -0.247);
     baseboard.receiveShadow = true;
+    this.baseboardMesh = baseboard;
     this.root.add(baseboard);
+
+    // 3b. Neutral ShadowCatcher floor disc for calm studio Product view
+    const studioFloorMat = new THREE.ShadowMaterial({ opacity: 0.14 });
+    const studioFloor = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48), studioFloorMat);
+    studioFloor.rotation.x = -Math.PI / 2;
+    studioFloor.position.set(0, 0.0005, 0.2);
+    studioFloor.receiveShadow = true;
+    studioFloor.visible = false;
+    this.studioShadowPlane = studioFloor;
+    this.root.add(studioFloor);
 
     // 4. Soft grounded contact shadow beneath cabinet legs
     const shadowCanvas = document.createElement('canvas');
@@ -650,7 +666,13 @@ export class BathroomRoomBuilder {
       this.sconceMetalMat.roughness = hardwareSpec.roughness;
     }
 
-    const showProps = Boolean(config.showProps);
+    const isProductView = config.sceneMode === 'product';
+    if (this.floorMesh) this.floorMesh.visible = !isProductView;
+    if (this.wallMesh) this.wallMesh.visible = !isProductView;
+    if (this.baseboardMesh) this.baseboardMesh.visible = !isProductView;
+    if (this.studioShadowPlane) this.studioShadowPlane.visible = isProductView;
+
+    const showProps = Boolean(config.showProps) && !isProductView;
     this.propsGroup.visible = showProps && !isRoslin;
     this.roslinPropsGroup.visible = showProps && isRoslin;
     if (isRoslin) {

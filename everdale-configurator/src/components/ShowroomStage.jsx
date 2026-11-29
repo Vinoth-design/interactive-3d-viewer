@@ -1,6 +1,6 @@
 import React, { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Box, ChevronLeft, ChevronRight, Image as ImageIcon, Maximize2, Sparkles } from 'lucide-react';
-import { CatalogService } from '../catalog/index';
+import { CABINET_FINISHES, CatalogService } from '../catalog/index';
 import Viewport3D from './Viewport3D';
 import GalleryLightbox from './GalleryLightbox';
 
@@ -42,7 +42,9 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
     },
   }));
 
-  const activeImage = galleryImages[selectedIdx] || galleryImages[0];
+  const safeIdx = selectedIdx < galleryImages.length ? selectedIdx : 0;
+  const activeImage = galleryImages[safeIdx] || galleryImages[0];
+  const selectedFinish = CABINET_FINISHES.find((f) => f.id === config?.finish);
 
   const handleInspectAngleIn3D = (img) => {
     setMode('3d');
@@ -59,10 +61,16 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
     setSelectedIdx((prev) => (prev + 1) % galleryImages.length);
   };
 
+  const showReferenceNotice = Boolean(
+    activeImage &&
+      ((activeImage.referenceFinishId && activeImage.referenceFinishId !== config?.finish) ||
+        (activeImage.variantId && activeImage.variantId !== config?.width))
+  );
+
   return (
-    <section className="showroom-column" aria-label="Product Showroom and Gallery">
+    <section className="showroom-column" aria-label="Product viewer and photos">
       <div ref={stageContainerRef} className="showroom-hero-stage">
-        <div className="stage-mode-toggle" role="tablist" aria-label="Showroom view mode">
+        <div className="stage-mode-toggle" role="tablist" aria-label="View mode">
           <button
             type="button"
             role="tab"
@@ -71,7 +79,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
             onClick={() => setMode('3d')}
           >
             <Box size={14} />
-            <span>Interactive 3D</span>
+            <span>3D view</span>
           </button>
           <button
             type="button"
@@ -81,7 +89,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
             onClick={() => setMode('gallery')}
           >
             <ImageIcon size={14} />
-            <span>Studio &amp; Lifestyle ({galleryImages.length})</span>
+            <span>Photos ({galleryImages.length})</span>
           </button>
         </div>
 
@@ -97,6 +105,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
           onOpenSceneSettings={onOpenSceneSettings}
           onOpenShare={onOpenShare}
           onOpenAR={onOpenAR}
+          onSwitchToPhotos={() => setMode('gallery')}
           onShowToast={onShowToast}
           fullscreenTargetRef={stageContainerRef}
         />
@@ -119,7 +128,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
           >
             <img
               src={activeImage.path}
-              alt={activeImage.caption || activeImage.title}
+              alt={`${activeImage.title} — ${activeImage.referenceFinishName || ''}, ${activeImage.referenceSizeLabel || ''}`}
               className="gallery-stage-img"
               loading="eager"
               onClick={() => setLightboxOpen(true)}
@@ -133,12 +142,11 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
             <div className="gallery-stage-overlay-top">
               <div className="gallery-source-badge">
                 <Sparkles size={12} />
-                <span>{activeImage.sourceLabel}</span>
-                {config.width !== (config.product === 'roslin-series' ? '30' : '31') && (
-                  <span className="gallery-ref-tag">
-                    {' '}· Shown in {config.product === 'roslin-series' ? '30″' : '31″'} Reference
-                  </span>
-                )}
+                <span>
+                  {showReferenceNotice
+                    ? `Reference image: ${activeImage.referenceFinishName || 'Standard'}, ${activeImage.referenceSizeLabel || ''}. Your selected options appear in 3D view.`
+                    : `${activeImage.sourceLabel} · ${activeImage.referenceFinishName || selectedFinish?.name || ''}, ${activeImage.referenceSizeLabel || activeVariant?.shortWidthLabel || ''}`}
+                </span>
               </div>
 
               <div className="gallery-stage-actions">
@@ -148,13 +156,13 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
                   onClick={() => handleInspectAngleIn3D(activeImage)}
                 >
                   <Box size={14} />
-                  <span>Inspect in Live 3D ({activeVariant?.label || '31″'})</span>
+                  <span>View your design in 3D</span>
                 </button>
                 <button
                   type="button"
                   className="gallery-pill-action"
                   onClick={() => setLightboxOpen(true)}
-                  aria-label="Open fullscreen image lightbox"
+                  aria-label="Enlarge image"
                   title="Enlarge image"
                 >
                   <Maximize2 size={14} />
@@ -168,7 +176,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
                   type="button"
                   className="gallery-arrow-btn left"
                   onClick={handlePrevImage}
-                  aria-label="Previous gallery image"
+                  aria-label="Previous image"
                 >
                   <ChevronLeft size={20} />
                 </button>
@@ -176,7 +184,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
                   type="button"
                   className="gallery-arrow-btn right"
                   onClick={handleNextImage}
-                  aria-label="Next gallery image"
+                  aria-label="Next image"
                 >
                   <ChevronRight size={20} />
                 </button>
@@ -189,7 +197,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
                 <span>{activeImage.caption}</span>
               </div>
               <span className="gallery-counter">
-                {selectedIdx + 1} / {galleryImages.length}
+                {safeIdx + 1} / {galleryImages.length}
               </span>
             </div>
           </div>
@@ -199,8 +207,8 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
       {lightboxOpen && (
         <GalleryLightbox
           images={galleryImages}
-          activeIndex={selectedIdx}
-          activeVariant={activeVariant}
+          activeIndex={safeIdx}
+          config={config}
           onChangeIndex={setSelectedIdx}
           onClose={() => setLightboxOpen(false)}
           onInspectIn3D={handleInspectAngleIn3D}

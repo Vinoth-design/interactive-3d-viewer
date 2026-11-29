@@ -16,6 +16,8 @@ import {
   validateConfiguration,
   DEFAULT_CONFIG,
 } from '../everdale-configurator/src/catalog/index.js';
+import { mmToInches, formatDimensionFromMm } from '../everdale-configurator/src/utils/dimensions.js';
+import { buildConfigSignature } from '../everdale-configurator/src/utils/configSignature.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -107,9 +109,11 @@ assert(seriesProductTest.config.purchaseMode === 'series', 'Product category der
 // 6. Pricing Service (Combo, Series & $0 Mirror Visual-Only Rule)
 console.log('\n[6] Testing Pricing Service...');
 const base31Price = PricingService.calculatePrice(DEFAULT_CONFIG);
+assert(base31Price.basePrice === 799.0 && base31Price.upgradePrice === 89.0, `31" base ($799) + upgrades ($89) broken out cleanly`);
 assert(base31Price.subtotal === 888.0, `31" Combo Default ($799 + $89 faucet + $0 mirror) is $888.00 (got ${base31Price.subtotal})`);
-assert(base31Price.rebateValue === 97.68, `11% rebate is $97.68 (got ${base31Price.rebateValue})`);
-assert(base31Price.afterRebate === 790.32, `After rebate price is $790.32 (got ${base31Price.afterRebate})`);
+assert(base31Price.verifiedDiscount === 0 && base31Price.total === 888.0, `Default unverified discount is $0 and total is $888.00 (got ${base31Price.total})`);
+const promo31Price = PricingService.calculatePrice(DEFAULT_CONFIG, { rebateRate: 0.11 });
+assert(promo31Price.rebateValue === 97.68 && promo31Price.afterRebate === 790.32, 'Optional explicit promo override computes 11% rebate cleanly');
 
 const series31Price = PricingService.calculatePrice({
   ...DEFAULT_CONFIG,
@@ -124,6 +128,26 @@ const config61 = { ...DEFAULT_CONFIG, width: '61' };
 const price61 = PricingService.calculatePrice(config61);
 assert(price61.subtotal === 1577.0, `61" Combo Double basin subtotal is $1577.00 ($1399 + $178 faucet + $0 mirror, got ${price61.subtotal})`);
 
+// 6b. F02 Spec Sheets, F03 Unit Conversions, F04 Preview/Purchase Isolation, F07 Signatures
+console.log('\n[6b] Testing Spec Sheets, Unit Conversions & Config Signatures...');
+assert(mmToInches(864.0) === 34.02 && formatDimensionFromMm(864.0, 'in') === '34.02″', '864 mm Roslin carcass converts to 34.02" consistently');
+assert(mmToInches(733.83) === 28.89 && formatDimensionFromMm(733.83, 'in') === '28.89″', '733.83 mm Everdale carcass converts to 28.89" consistently');
+assert(formatDimensionFromMm(864.0, 'mm') === '864 mm', 'Millimeter formatting omits extraneous .0');
+assert(CatalogService.getSpecSheet('everdale-vanity', '31')?.sku === '605-9531', 'Everdale 31" maps to SKU 605-9531 drawing');
+assert(CatalogService.getSpecSheet('everdale-vanity', '61') === null, 'Missing Everdale 61" drawing returns null instead of substituting 31"');
+assert(CatalogService.getSpecSheet('roslin-series', '30')?.sku === 'MNW063730P1', 'Roslin 30" maps to approved MNW063730P1 spec sheet');
+assert(CatalogService.getSpecSheet('roslin-series', '48') === null, 'Missing Roslin 48" drawing returns null instead of substituting 30" or Everdale 31"');
+
+const noTopCleared = validateConfiguration({ product: 'roslin-series', countertop: 'none', backsplash: 'included' });
+assert(noTopCleared.config.backsplash === 'none', 'Selecting No Top clears backsplash consistently');
+
+const sigEverdale31 = buildConfigSignature(DEFAULT_CONFIG);
+const sigEverdale61 = buildConfigSignature({ ...DEFAULT_CONFIG, width: '61' });
+const sigRoslin30 = buildConfigSignature({ product: 'roslin-series', purchaseMode: 'series', width: '30', depth: '22', finish: 'deep-blue' });
+const sigRoslinPreviewChanged = buildConfigSignature({ product: 'roslin-series', purchaseMode: 'series', width: '30', depth: '22', finish: 'deep-blue', mirror: 'arched', countertop: 'black-granite' });
+assert(sigEverdale31 !== sigEverdale61 && sigEverdale31 !== sigRoslin30, 'Configuration signatures are unique across products and sizes');
+assert(sigRoslin30 === sigRoslinPreviewChanged, 'Preview-only room styling changes do not break Cabinet-only saved signature');
+
 // 7. Assets Registry (Non-blank gallery verification)
 console.log('\n[7] Testing Asset Registry...');
 assert(ASSET_REGISTRY.models.length === 8, '8 GLB models registered in asset registry (5 Everdale + 3 Roslin)');
@@ -137,7 +161,7 @@ assert(
 const roslinPrice = PricingService.calculatePrice(roslinProductTest.config);
 assert(roslinPrice.subtotal === 549.0, `Roslin 48" Deep Blue standard finish subtotal is $549.00 (got ${roslinPrice.subtotal})`);
 const roslinElig = CommerceEligibilityService.evaluate(CatalogService.getProduct('roslin-series'), CatalogService.getVariant('30', 'roslin-series'), validateConfiguration({ product: 'roslin-series', width: '30', finish: 'pearl-gray' }).config);
-assert(roslinElig.purchaseEligible === true && roslinElig.ctaLabel === 'ADD TO CART', 'Roslin standard Pearl Gray finish stays In Stock + ADD TO CART');
+assert(roslinElig.purchaseEligible === true && roslinElig.ctaLabel === 'Add to project', 'Roslin standard Pearl Gray finish stays In Stock + Add to project');
 const roslinDisallowedFinish = validateConfiguration({ product: 'roslin-series', width: '30', finish: 'evergreen-fog' });
 assert(roslinDisallowedFinish.config.finish === 'deep-blue', 'Roslin restricts finishes strictly to its 3 website colors (deep-blue, matte-white, pearl-gray)');
 for (const r of ASSET_REGISTRY.renders) {
@@ -152,7 +176,7 @@ console.log('\n[8] Testing Commerce Eligibility...');
 const product = CatalogService.getProduct('everdale-vanity');
 const variant31 = CatalogService.getVariant('31');
 const instockElig = CommerceEligibilityService.evaluate(product, variant31, DEFAULT_CONFIG);
-assert(instockElig.purchaseEligible === true && instockElig.ctaLabel === 'ADD TO CART', 'Uncustomized In Stock vanity uses ADD TO CART');
+assert(instockElig.purchaseEligible === true && instockElig.ctaLabel === 'Add to project', 'Uncustomized In Stock vanity uses Add to project');
 
 const customValidated = validateConfiguration({
   ...DEFAULT_CONFIG,
@@ -160,7 +184,7 @@ const customValidated = validateConfiguration({
 });
 assert(customValidated.config.tab === 'quickship', 'Customizing finish automatically switches tab to quickship');
 const customElig = CommerceEligibilityService.evaluate(product, variant31, customValidated.config);
-assert(customElig.purchaseEligible === false && customElig.isCustomized === true && customElig.ctaLabel === 'REQUEST QUOTE', 'Customized product uses Quick Ship + REQUEST QUOTE');
+assert(customElig.purchaseEligible === false && customElig.isCustomized === true && customElig.ctaLabel === 'Review quote request', 'Customized product uses Custom order + Review quote request');
 
 const seriesPreviewValidated = validateConfiguration({
   product: 'roslin-series',
@@ -174,10 +198,10 @@ const seriesPreviewElig = CommerceEligibilityService.evaluate(
   CatalogService.getVariant('30', 'roslin-series'),
   seriesPreviewValidated.config
 );
-assert(seriesPreviewValidated.config.tab === 'in-stock' && seriesPreviewElig.isCustomized === false && seriesPreviewElig.ctaLabel === 'ADD TO CART', 'Changing preview-only top/hardware in Series keeps In Stock + ADD TO CART');
+assert(seriesPreviewValidated.config.tab === 'in-stock' && seriesPreviewElig.isCustomized === false && seriesPreviewElig.ctaLabel === 'Add to project', 'Changing preview-only top/hardware in Series keeps In Stock + Add to project');
 
 const quickshipElig = CommerceEligibilityService.evaluate(product, variant31, { ...DEFAULT_CONFIG, tab: 'quickship' });
-assert(quickshipElig.purchaseEligible === false && quickshipElig.ctaLabel === 'REQUEST QUOTE', 'Manual Quick Ship tab uses REQUEST QUOTE');
+assert(quickshipElig.purchaseEligible === false && quickshipElig.ctaLabel === 'Review quote request', 'Manual Custom order tab uses Review quote request');
 
 const draftKitchen = CatalogService.getProduct('kitchen-base-modular-sample');
 const draftElig = CommerceEligibilityService.evaluate(draftKitchen, null, {});

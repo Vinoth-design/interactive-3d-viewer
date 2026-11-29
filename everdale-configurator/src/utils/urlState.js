@@ -26,6 +26,7 @@ import { validateConfiguration } from '../catalog/compatibility';
 const VALID_OPTIONS = {
   product: new Set(PRODUCTS.map((p) => p.id).concat(PRODUCTS.map((p) => p.slug))),
   purchaseMode: new Set(PURCHASE_MODES.map((m) => m.id)),
+  sceneMode: new Set(['product', 'room']),
   tab: new Set([...CHANNELS.map((c) => c.id), 'semi-custom']),
   width: new Set(ALL_VARIANTS.map((w) => w.id)),
   depth: new Set(DEPTH_OPTIONS.map((d) => d.id)),
@@ -48,6 +49,7 @@ const VALID_OPTIONS = {
 const SYNC_KEYS = [
   'product',
   'purchaseMode',
+  'sceneMode',
   'tab',
   'width',
   'depth',

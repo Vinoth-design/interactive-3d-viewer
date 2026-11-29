@@ -2,13 +2,15 @@ import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Box,
-  Camera,
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   EyeOff,
+  FolderOpen,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   Move,
   RotateCcw,
   RotateCw,
@@ -25,11 +27,11 @@ import { getVariantById, WIDTH_OPTIONS } from '../catalog/index';
 import PartOptionsEditor, { getHotspotMeta } from './PartOptionsEditor';
 
 const CAMERA_VIEWS = [
-  { id: 'threeQuarter', label: '3/4 View' },
+  { id: 'threeQuarter', label: 'Angled view' },
   { id: 'front', label: 'Front' },
   { id: 'side', label: 'Side' },
   { id: 'top', label: 'Top' },
-  { id: 'detail', label: 'Detail' },
+  { id: 'detail', label: 'Details' },
 ];
 
 const HOTSPOT_DEFS = [
@@ -52,6 +54,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     onOpenSceneSettings,
     onOpenShare,
     onOpenAR,
+    onSwitchToPhotos,
     onShowToast,
     fullscreenTargetRef,
   },
@@ -72,6 +75,9 @@ const Viewport3D = React.forwardRef(function Viewport3D(
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showHotspots, setShowHotspots] = useState(true);
   const [showCameraPresets, setShowCameraPresets] = useState(true);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showStorageMenu, setShowStorageMenu] = useState(false);
+  const [storageControls, setStorageControls] = useState([]);
   const [arHotspot, setArHotspot] = useState(null);
   const [arState, setArState] = useState({
     active: false,
@@ -84,6 +90,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
 
   const isSeries = config?.purchaseMode === 'series';
   const isRoslin = config?.product === 'roslin-series';
+  const isProductView = config?.sceneMode === 'product';
   const variant =
     activeVariant ||
     getVariantById(config?.width, config?.product) ||
@@ -91,23 +98,42 @@ const Viewport3D = React.forwardRef(function Viewport3D(
   const isDouble = variant?.basinCount === 2;
   const hasDoors = (variant?.doorCount || 0) > 0;
 
+  const isTouch =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+
+  const syncStorageState = () => {
+    if (managerRef.current) {
+      setStorageControls(managerRef.current.getStorageControls());
+    }
+  };
+
   useEffect(() => {
     if (!hostRef.current) return;
 
     const manager = new VanitySceneManager(hostRef.current, {
       onLoaded: () => {
         setLoading(false);
+        setLoadError(null);
         setLoadPct(100);
+        setStorageControls(manager.getStorageControls());
       },
       onProgress: (pct) => setLoadPct(pct),
-      onSwitching: (busy) => setSwitchingVariant(busy),
+      onSwitching: (busy) => {
+        setSwitchingVariant(busy);
+        if (!busy) {
+          setStorageControls(manager.getStorageControls());
+        }
+      },
       onDrawerStateChange: (drawerMap) => {
         const anyOpen = Object.values(drawerMap || {}).some(Boolean);
         setArState((prev) => ({ ...prev, drawersOpen: anyOpen }));
+        setStorageControls(manager.getStorageControls());
       },
       onError: () => {
         setLoading(false);
-        setLoadError('Unable to load 3D vanity model.');
+        setLoadError("We couldn't load the 3D view. Your selections are still available.");
       },
     });
 
@@ -129,6 +155,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
   useEffect(() => {
     if (managerRef.current) {
       managerRef.current.applyConfig(config);
+      syncStorageState();
     }
   }, [config]);
 
@@ -137,8 +164,10 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       setIsFullscreen(Boolean(document.fullscreenElement));
     };
     const onKeyDown = (e) => {
-      if (e.key === 'Escape' && activeHotspot && onSelectHotspot) {
-        onSelectHotspot(null);
+      if (e.key === 'Escape') {
+        if (showMoreMenu) setShowMoreMenu(false);
+        if (showStorageMenu) setShowStorageMenu(false);
+        if (activeHotspot && onSelectHotspot) onSelectHotspot(null);
       }
     };
     document.addEventListener('fullscreenchange', onFsChange);
@@ -147,14 +176,19 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       document.removeEventListener('fullscreenchange', onFsChange);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [activeHotspot, onSelectHotspot]);
+  }, [activeHotspot, onSelectHotspot, showMoreMenu, showStorageMenu]);
 
   const handleCameraPreset = (presetId) => {
     setActivePreset(presetId);
     managerRef.current?.setCameraPreset(presetId);
-    if (presetId === 'drawers') {
-      managerRef.current?.openLowerDrawerForInspection();
-    }
+  };
+
+  const handleRetry3D = () => {
+    setLoadError(null);
+    setLoading(true);
+    setLoadPct(10);
+    const widthOpt = getVariantById(config?.width, config?.product) || WIDTH_OPTIONS[1];
+    managerRef.current?.loadModel(widthOpt.modelFile || '/models/Everdale_31_Vanity_Interactive.glb', config);
   };
 
   useImperativeHandle(ref, () => ({
@@ -171,7 +205,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     },
     startAR: async (options = {}) => {
       if (!managerRef.current) {
-        throw new Error('3D scene is not ready yet.');
+        throw new Error('3D view is not ready yet.');
       }
       const includeMirror = Boolean(options.includeMirror);
       setArState((prev) => ({ ...prev, includeMirror }));
@@ -189,7 +223,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     },
     exportAR: async (format = 'glb', options = {}) => {
       if (!managerRef.current) {
-        throw new Error('3D scene is not ready yet.');
+        throw new Error('3D view is not ready yet.');
       }
       return managerRef.current.exportARModel(format, options);
     },
@@ -201,13 +235,24 @@ const Viewport3D = React.forwardRef(function Viewport3D(
   };
 
   const handleSnapshot = () => {
-    if (!managerRef.current) return;
-    const dataUrl = managerRef.current.captureSnapshot();
-    const link = document.createElement('a');
-    link.download = `${isRoslin ? 'Roslin' : 'Everdale'}-${config.width}-Vanity-${config.finish}.png`;
-    link.href = dataUrl;
-    link.click();
-    onShowToast('High-resolution PNG snapshot downloaded');
+    if (!managerRef.current) {
+      onShowToast?.("We couldn't prepare the image. Please try again.");
+      return;
+    }
+    try {
+      onShowToast?.('Preparing your image…');
+      const dataUrl = managerRef.current.captureSnapshot();
+      const link = document.createElement('a');
+      link.download = `${isRoslin ? 'Roslin' : 'Everdale'}-${config.width}-${config.finish}.png`;
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      onShowToast?.('Image ready to download.');
+      setShowMoreMenu(false);
+    } catch {
+      onShowToast?.("We couldn't prepare the image. Please try again.");
+    }
   };
 
   const handleToggleFullscreen = () => {
@@ -218,12 +263,15 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     } else {
       document.exitFullscreen?.();
     }
+    setShowMoreMenu(false);
   };
 
   const handleHotspotClick = (hotspotId) => {
     if (!onSelectHotspot) return;
     onSelectHotspot(activeHotspot === hotspotId ? null : hotspotId);
   };
+
+  const anyStorageOpen = storageControls.some((s) => s.open);
 
   return (
     <div
@@ -238,11 +286,11 @@ const Viewport3D = React.forwardRef(function Viewport3D(
           <motion.div
             className="viewport-loader"
             initial={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.45, ease: 'easeOut' } }}
+            exit={{ opacity: 0, transition: { duration: 0.4, ease: 'easeOut' } }}
           >
             <div className="loader-brand-badge">
               <Sparkles size={13} />
-              <span>{isRoslin ? 'St. Paul® Roslin · 3D Showroom' : 'Everdale Bath Studio · 3D Showroom'}</span>
+              <span>{isRoslin ? 'St. Paul® Roslin' : 'Everdale Bath Studio'}</span>
             </div>
             <div className="loader-spinner" />
             <div className="loader-progress-track">
@@ -252,10 +300,10 @@ const Viewport3D = React.forwardRef(function Viewport3D(
               />
             </div>
             <div className="loader-label">
-              Preparing {config.width}″ Interactive Showroom{loadPct > 0 ? ` (${loadPct}%)` : '…'}
+              Loading your 3D view{loadPct > 0 ? ` (${loadPct}%)` : '…'}
             </div>
             <div className="loader-sublabel">
-              Real PBR Wood &amp; Stone · Poly Haven Props · Soft Shadows
+              Explore your vanity from every angle.
             </div>
           </motion.div>
         )}
@@ -263,24 +311,32 @@ const Viewport3D = React.forwardRef(function Viewport3D(
 
       {switchingVariant && !loading && (
         <div className="variant-switch-pill" role="status">
-          Updating {config.width}″ vanity geometry…
+          Updating your vanity…
         </div>
       )}
 
       {loadError && (
-        <div className="viewport-loader">
-          <div className="loader-label" style={{ color: '#b42318' }}>
+        <div className="viewport-loader" role="alert">
+          <div className="loader-label" style={{ color: '#b42318', textAlign: 'center', maxWidth: 320 }}>
             {loadError}
+          </div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+            <button type="button" className="btn-primary-cta" onClick={handleRetry3D}>
+              <span>Try again</span>
+            </button>
+            <button type="button" className="btn-secondary-cta" onClick={onSwitchToPhotos}>
+              <span>View photos</span>
+            </button>
           </div>
         </div>
       )}
 
-      {/* Projected On-Model 3D Hotspot Badges */}
+      {/* Projected On-Model 3D Hotspot Pins (Mobile / Narrow View) */}
       <div
         className={`hotspot-pins-layer ${showHotspots && !loading && isActive ? 'visible' : 'hidden'}`}
-        aria-label="Direct 3D product hotspots"
+        aria-label="Direct 3D product options"
       >
-        {HOTSPOT_DEFS.map((hs) => {
+        {HOTSPOT_DEFS.filter((hs) => !(isProductView && hs.id === 'mirror')).map((hs) => {
           const isSelected = activeHotspot === hs.id;
           return (
             <button
@@ -292,8 +348,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
               className={`hotspot-pin-btn ${isSelected ? 'active' : ''}`}
               onClick={() => handleHotspotClick(hs.id)}
               aria-expanded={isSelected}
-              aria-label={`Customize ${hs.label} directly on 3D model`}
-              title={`Click to change ${hs.label}`}
+              aria-label={`Select ${hs.label}`}
             >
               <span className="hotspot-pin-dot" />
               <span className="hotspot-pin-label">{hs.label}</span>
@@ -302,53 +357,76 @@ const Viewport3D = React.forwardRef(function Viewport3D(
         })}
       </div>
 
-      {/* Top-Left Camera Angle Presets with Active Pill + Chevron Expand/Collapse (Desktop & Mobile) */}
-      <div
-        className={`camera-presets-bar ${showCameraPresets ? 'expanded' : 'collapsed'}`}
-        role="toolbar"
-        aria-label="3D camera views"
-      >
-        {(showCameraPresets
-          ? CAMERA_VIEWS
-          : [CAMERA_VIEWS.find((view) => view.id === activePreset) || CAMERA_VIEWS[0]]
-        ).map((view) => (
-          <button
-            key={view.id}
-            type="button"
-            className={`preset-pill ${activePreset === view.id ? 'active' : ''}`}
-            onClick={() => handleCameraPreset(view.id)}
-            title={`Switch to ${view.label} camera angle`}
-          >
-            {view.label}
-          </button>
-        ))}
-
-        {showCameraPresets && (
+      {/* Top-Left: Product view / Room view + Camera Presets Bar (with single Reset view) */}
+      <div className="viewer-top-left-stack">
+        <div className="scene-mode-switch" role="tablist" aria-label="Inspection view mode">
           <button
             type="button"
-            className="preset-pill preset-reset"
-            onClick={handleResetCamera}
-            title="Reset camera framing"
-            aria-label="Reset camera"
+            role="tab"
+            aria-selected={isProductView}
+            className={`scene-mode-btn ${isProductView ? 'active' : ''}`}
+            onClick={() => onUpdateConfig?.({ sceneMode: 'product' })}
           >
-            <RotateCcw size={13} />
+            Product view
           </button>
-        )}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isProductView}
+            className={`scene-mode-btn ${!isProductView ? 'active' : ''}`}
+            onClick={() => onUpdateConfig?.({ sceneMode: 'room' })}
+          >
+            Room view
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className="preset-pill preset-chevron-toggle"
-          onClick={() => setShowCameraPresets((prev) => !prev)}
-          title={showCameraPresets ? 'Collapse camera views' : 'Show all camera views'}
-          aria-label={showCameraPresets ? 'Hide camera views' : 'Show camera views'}
-          aria-expanded={showCameraPresets}
+        <div
+          className={`camera-presets-bar ${showCameraPresets ? 'expanded' : 'collapsed'}`}
+          role="toolbar"
+          aria-label="View angles"
         >
-          {showCameraPresets ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
-        </button>
+          {(showCameraPresets
+            ? CAMERA_VIEWS
+            : [CAMERA_VIEWS.find((view) => view.id === activePreset) || CAMERA_VIEWS[0]]
+          ).map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              className={`preset-pill ${activePreset === view.id ? 'active' : ''}`}
+              onClick={() => handleCameraPreset(view.id)}
+            >
+              {view.label}
+            </button>
+          ))}
+
+          {showCameraPresets && (
+            <button
+              type="button"
+              className="preset-pill preset-reset"
+              onClick={handleResetCamera}
+              title="Reset view"
+              aria-label="Reset view"
+            >
+              <RotateCcw size={13} />
+              <span>Reset view</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="preset-pill preset-chevron-toggle"
+            onClick={() => setShowCameraPresets((prev) => !prev)}
+            title={showCameraPresets ? 'Hide view options' : 'Show view options'}
+            aria-label={showCameraPresets ? 'Hide view options' : 'Show view options'}
+            aria-expanded={showCameraPresets}
+          >
+            {showCameraPresets ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+          </button>
+        </div>
       </div>
 
-      {/* Right Edge Floating Minimal 3D Toolbar */}
-      <div className="floating-toolbar" aria-label="3D Viewport Tools">
+      {/* Right Compact Toolbar (Primary Tools + Keyboard Storage Menu + More Menu) */}
+      <div className="floating-toolbar" aria-label="Viewer controls">
         <div className="toolbar-group">
           <button
             type="button"
@@ -368,92 +446,171 @@ const Viewport3D = React.forwardRef(function Viewport3D(
           >
             <ZoomOut size={17} />
           </button>
-          <button
-            type="button"
-            className="tool-icon-btn"
-            title="Reset camera view"
-            aria-label="Reset camera view"
-            onClick={handleResetCamera}
-          >
-            <RotateCcw size={16} />
-          </button>
         </div>
 
         <div className="toolbar-group">
           <button
             type="button"
-            className={`tool-icon-btn hotspot-toggle-mobile-only ${showHotspots ? 'active' : ''}`}
-            title={showHotspots ? 'Hide 3D Hotspot Badges' : 'Show 3D Hotspot Badges'}
-            aria-label={showHotspots ? 'Hide 3D hotspot badges' : 'Show 3D hotspot badges'}
-            onClick={() => setShowHotspots((v) => !v)}
-          >
-            {showHotspots ? <Eye size={17} /> : <EyeOff size={17} />}
-          </button>
-          <button
-            type="button"
             className={`tool-icon-btn ${config.showDimensions ? 'active' : ''}`}
-            title="Toggle 3D Dimension Guides"
-            aria-label="Toggle 3D dimension guides"
+            title={config.showDimensions ? 'Hide dimensions' : 'Show dimensions'}
+            aria-label={config.showDimensions ? 'Hide dimensions' : 'Show dimensions'}
+            aria-pressed={config.showDimensions}
             onClick={onToggleDimensions}
           >
             <Ruler size={17} />
           </button>
+
+          <button
+            type="button"
+            className={`tool-icon-btn ${showStorageMenu || anyStorageOpen ? 'active' : ''}`}
+            title="Open or close storage"
+            aria-label="Open or close storage"
+            aria-expanded={showStorageMenu}
+            onClick={() => {
+              syncStorageState();
+              setShowStorageMenu((v) => !v);
+              setShowMoreMenu(false);
+            }}
+          >
+            <FolderOpen size={17} />
+          </button>
+
           <button
             type="button"
             className="tool-icon-btn"
-            title="Room Atmosphere & Staging"
-            aria-label="Room atmosphere settings"
-            onClick={onOpenSceneSettings}
+            title="Style the room"
+            aria-label="Style the room"
+            onClick={() => {
+              if (isProductView) onUpdateConfig?.({ sceneMode: 'room' });
+              onOpenSceneSettings?.();
+            }}
           >
             <SlidersHorizontal size={17} />
           </button>
+
           <button
             type="button"
             className="tool-icon-btn"
-            title="Download PNG Snapshot"
-            aria-label="Download PNG snapshot"
-            onClick={handleSnapshot}
-          >
-            <Camera size={17} />
-          </button>
-          <button
-            type="button"
-            className="tool-icon-btn"
-            title="Share Configuration Link"
-            aria-label="Share configuration link"
-            onClick={onOpenShare}
-          >
-            <Share2 size={17} />
-          </button>
-          <button
-            type="button"
-            className="tool-icon-btn"
-            title="Place in Your Bathroom (AR)"
-            aria-label="Place cabinet in your bathroom with AR"
+            title="View in your room"
+            aria-label="View in your room"
             onClick={onOpenAR}
           >
             <Box size={17} />
           </button>
+
           <button
             type="button"
-            className="tool-icon-btn"
-            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            onClick={handleToggleFullscreen}
+            className={`tool-icon-btn ${showMoreMenu ? 'active' : ''}`}
+            title="More options"
+            aria-label="More options"
+            aria-expanded={showMoreMenu}
+            onClick={() => {
+              setShowMoreMenu((v) => !v);
+              setShowStorageMenu(false);
+            }}
           >
-            {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            <MoreHorizontal size={17} />
           </button>
         </div>
+
+        {/* Keyboard-accessible Storage Popover */}
+        {showStorageMenu && (
+          <div className="viewer-popover-menu" role="dialog" aria-label="Storage controls">
+            <div className="viewer-popover-head">
+              <strong>Storage</strong>
+              <button
+                type="button"
+                className="viewer-popover-close"
+                onClick={() => setShowStorageMenu(false)}
+                aria-label="Close storage controls"
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <div className="viewer-popover-actions">
+              <button
+                type="button"
+                className="viewer-menu-item primary"
+                onClick={() => managerRef.current?.setAllDrawers(!anyStorageOpen)}
+              >
+                <span>{anyStorageOpen ? 'Close all' : 'Open all'}</span>
+              </button>
+              {storageControls.map((ctrl) => (
+                <button
+                  key={ctrl.id}
+                  type="button"
+                  role="switch"
+                  aria-checked={ctrl.open}
+                  className={`viewer-menu-item ${ctrl.open ? 'active' : ''}`}
+                  onClick={() => managerRef.current?.toggleDrawer(ctrl.id)}
+                >
+                  <span>{ctrl.label}</span>
+                  <small>{ctrl.open ? 'Open' : 'Closed'}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Secondary More Menu (Download image, Share design, Product labels toggle, Fullscreen) */}
+        {showMoreMenu && (
+          <div className="viewer-popover-menu" role="menu" aria-label="More viewer actions">
+            <button
+              type="button"
+              role="menuitem"
+              className="viewer-menu-item"
+              onClick={handleSnapshot}
+            >
+              <Download size={14} />
+              <span>Download image</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="viewer-menu-item"
+              onClick={() => {
+                setShowMoreMenu(false);
+                onOpenShare?.();
+              }}
+            >
+              <Share2 size={14} />
+              <span>Share design</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="viewer-menu-item hotspot-toggle-mobile-only"
+              onClick={() => {
+                setShowHotspots((v) => !v);
+                setShowMoreMenu(false);
+              }}
+            >
+              {showHotspots ? <EyeOff size={14} /> : <Eye size={14} />}
+              <span>{showHotspots ? 'Hide product labels' : 'Show product labels'}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="viewer-menu-item"
+              onClick={handleToggleFullscreen}
+            >
+              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              <span>{isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Bottom Interaction Hint */}
+      {/* Concise Bottom Viewer Instruction */}
       <div className="viewport-bottom-dock">
         <div className="viewport-hint-pill">
-          Drag to rotate · Right-drag to pan · Scroll to zoom · {hasDoors ? 'Click doors & drawers in 3D' : 'Click drawers in 3D'}
+          {isTouch
+            ? `Drag to rotate · Pinch to zoom · Tap a ${hasDoors ? 'door or drawer' : 'drawer'} to open it.`
+            : `Drag to rotate · Scroll to zoom · Select a ${hasDoors ? 'door or drawer' : 'drawer'} to open it.`}
         </div>
       </div>
 
-      {/* Live WebXR AR DOM Overlay HUD (Phase B) */}
+      {/* Live WebXR AR DOM Overlay HUD */}
       <div
         ref={arOverlayRef}
         className={`ar-dom-overlay ${arState.active ? 'active' : ''}`}
@@ -461,10 +618,9 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       >
         {arState.active && (
           <>
-            {/* Projected 3D Hotspot Annotations tracked on Placed AR Cabinet */}
             <div
               className={`ar-hotspot-pins-layer ${arState.placed && arState.showHotspots ? 'visible' : 'hidden'}`}
-              aria-label="AR cabinet customization hotspots"
+              aria-label="Room preview product options"
             >
               {HOTSPOT_DEFS.map((hs) => {
                 const isSelected = arHotspot === hs.id;
@@ -478,7 +634,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                     className={`hotspot-pin-btn ar-hotspot-pin-btn ar-hud-interactive ${isSelected ? 'active' : ''}`}
                     onClick={() => setArHotspot((prev) => (prev === hs.id ? null : hs.id))}
                     aria-expanded={isSelected}
-                    aria-label={`Customize ${hs.label} in AR`}
+                    aria-label={`Edit ${hs.label} in room preview`}
                   >
                     <span className="hotspot-pin-dot" />
                     <span className="hotspot-pin-label">{hs.label}</span>
@@ -492,10 +648,10 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                 <span className={`ar-status-dot ${arState.placed ? 'placed' : arState.floorDetected ? 'ready' : ''}`} />
                 <span>
                   {arState.placed
-                    ? `${variant.topWidthIn}″ Placed · Tap ${hasDoors ? 'door/drawer' : 'drawer'} to open or pin to edit`
+                    ? `Placed · Tap a ${hasDoors ? 'door or drawer' : 'drawer'} to open it`
                     : arState.floorDetected
-                      ? 'Floor detected — tap screen to place cabinet'
-                      : 'Point camera at bathroom floor slowly…'}
+                      ? 'Floor detected — tap screen to place'
+                      : 'Point camera at floor slowly…'}
                 </span>
               </div>
 
@@ -506,20 +662,19 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                   setArHotspot(null);
                   managerRef.current?.stopARSession();
                 }}
-                aria-label="Exit AR view"
+                aria-label="Exit room preview"
               >
                 <X size={16} />
-                <span>Exit AR</span>
+                <span>Exit</span>
               </button>
             </div>
 
             <div className="ar-hud-bottom-stack">
-              {/* Live Option Selector Drawer inside AR View (Full 3D Viewer Options) */}
               {arState.placed && arHotspot && (() => {
                 const arMeta = getHotspotMeta(arHotspot, isSeries);
                 if (!arMeta) return null;
                 return (
-                  <div className="ar-option-sheet ar-hud-interactive" role="dialog" aria-label={`${arMeta.title} in AR`}>
+                  <div className="ar-option-sheet ar-hud-interactive" role="dialog" aria-label={arMeta.title}>
                     <div className="hotspot-popover-head">
                       <div>
                         <div className="hotspot-popover-title">{arMeta.title}</div>
@@ -527,12 +682,10 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                       </div>
                       <button
                         type="button"
-                        className="modal-close-btn"
-                        style={{ width: 28, height: 28 }}
+                        className="sheet-done-btn"
                         onClick={() => setArHotspot(null)}
-                        aria-label="Close AR options"
                       >
-                        <X size={14} />
+                        Done
                       </button>
                     </div>
                     <div className="ar-option-sheet-body">
@@ -556,7 +709,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
 
               <div className="ar-hud-bottom ar-hud-interactive">
                 {arState.placed && (
-                  <div className="ar-hud-swatches" aria-label="Select cabinet part options in AR">
+                  <div className="ar-hud-swatches" aria-label="Room preview options">
                     {HOTSPOT_DEFS.map((hs) => {
                       const selected = arHotspot === hs.id;
                       return (
@@ -584,7 +737,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                     }
                   >
                     {arState.showHotspots ? <Eye size={14} /> : <EyeOff size={14} />}
-                    <span>Hotspots</span>
+                    <span>Labels</span>
                   </button>
                   <button
                     type="button"
@@ -625,11 +778,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                       managerRef.current?.setAllDrawers(nextOpen);
                     }}
                   >
-                    <span>
-                      {arState.drawersOpen
-                        ? hasDoors ? 'Close Doors/Drawers' : 'Close Drawers'
-                        : hasDoors ? 'Open Doors/Drawers' : 'Open Drawers'}
-                    </span>
+                    <span>{arState.drawersOpen ? 'Close storage' : 'Open storage'}</span>
                   </button>
                   <button
                     type="button"
@@ -640,7 +789,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                       managerRef.current?.setARIncludeMirror(nextMirror);
                     }}
                   >
-                    <span>{arState.includeMirror ? 'Mirror On' : 'Mirror Off'}</span>
+                    <span>{arState.includeMirror ? 'Hide mirror' : 'Show mirror'}</span>
                   </button>
                 </div>
               </div>

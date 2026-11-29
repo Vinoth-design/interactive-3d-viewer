@@ -6,46 +6,46 @@ export const BRAND_CONFIG = {
   brandName: 'Everdale Bath Studio',
   catalogLabel: 'Freestanding Bathroom Vanities',
   currencySymbol: '$',
-  rebateRate: 0.11,
-  rebateLabel: '11% SAVINGS*',
-  rebateFootnote: '*Illustrative promotional rebate estimate. Final pricing confirmed upon cart review or specification quote.',
+  rebateRate: 0,
+  rebateLabel: 'Discount',
+  rebateFootnote: 'Demo pricing is illustrative. This is not a confirmed offer.',
   storeStockCount: 4,
-  storeStockMessage: 'in stock — Ready for pickup or fast dispatch',
+  storeStockMessage: 'available',
 };
 
 export const CHANNELS = [
   {
     id: 'in-stock',
     label: 'In Stock',
-    subtitle: 'Ready to dispatch',
-    ctaLabel: 'ADD TO CART',
-    leadTime: 'In stock — Ready for pickup or fast residential dispatch',
+    subtitle: 'Ready for pickup or dispatch',
+    ctaLabel: 'Add to project',
+    leadTime: 'In stock — Ready for pickup or residential dispatch',
     depositNote: null,
   },
   {
     id: 'quickship',
-    label: 'Quick Ship',
-    subtitle: 'Ships in 3–5 weeks',
-    ctaLabel: 'REQUEST QUOTE',
-    leadTime: 'Custom finishes & options ship via Quick Ship in 3–5 weeks',
-    depositNote: 'Customized build — submit for itemized company quote',
+    label: 'Custom order',
+    subtitle: 'Estimated lead time 3–5 weeks',
+    ctaLabel: 'Review quote request',
+    leadTime: 'This option is available by custom order. Estimated lead time: 3–5 weeks.',
+    depositNote: 'Final price and availability will be confirmed in your quote.',
   },
 ];
 
 export const PURCHASE_MODES = [
   {
     id: 'combo',
-    label: 'Combo Set',
-    shortLabel: 'Combo',
-    badge: 'cabinet + top + handles',
-    description: 'Complete vanity set including cabinet, engineered/marble top & hardware pulls.',
+    label: 'Vanity with top',
+    shortLabel: 'Vanity with top',
+    badge: 'Vanity with top',
+    description: 'Complete vanity set including cabinet, engineered/marble top and hardware pulls.',
   },
   {
     id: 'series',
-    label: 'Series (Cabinet Only)',
-    shortLabel: 'Series',
-    badge: 'cabinet only',
-    description: 'Cabinet-only purchase — countertop, hardware, faucet & mirror shown for visual preview.',
+    label: 'Cabinet only',
+    shortLabel: 'Cabinet only',
+    badge: 'Cabinet only',
+    description: 'Cabinet only. Top, faucet and mirror shown in the preview are not included.',
   },
 ];
 
@@ -229,7 +229,7 @@ export const COUNTERTOP_FINISHES = [
   },
   {
     id: 'carrara-marble',
-    name: 'White Carrara CM',
+    name: 'White Carrara Marble',
     subtitle: 'Soft gray natural marble veining',
     swatchHex: '#ecece9',
     textureType: 'carrara',
@@ -265,7 +265,7 @@ export const COUNTERTOP_FINISHES = [
   },
   {
     id: 'none',
-    name: 'Cabinet Only (No Top)',
+    name: 'Hide top (Cabinet only view)',
     subtitle: 'Open-top cabinet preview · No countertop shown',
     swatchHex: '#e4e1d8',
     textureType: 'none',
@@ -276,35 +276,35 @@ export const COUNTERTOP_FINISHES = [
 ];
 
 export const BACKSPLASH_OPTIONS = [
-  { id: 'included', name: '4″ Matching Backsplash', subtitle: 'Included · Protects rear wall', priceDelta: 0 },
-  { id: 'none', name: 'No Backsplash', subtitle: 'Flush wall / tile installation', priceDelta: 0 },
+  { id: 'included', name: 'Matching 4″ backsplash', subtitle: 'Protects rear wall', priceDelta: 0 },
+  { id: 'none', name: 'Without backsplash', subtitle: 'Flush wall / tile installation', priceDelta: 0 },
 ];
 
 export const FAUCET_OPTIONS = [
   {
     id: 'none',
-    name: 'Pre-drilled Only (No Faucet)',
-    subtitle: 'Standard 4″ centerset 3-hole drilling',
+    name: 'No faucet — drilled top only',
+    subtitle: 'Pre-drilled 4″ centerset 3-hole spacing',
     priceDelta: 0,
   },
   {
     id: 'centerset-4',
-    name: '4″ Centerset Faucet + Drain',
-    subtitle: 'Two-handle high-arc spout + pop-up trim',
+    name: '4″ centerset faucet and drain',
+    subtitle: 'Two-handle high-arc spout and pop-up drain',
     priceDelta: 89.0,
   },
 ];
 
 export const MIRROR_OPTIONS = [
-  { id: 'none', name: 'No Mirror', subtitle: 'Cabinet & vanity view only', priceDelta: 0, frameType: null, visualOnly: true },
-  { id: 'rectangle', name: 'Rectangle', subtitle: '24″ × 32″ framed preview (not priced)', priceDelta: 0, frameType: 'wood', visualOnly: true },
-  { id: 'arched', name: 'Arched', subtitle: '24″ × 34″ arch preview (not priced)', priceDelta: 0, frameType: 'metal', visualOnly: true },
-  { id: 'round', name: 'Round', subtitle: '28″ round preview (not priced)', priceDelta: 0, frameType: 'metal', visualOnly: true },
-  { id: 'led-backlit', name: 'LED Backlit', subtitle: '24″ × 32″ backlit preview (not priced)', priceDelta: 0, frameType: null, visualOnly: true },
+  { id: 'none', name: 'Hide mirror', subtitle: 'Vanity only preview', priceDelta: 0, frameType: null, visualOnly: true },
+  { id: 'rectangle', name: 'Rectangular mirror', subtitle: '24″ × 32″ framed preview', priceDelta: 0, frameType: 'wood', visualOnly: true },
+  { id: 'arched', name: 'Arched mirror', subtitle: '24″ × 34″ arch preview', priceDelta: 0, frameType: 'metal', visualOnly: true },
+  { id: 'round', name: 'Round mirror', subtitle: '28″ round preview', priceDelta: 0, frameType: 'metal', visualOnly: true },
+  { id: 'led-backlit', name: 'LED backlit mirror', subtitle: '24″ × 32″ backlit preview', priceDelta: 0, frameType: null, visualOnly: true },
 ];
 
 export const MIRROR_FRAMES_WOOD = [
-  { id: 'match-vanity', name: 'Match Vanity', hex: '#899281', dynamicMatch: true },
+  { id: 'match-vanity', name: 'Match cabinet finish', hex: '#899281', dynamicMatch: true },
   { id: 'almond-latte', name: 'Almond Latte', hex: '#cbbba5' },
   { id: 'matte-white', name: 'Matte White', hex: '#f0efe9' },
   { id: 'natural-oak', name: 'Natural Oak', hex: '#b9956b', woodKey: 'natural-oak' },
@@ -321,7 +321,7 @@ export const MIRROR_FRAMES_METAL = [
 export const SCENE_WALL_PRESETS = [
   { id: 'microcement', name: 'Microcement', swatch: '#d9d5ce' },
   { id: 'plaster-white', name: 'Crisp Plaster', swatch: '#f6f6f3' },
-  { id: 'plain', name: 'Plain White', swatch: '#eae8e2' },
+  { id: 'plain', name: 'Plain White', swatch: '#f3f1ec' },
   { id: 'cottage', name: 'Cottage Shiplap', swatch: '#e4e1d8' },
   { id: 'classic', name: 'Classic Panel', swatch: '#d8dcd7' },
   { id: 'stone', name: 'Warm Stone', swatch: '#c2b9ac' },
@@ -338,14 +338,15 @@ export const SCENE_FLOOR_PRESETS = [
 ];
 
 export const SCENE_LIGHTING_PRESETS = [
-  { id: 'warm-bath', name: 'Warm Bath', desc: 'Balanced 2700K residential bath warmth', badge: 'Warm' },
-  { id: 'studio', name: 'Studio Clean', desc: 'Neutral showroom illumination & crisp edges', badge: 'Showroom' },
-  { id: 'daylight', name: 'Morning Sun', desc: 'Natural 5500K bright window daylight', badge: 'Daylight' },
-  { id: 'evening', name: 'Evening Luxury', desc: 'Low ambient evening mood with warm sconces', badge: 'Evening' },
+  { id: 'warm-bath', name: 'Warm light', desc: 'A soft, warm setting.', badge: 'Warm' },
+  { id: 'studio', name: 'Neutral light', desc: 'A balanced view for comparing finishes.', badge: 'Neutral' },
+  { id: 'daylight', name: 'Daylight', desc: 'A bright, daylight setting.', badge: 'Daylight' },
+  { id: 'evening', name: 'Evening light', desc: 'A softer evening setting.', badge: 'Evening' },
 ];
 
 export const DEFAULT_CONFIG = {
   purchaseMode: 'combo',
+  sceneMode: 'room',
   tab: 'in-stock',
   width: '31',
   depth: '19',

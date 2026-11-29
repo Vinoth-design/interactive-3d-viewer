@@ -572,8 +572,17 @@ export class VanitySceneManager {
       this.switchModel(widthOpt.modelFile, config);
     }
 
-    if (config.width && config.width !== this.activeWidthId) {
-      this.activeWidthId = config.width;
+    const prevSceneMode = this.sceneMode || 'room';
+    const prevShowDimensions = Boolean(this.showDimensions);
+    this.sceneMode = config.sceneMode === 'product' ? 'product' : 'room';
+    this.showDimensions = Boolean(config.showDimensions);
+
+    if (
+      (config.width && config.width !== this.activeWidthId) ||
+      prevSceneMode !== this.sceneMode ||
+      prevShowDimensions !== this.showDimensions
+    ) {
+      this.activeWidthId = config.width || this.activeWidthId;
       this.setCameraPreset(this.activePreset || 'threeQuarter');
     }
 
@@ -645,14 +654,16 @@ export class VanitySceneManager {
     if (this.tray1Node) this.tray1Node.visible = showTrays;
     if (this.tray2Node) this.tray2Node.visible = showTrays;
 
-    // 5. Procedural Accessories (Faucet & Mirror)
-    this.accessoryBuilder.update(config);
+    // 5. Procedural Accessories (Faucet & Mirror — Mirror hidden in Product inspection view)
+    const accessoryConfig =
+      this.sceneMode === 'product' ? { ...config, mirror: 'none' } : config;
+    this.accessoryBuilder.update(accessoryConfig);
 
     // 6. Bathroom Room Staging
     this.roomBuilder.update(config, hwFinish);
 
-    // 7. Lighting & Tone Mapping
-    this._applyLightingPreset(config.lighting);
+    // 7. Lighting & Tone Mapping (Neutral studio illumination in Product view)
+    this._applyLightingPreset(this.sceneMode === 'product' ? 'studio' : config.lighting);
 
     // 8. 3D Dimension Lines
     this.dimensionOverlay.update(config);
@@ -664,7 +675,7 @@ export class VanitySceneManager {
     const isAR = Boolean(this.arController?.isActive);
 
     if (preset === 'studio') {
-      if (!isAR) this.scene.background?.set('#dadde2');
+      if (!isAR) this.scene.background?.set(this.sceneMode === 'product' ? '#f2f0ec' : '#dadde2');
       this.hemiLight.color.set('#f5f8fa');
       this.hemiLight.groundColor.set('#b4b8bd');
       this.hemiLight.intensity = 0.56;
@@ -932,15 +943,50 @@ export class VanitySceneManager {
     this.callbacks.onDrawerStateChange?.({ ...this.drawerState });
   }
 
+  getStorageControls() {
+    const items = [];
+    if (this.doorLNode) {
+      items.push({ id: 'doorL', label: this.doorRNode ? 'Left door' : 'Cabinet door', open: Boolean(this.drawerState.doorLOpen) });
+    }
+    if (this.doorRNode) {
+      items.push({ id: 'doorR', label: 'Right door', open: Boolean(this.drawerState.doorROpen) });
+    }
+    if (this.dL1Node && this.dR1Node) {
+      items.push({ id: 'L1', label: 'Top left drawer', open: Boolean(this.drawerState.l1Open) });
+      items.push({ id: 'L2', label: 'Bottom left drawer', open: Boolean(this.drawerState.l2Open) });
+      items.push({ id: 'R1', label: 'Top right drawer', open: Boolean(this.drawerState.r1Open) });
+      items.push({ id: 'R2', label: 'Bottom right drawer', open: Boolean(this.drawerState.r2Open) });
+    } else {
+      if (this.d1Node) items.push({ id: 'd1', label: 'Upper drawer', open: Boolean(this.drawerState.d1Open) });
+      if (this.d2Node) items.push({ id: 'd2', label: 'Lower drawer', open: Boolean(this.drawerState.d2Open) });
+    }
+    return items;
+  }
+
   _getPresetTransform(presetName) {
     const preset = CAMERA_PRESETS[presetName] || CAMERA_PRESETS.threeQuarter;
-    const factor = WIDTH_DIST_FACTORS[this.activeWidthId] || 1.0;
-    const offset = preset.pos.clone().sub(preset.target);
-    // Detail preset keeps tight focal distance regardless of cabinet width
-    const scaledOffset = presetName === 'detail' ? offset : offset.multiplyScalar(factor);
+    const isProduct = this.sceneMode === 'product';
+    const dimMargin = this.showDimensions ? 1.16 : 1.0;
+    const factor = (WIDTH_DIST_FACTORS[this.activeWidthId] || 1.0) * dimMargin;
+
+    const target = preset.target.clone();
+    if (isProduct && (presetName === 'threeQuarter' || presetName === 'front')) {
+      target.y = presetName === 'front' ? 0.50 : 0.56;
+    } else if (!isProduct && (presetName === 'threeQuarter' || presetName === 'front')) {
+      target.y = presetName === 'front' ? 0.76 : 0.80;
+    }
+
+    const pos = preset.pos.clone();
+    if (isProduct && presetName === 'front') {
+      pos.y = 0.62;
+    }
+
+    const offset = pos.sub(preset.target);
+    const scaledOffset =
+      presetName === 'detail' ? offset : offset.multiplyScalar(isProduct ? factor * 0.92 : factor);
     return {
-      targetPos: preset.target.clone().add(scaledOffset),
-      targetLook: preset.target.clone(),
+      targetPos: target.clone().add(scaledOffset),
+      targetLook: target,
     };
   }
 
@@ -1038,7 +1084,8 @@ export class VanitySceneManager {
         return;
       }
       const px = Math.round((this._projVec.x * 0.5 + 0.5) * w);
-      const py = Math.round((-this._projVec.y * 0.5 + 0.5) * h);
+      const minTopPx = w <= 640 ? 132 : 24;
+      const py = Math.max(minTopPx, Math.round((-this._projVec.y * 0.5 + 0.5) * h));
       el.style.opacity = '1';
       el.style.pointerEvents = 'auto';
       el.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%)`;

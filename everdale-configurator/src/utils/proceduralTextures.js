@@ -357,8 +357,14 @@ export function getWallPBR(preset = 'microcement') {
     const set = loadPolyHavenSet('painted_plaster_wall', 3.6, 2.2);
     result = { ...set, tint: '#fafafa', roughness: 0.84, normalScale: 0.14 };
   } else if (preset === 'plain') {
-    const plaster = loadPBRSet('white_plaster_02', 3.4, 2.0);
-    result = { ...plaster, tint: '#f3f1ec', roughness: 0.88, normalScale: 0.12 };
+    result = {
+      map: null,
+      normalMap: null,
+      roughnessMap: null,
+      tint: '#f3f1ec',
+      roughness: 0.90,
+      normalScale: 0,
+    };
   } else {
     // 'microcement' default
     const plaster = loadPBRSet('white_plaster_02', 3.2, 1.9);

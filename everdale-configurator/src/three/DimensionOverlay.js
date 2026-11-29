@@ -126,8 +126,8 @@ export class DimensionOverlay {
       new THREE.Vector3(0, 0, 1),
       isRoslin && !hasTop
         ? `${widthOpt.baseWidthIn}″ Cabinet`
-        : `${widthOpt.topWidthIn}″ Top (${widthOpt.baseWidthIn}″ Base)`,
-      `${wMm} mm overall`,
+        : `${widthOpt.topWidthIn}″ Overall (${widthOpt.baseWidthIn}″ Cab)`,
+      `${wMm} mm`,
       new THREE.Vector3(0, 0.04, 0.02)
     );
 

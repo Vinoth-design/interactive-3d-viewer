@@ -4,7 +4,7 @@ import {
   Bookmark,
   CheckCircle2,
   FileText,
-  MousePointerClick,
+  Info,
   RotateCcw,
   Ruler,
   Share2,
@@ -21,10 +21,10 @@ import {
   FAUCET_OPTIONS,
   HARDWARE_FINISHES,
   MIRROR_OPTIONS,
-  PURCHASE_MODES,
   PricingService,
   VANITY_VARIANTS,
 } from '../catalog/index';
+import { formatDimensionFromMm } from '../utils/dimensions';
 
 function formatMoney(value) {
   return PricingService.formatCurrency(value, BRAND_CONFIG.currencySymbol);
@@ -37,6 +37,7 @@ export default function ConfigPanel({
   pricing,
   eligibility,
   isSaved,
+  hasUnsavedChanges,
   activeHotspot,
   onSelectHotspot,
   onUpdateConfig,
@@ -49,10 +50,8 @@ export default function ConfigPanel({
   const productVariants = CatalogService.getVariants(product?.id) || VANITY_VARIANTS;
   const variant = activeVariant || productVariants[0] || VANITY_VARIANTS[1];
   const isRoslin = product?.id === 'roslin-series';
-  const shortBrand = isRoslin ? 'St. Paul® Roslin' : 'Everdale';
-  const isSeries = config.purchaseMode === 'series';
+  const isSeries = (product?.sellingCategory || config.purchaseMode) === 'series';
   const isCustomized = Boolean(eligibility?.isCustomized);
-  const activeModeObj = PURCHASE_MODES.find((m) => m.id === (isSeries ? 'series' : 'combo')) || PURCHASE_MODES[0];
   const activeChannel = CHANNELS.find((c) => c.id === config.tab) || CHANNELS[0];
 
   const activeFinish = CABINET_FINISHES.find((f) => f.id === config.finish) || CABINET_FINISHES[0];
@@ -64,88 +63,79 @@ export default function ConfigPanel({
   const activeFaucetFinish =
     HARDWARE_FINISHES.find((h) => h.id === config.faucetFinish) || activeHardware;
 
-  const isInStockTab = config.tab === 'in-stock';
-  const totalHeightIn =
-    config.backsplash === 'included'
-      ? variant.heightIn + variant.backsplashIn
-      : variant.heightIn;
+  const isInStockTab = config.tab === 'in-stock' && !isCustomized;
+  const hasBacksplash = !isSeries && config.countertop !== 'none' && config.backsplash === 'included';
+  const totalHeightMm = hasBacksplash ? variant.heightMm + variant.backsplashMm : variant.heightMm;
 
   const faucetLabel =
     config.faucet === 'centerset-4'
       ? `${activeFaucetFinish.name}${variant.basinCount === 2 ? ' (×2)' : ''}`
-      : 'Pre-drilled';
+      : 'No faucet';
 
-  const hotspotLaunchers = [
-    { id: 'finish', label: 'Cabinet', value: activeFinish.name, tag: null },
-    {
-      id: 'hardware',
-      label: 'Handles',
-      value: activeHardware.name,
-      tag: isSeries ? 'Preview' : null,
-    },
-    {
-      id: 'countertop',
-      label: 'Stone Top',
-      value: activeCountertop.name,
-      tag: isSeries ? 'Preview' : null,
-    },
-    {
-      id: 'faucet',
-      label: 'Faucet',
-      value: faucetLabel,
-      tag: isSeries ? 'Preview' : null,
-    },
-    {
-      id: 'mirror',
-      label: 'Mirror',
-      value: activeMirror.name,
-      tag: 'View $0',
-    },
-  ];
+  const productOptions = isSeries
+    ? [{ id: 'finish', label: 'Cabinet finish', value: activeFinish.name }]
+    : [
+        { id: 'finish', label: 'Cabinet finish', value: activeFinish.name },
+        { id: 'hardware', label: 'Hardware finish', value: activeHardware.name },
+        { id: 'countertop', label: 'Top and backsplash', value: activeCountertop.name },
+        { id: 'faucet', label: 'Faucet and drain', value: faucetLabel },
+      ];
+
+  const stylingOptions = isSeries
+    ? [
+        { id: 'hardware', label: 'Preview hardware', value: activeHardware.name },
+        { id: 'countertop', label: 'Preview top', value: activeCountertop.name },
+        ...(config.countertop !== 'none'
+          ? [{ id: 'faucet', label: 'Preview faucet', value: faucetLabel }]
+          : []),
+        { id: 'mirror', label: 'Mirror preview', value: activeMirror.name },
+      ]
+    : [{ id: 'mirror', label: 'Mirror preview', value: activeMirror.name }];
 
   const handleLauncherClick = (hotspotId) => {
     onSelectHotspot?.(activeHotspot === hotspotId ? null : hotspotId);
-    if (window.innerWidth <= 1023) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
   };
 
   return (
-    <aside className="config-column" aria-label="Product Configuration Panel">
-      {/* 1. Product Header */}
+    <aside className="config-column" aria-label="Vanity configuration">
+      {/* 1. Product Introduction */}
       <div className="pdp-config-header">
         <div className="pdp-eyebrow-row">
           <span className="pdp-eyebrow">{product?.brand || BRAND_CONFIG.catalogLabel}</span>
           <span className={`combo-badge category-tag-pill ${isSeries ? 'is-series' : 'is-combo'}`}>
-            {product?.badge || (isSeries ? 'Series · Cabinet Only' : 'Combo')}
+            {isSeries ? 'Cabinet only' : 'Vanity with top'}
           </span>
         </div>
-        <h1 className="product-h1">
-          {isSeries
-            ? `${shortBrand} ${variant.baseWidthIn}″ Cabinet Series`
-            : `${shortBrand} ${variant.label} ${variant.basinCount === 2 ? 'Double' : 'Single'} Vanity`}
-        </h1>
+        <h1 className="product-h1">{variant.name}</h1>
         <p className="pdp-short-desc">{product?.shortDescription}</p>
+
+        {isSeries && (
+          <div className="inclusion-callout-banner" role="note">
+            <Info size={15} />
+            <span>
+              Cabinet only. Top, faucet and mirror shown in the preview are not included.
+            </span>
+          </div>
+        )}
+
         <div className="product-sku-line">
           <span>SKU {variant.sku}</span>
           <span>·</span>
           <span>
             {isSeries
-              ? `Cabinet: ${variant.baseWidthIn}″W × ${variant.bodyDepthIn}″D × ${variant.heightIn}″H`
-              : `${variant.topWidthIn}″W × ${variant.depthIn}″D × ${variant.heightIn}″H${
-                  config.backsplash === 'included' ? ` (+${variant.backsplashIn}″ splash)` : ''
-                }`}
+              ? `${formatDimensionFromMm(variant.baseWidthMm, 'in')} W × ${formatDimensionFromMm(variant.bodyDepthMm, 'in')} D × ${formatDimensionFromMm(variant.carcassHeightMm, 'in')} H`
+              : `${formatDimensionFromMm(variant.topWidthMm, 'in')} W × ${formatDimensionFromMm(variant.depthMm, 'in')} D × ${formatDimensionFromMm(totalHeightMm, 'in')} H`}
           </span>
           <span>·</span>
           <a href="#dimensions-specs" className="inline-spec-jump">
-            Full specs
+            View dimensions and specifications
           </a>
         </div>
       </div>
 
-      {/* 2. Fulfillment Tabs (In Stock | Quick Ship), Pricing & Primary Action CTA */}
+      {/* 2. Availability, Estimate Breakdown & Action */}
       <div className="pricing-card">
-        <div className="channel-inline-tabs" role="tablist" aria-label="Fulfillment channel">
+        <div className="channel-inline-tabs" role="tablist" aria-label="Availability option">
           {CHANNELS.map((ch) => {
             const effectiveTab = isCustomized ? 'quickship' : config.tab;
             const isActive = effectiveTab === ch.id;
@@ -171,182 +161,166 @@ export default function ConfigPanel({
           })}
         </div>
 
-        {isInStockTab && !isCustomized ? (
-          <>
-            <div className="pricing-grid">
-              <div>
-                <div className="price-col-label">
-                  {isSeries ? 'Cabinet Retail' : 'Combo Retail'}
-                </div>
-                <div className="price-regular">{formatMoney(pricing.subtotal)}</div>
-              </div>
-              {BRAND_CONFIG.rebateRate > 0 && (
-                <div>
-                  <div className="price-col-label">{BRAND_CONFIG.rebateLabel}</div>
-                  <div className="price-rebate">-{formatMoney(pricing.rebateValue)}</div>
-                </div>
-              )}
-              <div>
-                <div className="price-col-label">Est. After Savings*</div>
-                <div>
-                  <motion.span
-                    key={`final-${pricing.afterRebate}`}
-                    initial={{ opacity: 0.5, y: 2 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.18 }}
-                    className="price-final"
-                  >
-                    {formatMoney(pricing.afterRebate)}
-                  </motion.span>
-                </div>
-              </div>
+        <div className="pricing-summary-block">
+          <div>
+            <div className="price-col-label">
+              {isInStockTab ? 'Illustrative estimate' : 'Configuration estimate'}
             </div>
+            <motion.span
+              key={`total-${pricing.total}`}
+              initial={{ opacity: 0.6, y: 2 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16 }}
+              className="price-final"
+            >
+              {formatMoney(pricing.total)}
+            </motion.span>
+          </div>
 
+          <div className="price-breakdown-compact" aria-label="Price breakdown">
+            <span>Vanity {formatMoney(pricing.basePrice)}</span>
+            <span aria-hidden="true">·</span>
+            <span>Selected options {formatMoney(pricing.upgradePrice || 0)}</span>
+            <span aria-hidden="true">·</span>
+            <span>Subtotal {formatMoney(pricing.subtotal)}</span>
+          </div>
+        </div>
+
+        {isInStockTab ? (
+          <>
             <div className="stock-banner">
               <CheckCircle2 size={15} />
               <span>
-                <strong>{BRAND_CONFIG.storeStockCount}</strong> {BRAND_CONFIG.storeStockMessage}
+                In stock · {BRAND_CONFIG.storeStockCount} {BRAND_CONFIG.storeStockMessage}
               </span>
             </div>
             <p className="price-footnote">{BRAND_CONFIG.rebateFootnote}</p>
           </>
         ) : (
           <>
-            <div className="pricing-grid" style={{ gridTemplateColumns: '1fr auto' }}>
-              <div>
-                <div className="price-col-label">
-                  {isCustomized
-                    ? isSeries
-                      ? 'Customized Cabinet Estimate'
-                      : 'Customized Combo Estimate'
-                    : 'Quick Ship Estimate'}
-                </div>
-                <div>
-                  <motion.span
-                    key={`cust-${pricing.subtotal}`}
-                    initial={{ opacity: 0.5, y: 2 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.18 }}
-                    className="price-final"
-                  >
-                    {formatMoney(pricing.subtotal)}
-                  </motion.span>
-                  <span className="price-unit">quote est.</span>
-                </div>
-              </div>
-              {isCustomized ? (
-                <button
-                  type="button"
-                  className="reset-standard-link"
-                  onClick={onResetStandard}
-                  title="Revert to standard In Stock configuration"
-                >
-                  <RotateCcw size={12} />
-                  <span>Reset to In Stock</span>
-                </button>
-              ) : (
-                <span className="combo-badge">{activeChannel.label}</span>
-              )}
-            </div>
-
             <div className="quote-banner">
               <strong>
-                {isCustomized
-                  ? `Quick Ship (${eligibility?.leadTimeWeeks || '3–5 weeks'}) · Custom Selection`
-                  : `Lead Time: ${eligibility?.leadTimeWeeks || '3–5 weeks'}`}
+                Custom order · Estimated lead time {eligibility?.leadTimeWeeks || '3–5 weeks'}
               </strong>
               <span>
                 {isCustomized
-                  ? 'Customizing any product attribute switches to Quick Ship. Submit below to request a quote.'
+                  ? 'This option is available by custom order. Next step opens your quote specification brief.'
                   : activeChannel.depositNote}
               </span>
             </div>
+            {isCustomized && (
+              <button
+                type="button"
+                className="reset-standard-link"
+                onClick={onResetStandard}
+              >
+                <RotateCcw size={13} />
+                <span>Restore standard options</span>
+              </button>
+            )}
           </>
         )}
 
         <div className="cta-row">
           <button type="button" className="btn-primary-cta" onClick={onPrimaryAction}>
-            {isInStockTab && !isCustomized && eligibility?.purchaseEligible ? (
+            {isInStockTab && eligibility?.purchaseEligible ? (
               <ShoppingBag size={16} />
             ) : (
               <FileText size={16} />
             )}
-            <span>{eligibility?.ctaLabel || 'ADD TO CART'}</span>
+            <span>{eligibility?.ctaLabel || activeChannel.ctaLabel}</span>
           </button>
 
           <button
             type="button"
             className={`btn-secondary-cta ${isSaved ? 'saved' : ''}`}
             onClick={onToggleSave}
-            title="Save configuration"
-            aria-label="Save configuration"
+            aria-pressed={isSaved}
+            title={isSaved ? 'Design saved' : 'Save design'}
+            aria-label={isSaved ? 'Design saved' : 'Save design'}
           >
             <Bookmark size={16} fill={isSaved ? 'currentColor' : 'none'} />
+            <span className="cta-icon-label">{isSaved ? 'Design saved' : 'Save design'}</span>
           </button>
 
           <button
             type="button"
             className="btn-secondary-cta"
             onClick={onOpenShare}
-            title="Share configuration URL"
-            aria-label="Share configuration URL"
+            title="Share your design"
+            aria-label="Share your design"
           >
             <Share2 size={16} />
           </button>
         </div>
+
+        {hasUnsavedChanges && !isSaved && (
+          <div className="unsaved-note" role="status">
+            You have unsaved changes.
+          </div>
+        )}
       </div>
 
-      {/* 4. Primary Control: Change Product Size */}
+      {/* 3. Size Selector */}
       <div className="config-section">
         <div className="section-header">
-          <span className="section-title">Change Product Size</span>
+          <span className="section-title">Choose your size</span>
           <span className="section-value">
-            {isSeries ? `${variant.baseWidthIn}″ cabinet box` : variant.note}
+            {isSeries ? `${variant.baseWidthIn}″ cabinet` : variant.note}
           </span>
         </div>
-        <div className="pill-row" role="radiogroup" aria-label="Product size">
+        <div
+          className={`pill-row ${isSeries ? 'cols-3' : ''}`}
+          role="radiogroup"
+          aria-label="Choose your size"
+        >
           {productVariants.map((w) => {
             const pillPrice = isSeries ? w.cabinetOnlyBasePrice : w.basePrice;
-            const displayLabel = isSeries ? `${w.baseWidthIn}″` : w.label;
+            const displayLabel = w.shortWidthLabel || w.label;
+            const selected = config.width === w.id;
             return (
               <button
                 key={w.id}
                 type="button"
                 role="radio"
-                aria-checked={config.width === w.id}
+                aria-checked={selected}
                 title={w.note}
-                className={`size-pill ${config.width === w.id ? 'active' : ''}`}
+                className={`size-pill ${selected ? 'active' : ''}`}
                 onClick={() => onUpdateConfig({ width: w.id })}
               >
                 <span>{displayLabel}</span>
                 <small className="pill-sub">${pillPrice}</small>
-                {w.basinCount === 2 && <small className="pill-sub">Double</small>}
+                {!isSeries && (
+                  <small className="pill-sub">{w.cabinetLabel}</small>
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className="depth-spec-line">
-          <span>Depth: <strong>{variant.depthIn}″ ({variant.depthMm} mm)</strong></span>
-          <span>·</span>
-          <span>Cabinet Body: <strong>{variant.baseWidthIn}″W × {variant.bodyDepthIn}″D</strong></span>
-        </div>
+        <p className="size-helper-note">
+          {isSeries
+            ? `Cabinet dimensions only (${formatDimensionFromMm(variant.baseWidthMm, 'in')} W × ${formatDimensionFromMm(variant.bodyDepthMm, 'in')} D × ${formatDimensionFromMm(variant.carcassHeightMm, 'in')} H). Check the dimensions of your chosen top separately (${variant.compatibleTopLabel} suggested).`
+            : `Overall dimensions include the top. Backsplash adds 4″ (${variant.backsplashMm} mm) to the height when selected.`}
+        </p>
 
         <div className="toggle-row">
           <div className="toggle-text">
             <span className="toggle-title">
               <Ruler size={14} style={{ marginRight: 6, verticalAlign: 'text-bottom' }} />
-              3D Dimension Guides
+              Show dimensions
             </span>
             <span className="toggle-desc">
-              Show {variant.topWidthIn}″W × {variant.depthIn}″D × {totalHeightIn}″H overlay
+              {isSeries
+                ? `${variant.baseWidthIn}″ W × ${variant.bodyDepthIn}″ D × ${variant.heightIn}″ H cabinet`
+                : `${variant.topWidthIn}″ W × ${variant.depthIn}″ D × ${formatDimensionFromMm(totalHeightMm, 'in')} H overall`}
             </span>
           </div>
           <button
             type="button"
             role="switch"
             aria-checked={config.showDimensions}
-            aria-label="Toggle 3D dimension guides"
+            aria-label="Show dimensions"
             className={`switch-btn ${config.showDimensions ? 'on' : ''}`}
             onClick={() => onUpdateConfig({ showDimensions: !config.showDimensions })}
           >
@@ -355,20 +329,18 @@ export default function ConfigPanel({
         </div>
       </div>
 
-      {/* 5. Finish & Fixtures Customization (All Option Lists Expanded on Desktop; Touch Launchers + 3D Pins on Mobile) */}
-      <div className="config-section">
+      {/* 4. Customize your vanity (Purchased Options Only) */}
+      <div id="customize-vanity" className="config-section">
         <div className="section-header">
-          <span className="section-title">
-            <MousePointerClick size={14} style={{ marginRight: 6, verticalAlign: 'text-bottom' }} />
-            Customize Finish &amp; Fixtures
+          <h2 className="section-title">Customize your vanity</h2>
+          <span className="section-value">
+            {isSeries ? 'Included in cabinet purchase' : 'Included in configuration'}
           </span>
-          <span className="section-value desktop-only-hint">Available options</span>
-          <span className="section-value mobile-only-hint">Tap badge or below</span>
         </div>
 
-        {/* Desktop (>= 1024px): Direct list of all available options (no button group) */}
-        <div className="desktop-inline-options-list" aria-label="Available customization options">
-          {hotspotLaunchers.map((item) => {
+        {/* Desktop expanded product controls */}
+        <div className="desktop-inline-options-list" aria-label="Customize your vanity">
+          {productOptions.map((item) => {
             const meta = getHotspotMeta(item.id, isSeries);
             if (!meta) return null;
             return (
@@ -385,7 +357,6 @@ export default function ConfigPanel({
                   </div>
                   <div className="desktop-option-active-pill">
                     <span>{item.value}</span>
-                    {item.tag && <span className="launcher-tag">{item.tag}</span>}
                   </div>
                 </div>
                 <div className="desktop-inline-customizer-body">
@@ -402,9 +373,9 @@ export default function ConfigPanel({
           })}
         </div>
 
-        {/* Mobile (<= 1023px): Quick jump buttons paired with 3D hotspot pins & canvas popover */}
+        {/* Mobile category launchers */}
         <div className="hotspot-launcher-grid">
-          {hotspotLaunchers.map((item) => (
+          {productOptions.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -413,7 +384,70 @@ export default function ConfigPanel({
             >
               <div className="launcher-top">
                 <span className="launcher-name">{item.label}</span>
-                {item.tag && <span className="launcher-tag">{item.tag}</span>}
+              </div>
+              <span className="launcher-val">{item.value}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 5. Style the room (Preview Only — Excluded from Order) */}
+      <div className="config-section">
+        <div className="section-header">
+          <h2 className="section-title">Style the room</h2>
+          <span className="section-value">Preview only · Not included</span>
+        </div>
+        <p className="size-helper-note">
+          Explore finishes, preview fixtures and room settings. Styling choices never alter your order or price.
+        </p>
+
+        {/* Desktop preview sections */}
+        <div className="desktop-inline-options-list" aria-label="Style the room preview options">
+          {stylingOptions.map((item) => {
+            const meta = getHotspotMeta(item.id, isSeries);
+            if (!meta) return null;
+            return (
+              <div
+                key={item.id}
+                className="desktop-option-section is-preview-card"
+                role="region"
+                aria-label={meta.title}
+              >
+                <div className="desktop-option-section-head">
+                  <div>
+                    <div className="desktop-option-section-title">{meta.title}</div>
+                    <div className="desktop-option-section-sub">{meta.badge}</div>
+                  </div>
+                  <div className="desktop-option-active-pill">
+                    <span>{item.value}</span>
+                  </div>
+                </div>
+                <div className="desktop-inline-customizer-body">
+                  <PartOptionsEditor
+                    activeHotspot={item.id}
+                    config={config}
+                    isDouble={variant.basinCount === 2}
+                    isSeries={isSeries}
+                    onUpdateConfig={onUpdateConfig}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Mobile preview launchers */}
+        <div className="hotspot-launcher-grid">
+          {stylingOptions.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`hotspot-launcher-btn ${activeHotspot === item.id ? 'active' : ''}`}
+              onClick={() => handleLauncherClick(item.id)}
+            >
+              <div className="launcher-top">
+                <span className="launcher-name">{item.label}</span>
+                <span className="launcher-tag">Preview</span>
               </div>
               <span className="launcher-val">{item.value}</span>
             </button>
@@ -426,44 +460,54 @@ export default function ConfigPanel({
           onClick={onOpenSceneSettings}
         >
           <SlidersHorizontal size={14} />
-          <span>Room Walls, Floor &amp; Lighting Staging</span>
+          <span>Style wall finish, floor &amp; lighting</span>
         </button>
       </div>
 
-      {/* 6. Active Configuration Receipt */}
+      {/* 6. Active Selection Receipt */}
       <div className="config-summary-box">
         <div className="section-header">
-          <span className="section-title">Active Selection</span>
-          <span className="section-value">{variant.sku}</span>
+          <span className="section-title">Your selected options</span>
+          <span className="section-value">SKU {variant.sku}</span>
         </div>
         <div className="spec-list">
           <div className="spec-row">
-            <span>Product Category</span>
-            <span>{activeModeObj.label}</span>
+            <span>Product type</span>
+            <span>{isSeries ? 'Cabinet only' : 'Vanity with top'}</span>
           </div>
           <div className="spec-row">
-            <span>Cabinet Finish</span>
+            <span>Cabinet finish</span>
             <span>{activeFinish.name}</span>
           </div>
+          {!isSeries && (
+            <>
+              <div className="spec-row">
+                <span>Hardware finish</span>
+                <span>{activeHardware.name}</span>
+              </div>
+              <div className="spec-row">
+                <span>Top and backsplash</span>
+                <span>
+                  {activeCountertop.name}
+                  {hasBacksplash ? ' · Matching 4″ backsplash' : ' · Without backsplash'}
+                </span>
+              </div>
+              <div className="spec-row">
+                <span>Faucet and drain</span>
+                <span>{activeFaucet.id === 'centerset-4' ? faucetLabel : 'No faucet — drilled top only'}</span>
+              </div>
+            </>
+          )}
           <div className="spec-row">
-            <span>Handles {isSeries ? '(Preview)' : ''}</span>
-            <span>{activeHardware.name}</span>
-          </div>
-          <div className="spec-row">
-            <span>Countertop {isSeries ? '(Preview)' : ''}</span>
-            <span>
-              {activeCountertop.name}
-              {config.backsplash === 'included' ? ' + 4″ Splash' : ''}
-            </span>
-          </div>
-          <div className="spec-row">
-            <span>Faucet {isSeries ? '(Preview)' : ''}</span>
-            <span>{activeFaucet.id === 'centerset-4' ? faucetLabel : 'Pre-drilled Only'}</span>
-          </div>
-          <div className="spec-row">
-            <span>Mirror (View Only · $0)</span>
+            <span>Mirror preview (not included)</span>
             <span>{activeMirror.name}</span>
           </div>
+          {isSeries && (
+            <div className="spec-row">
+              <span>Top preview (not included)</span>
+              <span>{activeCountertop.name}</span>
+            </div>
+          )}
         </div>
       </div>
     </aside>

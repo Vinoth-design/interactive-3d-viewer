@@ -2,12 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Box,
+  Check,
   CheckCircle2,
-  Layers,
+  Info,
   QrCode,
-  Ruler,
-  SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react';
 import {
   BRAND_CONFIG,
@@ -18,9 +16,9 @@ import {
 import { getSwatchBackgroundStyle } from './SwatchPreview';
 
 const FILTER_TABS = [
-  { id: 'all', label: 'All Vanities' },
-  { id: 'combo', label: 'Complete Combo Sets' },
-  { id: 'series', label: 'Cabinet-Only Series' },
+  { id: 'all', label: 'All vanities' },
+  { id: 'combo', label: 'Vanity with top' },
+  { id: 'series', label: 'Cabinet only' },
 ];
 
 export default function CollectionPage({ onSelectProduct, onOpenScan }) {
@@ -35,72 +33,59 @@ export default function CollectionPage({ onSelectProduct, onOpenScan }) {
     return products.filter((p) => p.sellingCategory === filterMode);
   }, [products, filterMode]);
 
+  const handleExploreClick = () => {
+    const el = document.getElementById('collection-catalog');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
-    <main className="collection-page" aria-label="Vanity Product Collection">
-      {/* Hero Banner */}
+    <main className="collection-page" aria-label="Bathroom vanities">
+      {/* Concise Intro Banner */}
       <section className="collection-hero">
         <div className="collection-hero-inner">
           <div className="collection-hero-text">
-            <span className="section-kicker">3D Interactive Showroom &amp; True-Scale AR</span>
+            <span className="section-kicker">Bathroom vanities</span>
             <h1 className="collection-hero-h1">
-              Architectural Bathroom Vanities
+              Find the vanity that fits your space.
             </h1>
             <p className="collection-hero-lead">
-              Explore complete stone-top vanity combos and cabinet-only series engineered for real-world bathroom renovations. Inspect swinging doors, soft-close maple drawers, finishes, and Poly Haven room staging in live 3D &amp; mobile AR.
+              Explore sizes, compare finishes and see the details in 3D. Choose a vanity with a top or a cabinet to pair with your own.
             </p>
             <div className="collection-hero-actions">
               <button
                 type="button"
                 className="btn-primary-cta"
-                onClick={() => onSelectProduct('everdale-vanity', '31', 'evergreen-fog')}
+                onClick={handleExploreClick}
               >
-                <Box size={16} />
-                <span>Launch Everdale 31″</span>
-              </button>
-              <button
-                type="button"
-                className="btn-secondary-cta collection-hero-secondary"
-                onClick={() => onSelectProduct('roslin-series', '30', 'deep-blue')}
-              >
-                <Sparkles size={16} />
-                <span>Explore St. Paul® Roslin</span>
+                <span>Explore vanities</span>
                 <ArrowRight size={15} />
               </button>
               <button
                 type="button"
-                className="header-outline-btn"
+                className="header-outline-btn collection-sku-secondary"
                 onClick={onOpenScan}
               >
                 <QrCode size={15} />
-                <span>Lookup by SKU</span>
+                <span>Find by SKU</span>
               </button>
             </div>
-          </div>
-
-          <div className="collection-hero-metrics">
-            <div className="collection-metric-card">
-              <Box size={18} />
-              <strong>8 CAD-Exact 3D Models</strong>
-              <span>24″ to 61″ Everdale + 30″/36″/48″ Roslin</span>
-            </div>
-            <div className="collection-metric-card">
-              <SlidersHorizontal size={18} />
-              <strong>Live Hinges &amp; Drawers</strong>
-              <span>Interactive 3D animation &amp; AR tap control</span>
-            </div>
-            <div className="collection-metric-card">
-              <Ruler size={18} />
-              <strong>True Millimeter Specs</strong>
-              <span>Switch between inches &amp; mm guides anytime</span>
+            <div className="collection-feature-strip" aria-label="Key capabilities">
+              <span>Explore in 3D</span>
+              <span aria-hidden="true">·</span>
+              <span>Compare finishes</span>
+              <span aria-hidden="true">·</span>
+              <span>Check dimensions</span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Filter Bar */}
-      <section className="collection-catalog-wrap">
+      {/* Catalog Grid */}
+      <section id="collection-catalog" className="collection-catalog-wrap">
         <div className="collection-toolbar">
-          <div className="collection-filter-pills" role="tablist" aria-label="Filter collection by configuration type">
+          <div className="collection-filter-pills" role="tablist" aria-label="Filter vanities by type">
             {FILTER_TABS.map((tab) => {
               const count =
                 tab.id === 'all'
@@ -121,16 +106,15 @@ export default function CollectionPage({ onSelectProduct, onOpenScan }) {
               );
             })}
           </div>
-          <div className="collection-toolbar-hint">
-            <Layers size={14} />
-            <span>Select size &amp; finish right on any card to open its live 3D configurator</span>
-          </div>
+          <p className="collection-toolbar-hint">
+            Choose a size and finish, then customize in 3D.
+          </p>
         </div>
 
-        {/* Product Grid */}
         <div className="collection-grid">
           {visibleProducts.map((product) => {
             const variants = CatalogService.getVariants(product.id);
+            const hasExplicitSize = Boolean(selectedVariantByProduct[product.id]);
             const activeVarId = selectedVariantByProduct[product.id] || product.defaultVariantId || variants[0]?.id;
             const activeVar = variants.find((v) => v.id === activeVarId) || variants[0];
             const standardFinishIds = product.standardFinishes || [product.defaultFinish || 'evergreen-fog'];
@@ -141,15 +125,22 @@ export default function CollectionPage({ onSelectProduct, onOpenScan }) {
             const activeFinish = cardFinishes.find((f) => f.id === activeFinishId) || CABINET_FINISHES[0];
 
             const isSeries = product.sellingCategory === 'series';
-            const displayPrice = isSeries
-              ? activeVar?.cabinetOnlyBasePrice || 369
-              : activeVar?.basePrice || 799;
-
             const isRoslin = product.id === 'roslin-series';
+            const lowestPrice = Math.min(
+              ...variants.map((v) => (isSeries ? v.cabinetOnlyBasePrice : v.basePrice))
+            );
+            const selectedPrice = isSeries
+              ? activeVar?.cabinetOnlyBasePrice || lowestPrice
+              : activeVar?.basePrice || lowestPrice;
+
             const cardImg =
               activeFinishId === 'deep-blue' && isRoslin
                 ? '/assets/gallery/roslin/roslin_lifestyle.jpg'
                 : product.cardImage || product.heroImage;
+
+            const inclusionLine = isSeries
+              ? 'Cabinet only. Top, faucet and mirror are not included.'
+              : 'Vanity and top included. Check your selected options for fixtures and accessories.';
 
             return (
               <article key={product.id} className="collection-card" data-product-id={product.id}>
@@ -164,23 +155,28 @@ export default function CollectionPage({ onSelectProduct, onOpenScan }) {
                       onSelectProduct(product.id, activeVar?.id, activeFinishId);
                     }
                   }}
-                  aria-label={`Configure ${product.name} in 3D`}
+                  aria-label={`View ${product.name} in 3D`}
                 >
                   <img
                     src={cardImg}
-                    alt={`${product.name} showroom preview`}
+                    alt={`${product.name} preview`}
                     className="collection-card-img"
                     loading="eager"
                   />
                   <div className="collection-card-badges">
                     <span className={`combo-badge category-tag-pill ${isSeries ? 'is-series' : 'is-combo'}`}>
-                      {product.badge || (isSeries ? 'Series · Cabinet Only' : 'Combo')}
+                      {isSeries ? 'Cabinet only' : 'Vanity with top'}
                     </span>
                     <span className="collection-3d-pill">
                       <Box size={12} />
-                      <span>3D + AR</span>
+                      <span>View in 3D</span>
                     </span>
                   </div>
+                  {isRoslin && (
+                    <div className="collection-card-img-caption">
+                      Styled with accessories for inspiration.
+                    </div>
+                  )}
                 </div>
 
                 <div className="collection-card-body">
@@ -194,79 +190,97 @@ export default function CollectionPage({ onSelectProduct, onOpenScan }) {
                   <h2 className="collection-card-title">{product.name}</h2>
                   <p className="collection-card-desc">{product.shortDescription}</p>
 
-                  {/* Interactive Size Selector Pills */}
+                  {/* Size selector */}
                   <div className="collection-card-control-group">
                     <div className="collection-control-label">
-                      <span>Available Widths</span>
+                      <span>Choose a width</span>
                       <strong>
                         {activeVar
                           ? isSeries
-                            ? `${activeVar.baseWidthIn}″W × ${activeVar.bodyDepthIn}″D × ${activeVar.heightIn}″H`
-                            : `${activeVar.topWidthIn}″W × ${activeVar.depthIn}″D × ${activeVar.heightIn}″H`
+                            ? `${activeVar.baseWidthIn}″ W × ${activeVar.bodyDepthIn}″ D × ${activeVar.heightIn}″ H cabinet`
+                            : `${activeVar.note}`
                           : ''}
                       </strong>
                     </div>
-                    <div className="collection-size-chips">
-                      {variants.map((v) => (
-                        <button
-                          key={v.id}
-                          type="button"
-                          className={`collection-size-btn ${v.id === activeVar?.id ? 'active' : ''}`}
-                          onClick={() =>
-                            setSelectedVariantByProduct((prev) => ({
-                              ...prev,
-                              [product.id]: v.id,
-                            }))
-                          }
-                        >
-                          {isSeries ? `${v.baseWidthIn}″` : v.label}
-                        </button>
-                      ))}
+                    <div className="collection-size-chips" role="radiogroup" aria-label={`Choose a width for ${product.name}`}>
+                      {variants.map((v) => {
+                        const checked = v.id === activeVar?.id;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={checked}
+                            className={`collection-size-btn ${checked ? 'active' : ''}`}
+                            onClick={() =>
+                              setSelectedVariantByProduct((prev) => ({
+                                ...prev,
+                                [product.id]: v.id,
+                              }))
+                            }
+                          >
+                            {isSeries ? `${v.baseWidthIn}″` : v.shortWidthLabel || v.label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {/* Finish Swatches Preview */}
+                  {/* Finish Swatches */}
                   <div className="collection-card-control-group">
                     <div className="collection-control-label">
-                      <span>Standard Finishes</span>
+                      <span>Choose a finish</span>
                       <strong>{activeFinish?.name}</strong>
                     </div>
-                    <div className="collection-swatch-row">
-                      {cardFinishes.map((fin) => (
-                        <button
-                          key={fin.id}
-                          type="button"
-                          title={fin.name}
-                          aria-label={`Select ${fin.name}`}
-                          className={`collection-swatch-btn ${fin.id === activeFinishId ? 'active' : ''}`}
-                          style={getSwatchBackgroundStyle(fin, fin.finishType === 'wood' ? 'wood' : 'cabinet')}
-                          onClick={() =>
-                            setSelectedFinishByProduct((prev) => ({
-                              ...prev,
-                              [product.id]: fin.id,
-                            }))
-                          }
-                        />
-                      ))}
+                    <div className="collection-swatch-row" role="radiogroup" aria-label={`Choose a finish for ${product.name}`}>
+                      {cardFinishes.map((fin) => {
+                        const checked = fin.id === activeFinishId;
+                        const isDark = fin.id === 'midnight-blue' || fin.id === 'deep-blue';
+                        return (
+                          <button
+                            key={fin.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={checked}
+                            title={fin.name}
+                            aria-label={fin.name}
+                            className={`collection-swatch-btn ${checked ? 'active' : ''}`}
+                            style={getSwatchBackgroundStyle(fin, fin.finishType === 'wood' ? 'wood' : 'cabinet')}
+                            onClick={() =>
+                              setSelectedFinishByProduct((prev) => ({
+                                ...prev,
+                                [product.id]: fin.id,
+                              }))
+                            }
+                          >
+                            {checked && <Check size={12} color={isDark ? '#ffffff' : '#171c19'} strokeWidth={3} />}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {/* Key Feature Callout */}
-                  {activeVar && (
-                    <div className="collection-card-note">
-                      <CheckCircle2 size={14} />
-                      <span>{activeVar.note}</span>
-                    </div>
-                  )}
+                  {/* Inclusion Callout */}
+                  <div className={`collection-card-note ${isSeries ? 'is-cabinet-only' : ''}`}>
+                    {isSeries ? <Info size={14} /> : <CheckCircle2 size={14} />}
+                    <span>{inclusionLine}</span>
+                  </div>
 
                   {/* Footer Price + Primary Launch CTA */}
                   <div className="collection-card-footer">
                     <div>
                       <div className="collection-price-label">
-                        {isSeries ? 'Cabinet Price' : 'Starting Combo'}
+                        {hasExplicitSize
+                          ? `Selected size (${isSeries ? `${activeVar?.baseWidthIn}″ cabinet` : `${activeVar?.topWidthIn}″ overall`})`
+                          : isSeries
+                            ? `From ${PricingService.formatCurrency(lowestPrice, BRAND_CONFIG.currencySymbol)} — cabinet only`
+                            : `From ${PricingService.formatCurrency(lowestPrice, BRAND_CONFIG.currencySymbol)} — vanity and top`}
                       </div>
                       <div className="collection-price-value">
-                        {PricingService.formatCurrency(displayPrice, BRAND_CONFIG.currencySymbol)}
+                        {PricingService.formatCurrency(
+                          hasExplicitSize ? selectedPrice : lowestPrice,
+                          BRAND_CONFIG.currencySymbol
+                        )}
                       </div>
                     </div>
 
@@ -275,7 +289,7 @@ export default function CollectionPage({ onSelectProduct, onOpenScan }) {
                       className="btn-primary-cta collection-configure-btn"
                       onClick={() => onSelectProduct(product.id, activeVar?.id, activeFinishId)}
                     >
-                      <span>Configure in 3D</span>
+                      <span>Customize in 3D</span>
                       <ArrowRight size={15} />
                     </button>
                   </div>
