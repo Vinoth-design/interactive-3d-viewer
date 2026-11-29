@@ -46,7 +46,10 @@ const STORAGE_SAVED_DESIGNS_KEY = 'everdale_saved_designs_v2';
 
 export default function App() {
   const [activeView, setActiveView] = useState(() => readInitialViewFromUrl());
-  const [config, setConfig] = useState(() => readConfigFromUrl());
+  const [config, setConfig] = useState(() => ({
+    ...readConfigFromUrl(),
+    sceneMode: 'room',
+  }));
 
   const [cartItems, setCartItems] = useState(() => {
     try {
@@ -133,10 +136,14 @@ export default function App() {
     }
   }, [activeView, activeVariant]);
 
-  const pricing = useMemo(() => PricingService.calculatePrice(config), [config]);
   const eligibility = useMemo(
     () => CatalogService.evaluateEligibility(product, activeVariant, config),
     [product, activeVariant, config]
+  );
+  const isInStock = config.tab === 'in-stock' && !eligibility?.isCustomized;
+  const pricing = useMemo(
+    () => PricingService.calculatePrice(config, { rebateRate: isInStock ? 0.11 : 0 }),
+    [config, isInStock]
   );
   const activeChannel = CHANNELS.find((c) => c.id === config.tab) || CHANNELS[0];
 
@@ -178,15 +185,18 @@ export default function App() {
   const updateConfig = useCallback(
     (patch) => {
       setConfig((prev) => {
-        const merged = { ...prev, ...patch };
+        const merged = { ...prev, ...patch, sceneMode: 'room' };
         const validated = validateConfiguration(merged);
-        const nextConfig = validated.config;
+        const nextConfig = { ...validated.config, sceneMode: 'room' };
 
         if (Object.keys(patch).some((k) => ['finish', 'hardware', 'countertop', 'backsplash', 'faucet', 'faucetFinish', 'width'].includes(k))) {
-          const nextPricing = PricingService.calculatePrice(nextConfig);
           const nextProd = CatalogService.getProduct(nextConfig.product);
           const nextVar = CatalogService.getVariant(nextConfig.width, nextProd?.id);
           const nextElig = CatalogService.evaluateEligibility(nextProd, nextVar, nextConfig);
+          const nextIsInStock = nextConfig.tab === 'in-stock' && !nextElig?.isCustomized;
+          const nextPricing = PricingService.calculatePrice(nextConfig, {
+            rebateRate: nextIsInStock ? 0.11 : 0,
+          });
 
           const changedName =
             patch.finish
@@ -353,6 +363,37 @@ export default function App() {
     }
   };
 
+  const handleDownloadInstallationManual = () => {
+    try {
+      if (product?.id === 'roslin-series') {
+        const link = document.createElement('a');
+        link.href = '/assets/specs/StPaul_552309_UseAndCareGuide.pdf';
+        link.target = '_blank';
+        link.rel = 'noreferrer';
+        link.click();
+        showToast('Opened St. Paul® Roslin Installation, Use & Care Guide (PDF).');
+        return;
+      }
+      const lines = [
+        `${activeVariant?.name || 'Everdale Vanity'} — Installation & Plumbing Guide`,
+        `SKU: ${activeVariant?.sku || '605-9531'}`,
+        '',
+        'INSTALLATION & PLUMBING PREPARATION',
+        ...(product?.installationDetails || []),
+        '',
+        'CARE & MAINTENANCE GUIDELINES',
+        ...(product?.careInstructions || []),
+      ];
+      triggerTextDownload(
+        `Everdale-${activeVariant?.sku || '605-9531'}-Installation-Manual.txt`,
+        lines.join('\n')
+      );
+      showToast(`Downloaded installation manual for SKU ${activeVariant?.sku}.`);
+    } catch {
+      showToast("We couldn't prepare the installation manual. Please try again.");
+    }
+  };
+
   const handleExportSpecJson = () => {
     try {
       const isSeriesMode = (product?.sellingCategory || config.purchaseMode) === 'series';
@@ -425,7 +466,6 @@ export default function App() {
     }
   };
 
-  const isInStock = config.tab === 'in-stock' && !eligibility?.isCustomized;
   const isSeriesMode = (product?.sellingCategory || config.purchaseMode) === 'series';
   const activeHotspotMeta = getHotspotMeta(activeHotspot, isSeriesMode);
   const mobileSheetOptionSummary = useMemo(() => {
@@ -484,6 +524,7 @@ export default function App() {
               onOpenScan={() => setActiveModal('scan')}
             />
             <Footer
+              activeView="collection"
               onOpenSupport={(tab) => {
                 setSupportTab(tab);
                 setActiveModal('support');
@@ -497,6 +538,7 @@ export default function App() {
                 ref={showroomRef}
                 config={config}
                 activeVariant={activeVariant}
+                isInStock={isInStock}
                 activeHotspot={activeHotspot}
                 onSelectHotspot={setActiveHotspot}
                 onUpdateConfig={updateConfig}
@@ -537,10 +579,12 @@ export default function App() {
               onToggleSave={handleToggleSave}
               onOpenShare={() => setActiveModal('share')}
               onDownloadSpecSheet={handleDownloadSpecSheet}
+              onDownloadInstallationManual={handleDownloadInstallationManual}
               onExportSpecJson={handleExportSpecJson}
             />
 
             <Footer
+              activeView="pdp"
               onOpenSupport={(tab) => {
                 setSupportTab(tab);
                 setActiveModal('support');
@@ -570,7 +614,11 @@ export default function App() {
                   ) : (
                     <FileText size={15} />
                   )}
-                  <span>{eligibility?.ctaLabel || activeChannel.ctaLabel}</span>
+                  <span>
+                    {isInStock && eligibility?.purchaseEligible
+                      ? 'Add to Cart'
+                      : eligibility?.ctaLabel || activeChannel.ctaLabel}
+                  </span>
                 </button>
               </div>
             )}

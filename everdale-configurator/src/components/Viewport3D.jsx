@@ -31,7 +31,7 @@ const CAMERA_VIEWS = [
   { id: 'front', label: 'Front' },
   { id: 'side', label: 'Side' },
   { id: 'top', label: 'Top' },
-  { id: 'detail', label: 'Details' },
+  { id: 'detail', label: 'Detail' },
 ];
 
 const HOTSPOT_DEFS = [
@@ -46,6 +46,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
   {
     config,
     activeVariant,
+    isInStock = true,
     isActive = true,
     activeHotspot = null,
     onSelectHotspot,
@@ -90,7 +91,8 @@ const Viewport3D = React.forwardRef(function Viewport3D(
 
   const isSeries = config?.purchaseMode === 'series';
   const isRoslin = config?.product === 'roslin-series';
-  const isProductView = config?.sceneMode === 'product';
+  const isProductView = false;
+  const activeCameraViews = CAMERA_VIEWS;
   const variant =
     activeVariant ||
     getVariantById(config?.width, config?.product) ||
@@ -357,37 +359,16 @@ const Viewport3D = React.forwardRef(function Viewport3D(
         })}
       </div>
 
-      {/* Top-Left: Product view / Room view + Camera Presets Bar (with single Reset view) */}
+      {/* Top-Left: Camera Presets Bar (Room view active always) */}
       <div className="viewer-top-left-stack">
-        <div className="scene-mode-switch" role="tablist" aria-label="Inspection view mode">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isProductView}
-            className={`scene-mode-btn ${isProductView ? 'active' : ''}`}
-            onClick={() => onUpdateConfig?.({ sceneMode: 'product' })}
-          >
-            Product view
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isProductView}
-            className={`scene-mode-btn ${!isProductView ? 'active' : ''}`}
-            onClick={() => onUpdateConfig?.({ sceneMode: 'room' })}
-          >
-            Room view
-          </button>
-        </div>
-
         <div
           className={`camera-presets-bar ${showCameraPresets ? 'expanded' : 'collapsed'}`}
           role="toolbar"
           aria-label="View angles"
         >
           {(showCameraPresets
-            ? CAMERA_VIEWS
-            : [CAMERA_VIEWS.find((view) => view.id === activePreset) || CAMERA_VIEWS[0]]
+            ? activeCameraViews
+            : [activeCameraViews.find((view) => view.id === activePreset) || activeCameraViews[0]]
           ).map((view) => (
             <button
               key={view.id}
@@ -408,7 +389,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
               aria-label="Reset view"
             >
               <RotateCcw size={13} />
-              <span>Reset view</span>
             </button>
           )}
 

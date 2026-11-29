@@ -59,13 +59,13 @@ export default function PartOptionsEditor({
   config,
   isDouble = false,
   isSeries = false,
+  isInStock = false,
   onUpdateConfig,
 }) {
   const meta = getHotspotMeta(activeHotspot, isSeries);
   if (!activeHotspot || !meta) return null;
 
   const isRoslin = config?.product === 'roslin-series';
-  const leadTimeLabel = isSeries ? 'Custom option · 2–4 weeks' : 'Custom option · 3–5 weeks';
 
   const activeMirror = MIRROR_OPTIONS.find((m) => m.id === config.mirror) || MIRROR_OPTIONS[0];
   const frameList =
@@ -104,7 +104,6 @@ export default function PartOptionsEditor({
             fin.id === 'deep-blue' ||
             fin.id === 'charcoal' ||
             fin.id === 'walnut';
-          const isCustomForProduct = !isRoslin && fin.id !== DEFAULT_CONFIG.finish;
           return (
             <button
               key={fin.id}
@@ -124,9 +123,6 @@ export default function PartOptionsEditor({
               <span className="hotspot-swatch-price">
                 {fin.priceDelta === 0 ? 'Included' : `Add ${formatMoney(fin.priceDelta)}`}
               </span>
-              {isCustomForProduct && (
-                <span className="option-lead-tag">{leadTimeLabel}</span>
-              )}
             </button>
           );
         })}
@@ -139,7 +135,6 @@ export default function PartOptionsEditor({
       <div className="hotspot-card-grid" role="radiogroup" aria-label={meta.title}>
         {HARDWARE_FINISHES.map((hw) => {
           const selected = config.hardware === hw.id;
-          const isCustomOption = !isSeries && hw.id !== DEFAULT_CONFIG.hardware;
           return (
             <button
               key={hw.id}
@@ -158,9 +153,6 @@ export default function PartOptionsEditor({
                   {hw.priceDelta === 0 ? 'Included' : `Add ${formatMoney(hw.priceDelta)}`}
                 </span>
               )}
-              {isCustomOption && (
-                <span className="option-lead-tag">{leadTimeLabel}</span>
-              )}
             </button>
           );
         })}
@@ -176,7 +168,6 @@ export default function PartOptionsEditor({
         <div className="hotspot-card-grid cols-1" role="radiogroup" aria-label={meta.title}>
           {visibleCountertops.map((ct) => {
             const selected = config.countertop === ct.id;
-            const isCustomOption = !isSeries && ct.id !== DEFAULT_CONFIG.countertop;
             return (
               <button
                 key={ct.id}
@@ -200,9 +191,6 @@ export default function PartOptionsEditor({
                   <span className="hotspot-card-price">
                     {ct.priceDelta === 0 ? 'Included' : `Add ${formatMoney(ct.priceDelta)}`}
                   </span>
-                )}
-                {isCustomOption && (
-                  <span className="option-lead-tag">{leadTimeLabel}</span>
                 )}
               </button>
             );
@@ -250,7 +238,10 @@ export default function PartOptionsEditor({
           {FAUCET_OPTIONS.map((f) => {
             const selected = config.faucet === f.id;
             const effectiveDelta = f.priceDelta * (isDouble ? 2 : 1);
-            const isCustomOption = !isSeries && f.id !== DEFAULT_CONFIG.faucet;
+            const displayName =
+              isInStock && f.id === 'none'
+                ? 'Pre-drilled Only (No Faucet)'
+                : f.name;
             return (
               <button
                 key={f.id}
@@ -261,17 +252,16 @@ export default function PartOptionsEditor({
                 onClick={() => onUpdateConfig?.({ faucet: f.id })}
               >
                 <div className="hotspot-card-row">
-                  <span className="hotspot-card-name">{f.name}</span>
+                  <span className="hotspot-card-name">{displayName}</span>
                 </div>
                 {meta.showPricing && (
                   <span className="hotspot-card-price">
                     {effectiveDelta === 0
                       ? 'Included'
-                      : `Add ${formatMoney(effectiveDelta)}${isDouble ? ' (×2)' : ''}`}
+                      : isInStock
+                        ? `+${formatMoney(effectiveDelta)}${isDouble ? ' (×2)' : ''}`
+                        : `Add ${formatMoney(effectiveDelta)}${isDouble ? ' (×2)' : ''}`}
                   </span>
-                )}
-                {isCustomOption && (
-                  <span className="option-lead-tag">{leadTimeLabel}</span>
                 )}
               </button>
             );
@@ -279,11 +269,12 @@ export default function PartOptionsEditor({
         </div>
         {showFaucetFinish && (
           <div className="hotspot-sub-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-            <span style={{ fontSize: 13, fontWeight: 700 }}>Faucet finish</span>
+            <span style={{ fontSize: 13, fontWeight: 700 }}>
+              {isInStock ? 'Faucet Finish Color' : 'Faucet finish'}
+            </span>
             <div className="hotspot-swatch-grid" role="radiogroup" aria-label="Faucet finish">
               {HARDWARE_FINISHES.map((hw) => {
                 const selected = config.faucetFinish === hw.id;
-                const isCustomOption = !isSeries && hw.id !== DEFAULT_CONFIG.faucetFinish;
                 return (
                   <button
                     key={hw.id}
@@ -302,9 +293,6 @@ export default function PartOptionsEditor({
                       )}
                     </span>
                     <span className="hotspot-swatch-name">{hw.name}</span>
-                    {isCustomOption && (
-                      <span className="option-lead-tag">{leadTimeLabel}</span>
-                    )}
                   </button>
                 );
               })}

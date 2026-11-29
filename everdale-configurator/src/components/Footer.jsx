@@ -1,14 +1,19 @@
 import React from 'react';
 import { BRAND_CONFIG } from '../catalog/index';
 
-export default function Footer({ onOpenSupport }) {
+export default function Footer({ activeView = 'collection', onOpenSupport }) {
+  const isCollection = activeView === 'collection';
+
   return (
-    <footer className="site-footer" aria-label="Site support and product information">
+    <footer
+      className={`site-footer ${isCollection ? 'is-collection' : ''}`}
+      aria-label="Site support and product information"
+    >
       <div className="site-footer-inner">
         <div className="site-footer-brand">
-          <strong>{BRAND_CONFIG.brandName}</strong>
+          <strong>{isCollection ? 'Bath vanity collection' : BRAND_CONFIG.brandName}</strong>
           <span>
-            Interactive 3D planning showroom. Configurations and project lists are saved in this browser.
+            Interactive 3D planning showroom. View and experience the product in your browser.
           </span>
         </div>
 

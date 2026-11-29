@@ -8,6 +8,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
   {
     config,
     activeVariant,
+    isInStock = true,
     activeHotspot,
     onSelectHotspot,
     onUpdateConfig,
@@ -79,7 +80,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
             onClick={() => setMode('3d')}
           >
             <Box size={14} />
-            <span>3D view</span>
+            <span>Interactive 3D</span>
           </button>
           <button
             type="button"
@@ -89,7 +90,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
             onClick={() => setMode('gallery')}
           >
             <ImageIcon size={14} />
-            <span>Photos ({galleryImages.length})</span>
+            <span>Studio &amp; Lifestyle ({galleryImages.length})</span>
           </button>
         </div>
 
@@ -97,6 +98,7 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
           ref={viewportRef}
           config={config}
           activeVariant={activeVariant}
+          isInStock={isInStock}
           isActive={mode === '3d'}
           activeHotspot={activeHotspot}
           onSelectHotspot={onSelectHotspot}

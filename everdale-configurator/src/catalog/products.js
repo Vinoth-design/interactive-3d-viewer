@@ -72,7 +72,7 @@ export const PRODUCTS = [
     defaultMirror: 'rectangle',
     defaultFrame: 'match-vanity',
     heroImage: '/assets/gallery/lifestyle_bathroom.webp',
-    cardImage: '/assets/gallery/studio_front.jpg',
+    cardImage: '/assets/website/everdale_card.jpg',
     pricingMode: 'configurable',
     purchaseEnabled: true,
     quoteEnabled: true,
@@ -90,7 +90,7 @@ export const PRODUCTS = [
     masterSku: 'MNW063730P1',
     badge: 'Cabinet only',
     heroImage: '/assets/gallery/roslin/roslin_lifestyle.jpg',
-    cardImage: '/assets/gallery/roslin/roslin_studio_front.jpg',
+    cardImage: '/assets/website/roslin_card.jpg',
     shortDescription:
       'Slim shaker styling with door and drawer storage. Choose a size and finish to suit your bathroom.',
     fullDescription:

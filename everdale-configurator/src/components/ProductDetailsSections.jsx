@@ -19,7 +19,6 @@ import {
   CABINET_FINISHES,
   CHANNELS,
   COUNTERTOP_FINISHES,
-  CatalogService,
   FAUCET_OPTIONS,
   HARDWARE_FINISHES,
   MIRROR_OPTIONS,
@@ -28,6 +27,48 @@ import {
 } from '../catalog/index';
 import { formatDimensionFromMm } from '../utils/dimensions';
 import { getSwatchBackgroundStyle } from './SwatchPreview';
+
+const IN_STOCK_EVERDALE_MATERIALS = [
+  {
+    part: 'Cabinet Carcass & Drawer Fronts',
+    spec: '18 mm moisture-cured painted MDF cabinet panels & 19 mm shaker fronts',
+  },
+  {
+    part: 'Legs & Structural Support',
+    spec: 'Solid hardwood tapered legs (104.8 mm height) finished to match body',
+  },
+  {
+    part: 'Drawer Boxes & Organizers',
+    spec: '12 mm natural wood-finished drawer walls with 9 mm recessed bottom and removable caddies',
+  },
+  {
+    part: 'Countertop & Integrated Sink',
+    spec: '25 mm engineered stone / natural marble slab with undermount porcelain basin',
+  },
+  {
+    part: 'Hardware & Undermount Slides',
+    spec: '140 mm machined metal pulls paired with concealed soft-close undermount glides',
+  },
+];
+
+const IN_STOCK_ROSLIN_MATERIALS = [
+  {
+    part: 'Cabinet Carcass & Shaker Fronts',
+    spec: 'Slim-shaker thermofoil (RTF) full-overlay door and drawer fronts paired with rigid side panels',
+  },
+  {
+    part: 'Plinth Base & Leveling Support',
+    spec: 'Contoured apron plinth base (159 mm height) with factory floor levelers',
+  },
+  {
+    part: 'Drawer Boxes & Ball-Bearing Glides',
+    spec: 'Maple 5-piece drawer boxes mounted on full-extension side-mount steel ball-bearing glides',
+  },
+  {
+    part: 'Concealed Hinges & Pull Hardware',
+    spec: '6-way adjustable 110° soft-close European cup hinges paired with 128 mm matte black bar pulls',
+  },
+];
 
 export default function ProductDetailsSections({
   product,
@@ -40,6 +81,7 @@ export default function ProductDetailsSections({
   onToggleSave,
   onOpenShare,
   onDownloadSpecSheet,
+  onDownloadInstallationManual,
   onExportSpecJson,
 }) {
   const [unit, setUnit] = useState('in'); // 'in' | 'mm'
@@ -47,7 +89,14 @@ export default function ProductDetailsSections({
 
   if (!product || !activeVariant) return null;
 
-  const highlights = getVariantHighlights(product, activeVariant);
+  const isInStock = config.tab === 'in-stock' && !eligibility?.isCustomized;
+  const isSeries = (product.sellingCategory || config.purchaseMode) === 'series';
+  const isRoslin = product.id === 'roslin-series';
+  const hasBacksplash = !isSeries && config.countertop !== 'none' && config.backsplash === 'included';
+  const totalHeightMm = hasBacksplash
+    ? activeVariant.heightMm + activeVariant.backsplashMm
+    : activeVariant.heightMm;
+
   const activeFinish = CABINET_FINISHES.find((f) => f.id === config.finish) || CABINET_FINISHES[0];
   const activeHardware = HARDWARE_FINISHES.find((h) => h.id === config.hardware) || HARDWARE_FINISHES[0];
   const activeCountertop =
@@ -58,17 +107,25 @@ export default function ProductDetailsSections({
     HARDWARE_FINISHES.find((h) => h.id === config.faucetFinish) || activeHardware;
   const activeChannel = CHANNELS.find((c) => c.id === config.tab) || CHANNELS[0];
 
-  const isInStock = config.tab === 'in-stock' && !eligibility?.isCustomized;
-  const isSeries = (product.sellingCategory || config.purchaseMode) === 'series';
-  const isRoslin = product.id === 'roslin-series';
-  const hasBacksplash = !isSeries && config.countertop !== 'none' && config.backsplash === 'included';
-  const totalHeightMm = hasBacksplash
-    ? activeVariant.heightMm + activeVariant.backsplashMm
-    : activeVariant.heightMm;
+  const baseHighlights = getVariantHighlights(product, activeVariant);
+  const inStockHighlights = isRoslin
+    ? baseHighlights
+    : [
+        `Solid wood tapered legs (${activeVariant.legHeightMm || 104.8} mm) with furniture-grade cabinet construction`,
+        '25 mm stone countertop with integrated rectangular porcelain basin',
+        activeVariant.basinCount === 2
+          ? 'Dual pre-drilled 4″ centerset faucet holes (two 101.6 mm 3-hole spreads)'
+          : 'Pre-drilled 4″ centerset faucet holes (101.6 mm 3-hole spread)',
+        activeVariant.basinCount === 2
+          ? '2 top false drawers + 4 full-extension soft-close undermount drawers'
+          : '1 top false drawer + 2 full-extension soft-close undermount drawers',
+        `Supports ${activeVariant.trayCount} modular removable interior accessory trays in lower drawer(s)`,
+        'Matching 4″ (101.6 mm) tall removable stone backsplash included',
+      ];
 
-  const specSheet = CatalogService.getSpecSheet(product.id, activeVariant.id);
+  const highlights = isInStock ? inStockHighlights : baseHighlights;
 
-  const includedItems = isRoslin
+  const customIncludedItems = isRoslin
     ? [
         {
           name: `${activeVariant.name} (Cabinet only)`,
@@ -120,26 +177,112 @@ export default function ProductDetailsSections({
           : null,
       ].filter(Boolean);
 
+  const inStockIncludedItems = isRoslin
+    ? [
+        {
+          name: `St. Paul® Roslin ${activeVariant.baseWidthIn}″ Vanity Cabinet Body`,
+          detail: `${activeFinish.name} (${activeFinish.code}) · ${activeVariant.doorCount} soft-close ${
+            activeVariant.doorCount === 1 ? 'door' : 'doors'
+          } · ${activeVariant.drawerCount} drawers`,
+        },
+        {
+          name: '128 mm Matte Black Bar Hardware & Euro Cup Hinges',
+          detail: 'Concealed 110° 6-way adjustable soft-close hinges pre-installed',
+        },
+        {
+          name: 'Maple 5-Piece Drawers with Ball-Bearing Glides',
+          detail: 'Full-extension side-mount slides with quick-release clips',
+        },
+        {
+          name: 'Open Rear Plumbing Access Bay',
+          detail: 'Engineered wall mounting rail and open rear trap access',
+        },
+      ]
+    : [
+        {
+          name: `Everdale ${activeVariant.topWidthIn}″ ${activeVariant.basinCount === 2 ? 'Double' : 'Single'} Vanity Cabinet Body & 4 Solid Wood Tapered Legs`,
+          detail: `${activeFinish.name} (${activeFinish.code}) · ${activeVariant.drawerCount} soft-close drawers`,
+        },
+        {
+          name: '25 mm Stone Countertop & Integrated Porcelain Basin',
+          detail: `${activeCountertop.name} · Pre-drilled 4″ centerset (3-hole)`,
+        },
+        {
+          name: `${activeVariant.trayCount} Modular Removable Interior Accessory ${activeVariant.trayCount === 1 ? 'Tray' : 'Trays'}`,
+          detail: 'Seated inside lower drawer box(es) for vanity organization',
+        },
+        {
+          name: `Machined Drawer Hardware Pulls (${activeHardware.name})`,
+          detail: `${activeVariant.drawerCount} pulls pre-fitted to functional drawer fronts`,
+        },
+        hasBacksplash
+          ? {
+              name: `4″ (${activeVariant.backsplashMm} mm) Matching Stone Backsplash`,
+              detail: `${activeCountertop.name} · ${activeVariant.backsplashThicknessMm} mm slab thickness`,
+            }
+          : null,
+        config.faucet === 'centerset-4'
+          ? {
+              name: `${activeVariant.basinCount === 2 ? '2× ' : ''}4″ Centerset High-Arc Faucet & Pop-up Drain`,
+              detail: `${activeFaucetFinish.name} finish`,
+            }
+          : null,
+      ].filter(Boolean);
+
+  const includedItems = isInStock ? inStockIncludedItems : customIncludedItems;
+
+  const materialCards = isInStock
+    ? isRoslin
+      ? IN_STOCK_ROSLIN_MATERIALS
+      : IN_STOCK_EVERDALE_MATERIALS
+    : product.materials;
+
+  const overviewTitle = isInStock
+    ? isRoslin
+      ? 'St. Paul® Roslin Bathroom Vanity Cabinet'
+      : 'Everdale Bathroom Vanity Combo'
+    : 'Designed for everyday use';
+
+  const overviewLead = isInStock
+    ? isRoslin
+      ? 'The St. Paul® Roslin Vanity brings slim-shaker full-overlay thermofoil styling together with maple 5-piece drawer boxes, concealed 110° soft-close European cup hinges, side-mount ball-bearing glides, and an open rear plumbing bay ready for your choice of vanity top.'
+      : 'The Everdale Vanity pairs restrained architectural shaker joinery with moisture-resistant painted MDF cabinetry and tapered solid wood legs. Each configuration is built around a 25 mm stone countertop with rectangular undermount basin, pre-drilled 4″ centerset faucet spread, full-extension undermount drawer glides, and removable interior accessory trays.'
+    : product.fullDescription;
+
+  const summaryTitle = activeVariant.name;
+
   return (
     <div className="pdp-editorial-container">
       <nav className="pdp-anchor-bar" aria-label="Product detail sections">
         <a href="#overview">Overview</a>
-        <a href="#dimensions-specs">Dimensions</a>
-        <a href="#materials-craft">Materials and care</a>
-        <a href="#whats-included">Included items</a>
-        <a href="#configuration-summary">Review your design</a>
+        <a href="#dimensions-specs">
+          {isInStock ? 'Dimensions & Specifications' : 'Dimensions'}
+        </a>
+        <a href="#materials-craft">
+          {isInStock ? 'Materials & Care' : 'Materials and care'}
+        </a>
+        <a href="#whats-included">
+          {isInStock ? "What's Included" : 'Included items'}
+        </a>
+        <a href="#configuration-summary">
+          {isInStock ? 'Configuration Summary' : 'Review your design'}
+        </a>
       </nav>
 
       {/* Overview */}
       <section id="overview" className="pdp-editorial-section">
         <div className="pdp-section-grid">
           <div>
-            <span className="section-kicker">Overview</span>
-            <h2 className="pdp-section-h2">Designed for everyday use</h2>
-            <p className="pdp-editorial-lead">{product.fullDescription}</p>
+            <span className="section-kicker">
+              {isInStock ? 'Product overview' : 'Overview'}
+            </span>
+            <h2 className="pdp-section-h2">{overviewTitle}</h2>
+            <p className="pdp-editorial-lead">{overviewLead}</p>
           </div>
           <div className="pdp-highlights-box">
-            <h3 className="pdp-subhead">Product features</h3>
+            <h3 className="pdp-subhead">
+              {isInStock ? 'Key Architecture & Functional Features' : 'Product features'}
+            </h3>
             <ul className="pdp-check-list">
               {highlights.map((item) => (
                 <li key={item}>
@@ -182,6 +325,25 @@ export default function ProductDetailsSections({
               Millimeters (mm)
             </button>
           </div>
+        </div>
+
+        <div className="pdp-spec-download-bar">
+          <button
+            type="button"
+            className="btn-secondary-cta spec-download-btn"
+            onClick={() => onDownloadSpecSheet?.()}
+          >
+            <Download size={14} />
+            <span>Download specification sheet</span>
+          </button>
+          <button
+            type="button"
+            className="btn-secondary-cta spec-download-btn"
+            onClick={() => onDownloadInstallationManual?.()}
+          >
+            <Download size={14} />
+            <span>Download installation manual</span>
+          </button>
         </div>
 
         <div className="pdp-specs-grid">
@@ -321,57 +483,6 @@ export default function ProductDetailsSections({
               </p>
             </div>
           )}
-
-          {/* Card 3: SKU-specific Specification Drawing */}
-          <div className="pdp-spec-card pdp-cad-card">
-            <div className="pdp-spec-card-head">
-              <FileText size={17} />
-              <h3>
-                Specification drawing — {product.name}, {activeVariant.shortWidthLabel || activeVariant.label}, SKU {activeVariant.sku}
-              </h3>
-            </div>
-
-            {specSheet ? (
-              <>
-                <img
-                  src={specSheet.imagePath}
-                  alt={specSheet.alt}
-                  className="pdp-cad-img"
-                  loading="lazy"
-                />
-                <p className="pdp-cad-note">
-                  {specSheet.note} Check the drawing for your selected size before planning installation.
-                </p>
-                <div className="spec-download-row">
-                  <a
-                    href={specSheet.downloadUrl}
-                    download={specSheet.downloadFilename}
-                    className="btn-secondary-cta spec-download-btn"
-                  >
-                    <Download size={14} />
-                    <span>Download specification sheet</span>
-                  </a>
-                </div>
-              </>
-            ) : (
-              <div className="spec-unavailable-box">
-                <p className="spec-unavailable-title">
-                  The specification drawing for this size is not available yet.
-                </p>
-                <p className="pdp-cad-note">
-                  Approved dimensional sheets are currently published for Everdale 31″ (SKU 605-9531) and St. Paul® Roslin 30″ (SKU MNW063730P1). Use the table beside this notice or download a specification summary for SKU {activeVariant.sku} below.
-                </p>
-                <button
-                  type="button"
-                  className="btn-secondary-cta spec-download-btn"
-                  onClick={() => onDownloadSpecSheet?.()}
-                >
-                  <Download size={14} />
-                  <span>Download specification sheet</span>
-                </button>
-              </div>
-            )}
-          </div>
         </div>
 
         {/* Collapsible Plumbing & Installation Details */}
@@ -417,14 +528,20 @@ export default function ProductDetailsSections({
 
       {/* Materials and care */}
       <section id="materials-craft" className="pdp-editorial-section">
-        <span className="section-kicker">Materials and care</span>
-        <h2 className="pdp-section-h2">Materials and care</h2>
-        <p className="pdp-editorial-lead" style={{ marginBottom: 20 }}>
-          Explore the materials used in your selected vanity and follow the care instructions for its finish{isSeries ? '.' : ' and top.'}
-        </p>
+        <span className="section-kicker">
+          {isInStock ? 'Materials & craftsmanship' : 'Materials and care'}
+        </span>
+        <h2 className="pdp-section-h2">
+          {isInStock ? 'Engineered for High-Moisture Bath Environments' : 'Materials and care'}
+        </h2>
+        {!isInStock && (
+          <p className="pdp-editorial-lead" style={{ marginBottom: 20 }}>
+            Explore the materials used in your selected vanity and follow the care instructions for its finish{isSeries ? '.' : ' and top.'}
+          </p>
+        )}
 
-        <div className="pdp-materials-grid">
-          {product.materials.map((mat) => (
+        <div className="pdp-materials-grid" style={isInStock ? { marginTop: 18 } : undefined}>
+          {materialCards.map((mat) => (
             <div key={mat.part} className="pdp-material-card">
               <h3>{mat.part}</h3>
               <p>{mat.spec}</p>
@@ -435,7 +552,9 @@ export default function ProductDetailsSections({
         <div className="pdp-care-strip">
           <div className="pdp-care-head">
             <ShieldCheck size={17} />
-            <strong>Care guidelines</strong>
+            <strong>
+              {isInStock ? 'Care & Maintenance Guidelines' : 'Care guidelines'}
+            </strong>
           </div>
           <ul>
             {product.careInstructions.map((tip) => (
@@ -447,15 +566,23 @@ export default function ProductDetailsSections({
 
       {/* Included items */}
       <section id="whats-included" className="pdp-editorial-section">
-        <span className="section-kicker">Included items</span>
-        <h2 className="pdp-section-h2">Included with your selection</h2>
-        <p className="pdp-editorial-lead" style={{ marginBottom: 20 }}>
-          {isRoslin
-            ? 'Your selection includes the cabinet and its specified factory-fitted hardware. The top, faucet and mirror shown in the styled preview are not included.'
-            : 'Review the items included with your selected vanity and options.'}
-        </p>
+        <span className="section-kicker">
+          {isInStock ? 'Configured box contents' : 'Included items'}
+        </span>
+        <h2 className="pdp-section-h2">
+          {isInStock
+            ? `What’s Included With Your ${isSeries ? activeVariant.baseWidthIn : activeVariant.topWidthIn}″ Configuration`
+            : 'Included with your selection'}
+        </h2>
+        {!isInStock && (
+          <p className="pdp-editorial-lead" style={{ marginBottom: 20 }}>
+            {isRoslin
+              ? 'Your selection includes the cabinet and its specified factory-fitted hardware. The top, faucet and mirror shown in the styled preview are not included.'
+              : 'Review the items included with your selected vanity and options.'}
+          </p>
+        )}
 
-        <div className="pdp-included-grid">
+        <div className="pdp-included-grid" style={isInStock ? { marginTop: 18 } : undefined}>
           {includedItems.map((item) => (
             <div key={item.name} className="pdp-included-item">
               <PackageCheck size={18} className="included-icon" />
@@ -467,142 +594,188 @@ export default function ProductDetailsSections({
           ))}
         </div>
 
-        <div className="pdp-exclusion-note" role="note">
-          <strong>Shown for inspiration:</strong>{' '}
-          <span>
-            {isRoslin
-              ? 'Preview vanity top, faucet, backsplash, mirror, room finishes, and decor are shown for visualization only and are not part of your order.'
-              : 'Mirror preview, wall/floor staging, and room decor are not part of your order.'}
-          </span>
-        </div>
+        {!isInStock && (
+          <div className="pdp-exclusion-note" role="note">
+            <strong>Shown for inspiration:</strong>{' '}
+            <span>
+              {isRoslin
+                ? 'Preview vanity top, faucet, backsplash, mirror, room finishes, and decor are shown for visualization only and are not part of your order.'
+                : 'Mirror preview, wall/floor staging, and room decor are not part of your order.'}
+            </span>
+          </div>
+        )}
       </section>
 
-      {/* Review your design */}
+      {/* Review your design / Configuration Summary */}
       <section id="configuration-summary" className="pdp-editorial-section pdp-summary-section">
         <div className="pdp-summary-card">
           <div className="pdp-summary-left">
             <div className="pdp-summary-preview">
-              <div className="summary-swatch-stack" aria-hidden="true">
-                <span
-                  className="summary-swatch-chip"
-                  style={getSwatchBackgroundStyle(
-                    activeFinish,
-                    activeFinish.finishType === 'wood' ? 'wood' : 'cabinet'
+              {!isInStock && (
+                <div className="summary-swatch-stack" aria-hidden="true">
+                  <span
+                    className="summary-swatch-chip"
+                    style={getSwatchBackgroundStyle(
+                      activeFinish,
+                      activeFinish.finishType === 'wood' ? 'wood' : 'cabinet'
+                    )}
+                    title={activeFinish.name}
+                  />
+                  {!isSeries && (
+                    <>
+                      <span
+                        className="summary-swatch-chip"
+                        style={getSwatchBackgroundStyle(activeCountertop, 'countertop')}
+                        title={activeCountertop.name}
+                      />
+                      <span
+                        className="summary-swatch-chip"
+                        style={getSwatchBackgroundStyle(activeHardware, 'hardware')}
+                        title={activeHardware.name}
+                      />
+                    </>
                   )}
-                  title={activeFinish.name}
-                />
-                {!isSeries && (
-                  <>
-                    <span
-                      className="summary-swatch-chip"
-                      style={getSwatchBackgroundStyle(activeCountertop, 'countertop')}
-                      title={activeCountertop.name}
-                    />
-                    <span
-                      className="summary-swatch-chip"
-                      style={getSwatchBackgroundStyle(activeHardware, 'hardware')}
-                      title={activeHardware.name}
-                    />
-                  </>
-                )}
-              </div>
+                </div>
+              )}
               <div>
-                <span className="section-kicker">Review your design</span>
-                <h2 className="pdp-summary-title">{activeVariant.name}</h2>
+                {!isInStock && <span className="section-kicker">Review your design</span>}
+                <h2 className="pdp-summary-title">{summaryTitle}</h2>
                 <div className="pdp-summary-meta">
                   SKU {activeVariant.sku} ·{' '}
                   {isSeries
                     ? `${activeVariant.baseWidthIn}″ W × ${activeVariant.bodyDepthIn}″ D × ${activeVariant.heightIn}″ H cabinet`
-                    : `${activeVariant.topWidthIn}″ W × ${activeVariant.depthIn}″ D × ${formatDimensionFromMm(totalHeightMm, 'in')} H overall`}
+                    : `${activeVariant.topWidthIn}″W × ${activeVariant.depthIn}″D × ${formatDimensionFromMm(totalHeightMm, 'in')}H overall`}
                 </div>
               </div>
             </div>
 
             <div className="pdp-summary-chips">
-              <span>{isSeries ? 'Cabinet only' : 'Vanity with top'}</span>
+              <span>
+                {isInStock
+                  ? isSeries
+                    ? 'Cabinet Only'
+                    : 'Combo: Vanity + Top'
+                  : isSeries
+                    ? 'Cabinet only'
+                    : 'Vanity with top'}
+              </span>
               <span>{activeFinish.name}</span>
-              {!isSeries && <span>{activeHardware.name}</span>}
+              {!isSeries && (
+                <span>
+                  {isInStock ? `${activeHardware.name} Hardware` : activeHardware.name}
+                </span>
+              )}
               {!isSeries && <span>{activeCountertop.name}</span>}
               {!isSeries && (
-                <span>{hasBacksplash ? 'Matching 4″ backsplash' : 'Without backsplash'}</span>
+                <span>
+                  {hasBacksplash
+                    ? isInStock
+                      ? '4″ Backsplash'
+                      : 'Matching 4″ backsplash'
+                    : 'Without backsplash'}
+                </span>
               )}
               {!isSeries && (
                 <span>
                   {activeFaucet.id === 'centerset-4'
-                    ? `4″ centerset faucet (${activeFaucetFinish.name}${activeVariant.basinCount === 2 ? ' ×2' : ''})`
+                    ? isInStock
+                      ? '4″ Faucet + Drain'
+                      : `4″ centerset faucet (${activeFaucetFinish.name}${activeVariant.basinCount === 2 ? ' ×2' : ''})`
                     : 'No faucet — drilled top only'}
                 </span>
               )}
             </div>
 
-            <div className="pdp-preview-subsection">
-              <strong>Room styling — preview only:</strong>{' '}
-              <span>
-                Mirror: {activeMirror.name}
-                {isSeries
-                  ? ` · Top preview: ${activeCountertop.name}${activeCountertop.id !== 'none' && config.backsplash === 'included' ? ' (with backsplash)' : ''}`
-                  : ''}
-              </span>
-            </div>
+            {!isInStock && (
+              <div className="pdp-preview-subsection">
+                <strong>Room styling — preview only:</strong>{' '}
+                <span>
+                  Mirror: {activeMirror.name}
+                  {isSeries
+                    ? ` · Top preview: ${activeCountertop.name}${activeCountertop.id !== 'none' && config.backsplash === 'included' ? ' (with backsplash)' : ''}`
+                    : ''}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="pdp-summary-right">
             <div className="pdp-summary-price-row">
               <div>
                 <div className="price-col-label">
-                  {isInStock ? 'Illustrative estimate' : 'Configuration estimate'}
+                  {isInStock ? 'ESTIMATED AFTER 11% SAVINGS*' : 'Configuration estimate'}
                 </div>
                 <div className="pdp-summary-price">
                   {PricingService.formatCurrency(pricing.total, BRAND_CONFIG.currencySymbol)}
                 </div>
-                <div className="pdp-summary-breakdown-line">
-                  Vanity {PricingService.formatCurrency(pricing.basePrice, BRAND_CONFIG.currencySymbol)} · Selected options{' '}
-                  {PricingService.formatCurrency(pricing.upgradePrice || 0, BRAND_CONFIG.currencySymbol)}
-                </div>
+                {!isInStock && (
+                  <div className="pdp-summary-breakdown-line">
+                    {isSeries ? 'Cabinet' : 'Vanity'}{' '}
+                    {PricingService.formatCurrency(pricing.basePrice, BRAND_CONFIG.currencySymbol)} · Selected options{' '}
+                    {PricingService.formatCurrency(pricing.upgradePrice || 0, BRAND_CONFIG.currencySymbol)}
+                  </div>
+                )}
               </div>
               <div className="pdp-summary-status">
-                <span className="combo-badge">{activeChannel.label}</span>
+                <span className="combo-badge">
+                  {isInStock ? 'IN STOCK' : activeChannel.label}
+                </span>
                 <small>
                   {isInStock
-                    ? `In stock · ${BRAND_CONFIG.storeStockCount} available`
+                    ? 'Ready for bag preview'
                     : `Custom order · ${eligibility?.leadTimeWeeks || '3–5 weeks'}`}
                 </small>
               </div>
             </div>
 
-            <div className="pdp-summary-actions">
-              <button type="button" className="btn-primary-cta" onClick={onPrimaryAction}>
-                {isInStock && eligibility?.purchaseEligible ? (
+            {isInStock ? (
+              <div className="pdp-summary-actions">
+                <button type="button" className="btn-primary-cta" onClick={onPrimaryAction}>
                   <ShoppingBag size={16} />
-                ) : (
-                  <FileText size={16} />
-                )}
-                <span>{eligibility?.ctaLabel || activeChannel.ctaLabel}</span>
-              </button>
-              <a href="#customize-vanity" className="btn-secondary-cta summary-link-btn">
-                <Pencil size={15} />
-                <span>Edit options</span>
-              </a>
-              <button type="button" className="btn-secondary-cta" onClick={onToggleSave}>
-                <Bookmark size={15} fill={isSaved ? 'currentColor' : 'none'} />
-                <span>{isSaved ? 'Design saved' : 'Save design'}</span>
-              </button>
-              <button type="button" className="btn-secondary-cta" onClick={onOpenShare}>
-                <Share2 size={15} />
-                <span>Share design</span>
-              </button>
-              <button
-                type="button"
-                className="btn-secondary-cta"
-                onClick={() => onDownloadSpecSheet?.()}
-              >
-                <Download size={15} />
-                <span>Download specifications</span>
-              </button>
-            </div>
-            <button type="button" className="btn-text-muted" onClick={onExportSpecJson}>
-              Download configuration data (JSON)
-            </button>
+                  <span>ADD TO CART</span>
+                </button>
+                <button type="button" className="btn-secondary-cta" onClick={onOpenShare}>
+                  <Share2 size={15} />
+                  <span>Share</span>
+                </button>
+                <button type="button" className="btn-secondary-cta" onClick={onExportSpecJson}>
+                  <Download size={15} />
+                  <span>Spec JSON</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="pdp-summary-actions">
+                  <button type="button" className="btn-primary-cta" onClick={onPrimaryAction}>
+                    <FileText size={16} />
+                    <span>{eligibility?.ctaLabel || activeChannel.ctaLabel}</span>
+                  </button>
+                  <a href="#customize-vanity" className="btn-secondary-cta summary-link-btn">
+                    <Pencil size={15} />
+                    <span>Edit options</span>
+                  </a>
+                  <button type="button" className="btn-secondary-cta" onClick={onToggleSave}>
+                    <Bookmark size={15} fill={isSaved ? 'currentColor' : 'none'} />
+                    <span>{isSaved ? 'Design saved' : 'Save design'}</span>
+                  </button>
+                  <button type="button" className="btn-secondary-cta" onClick={onOpenShare}>
+                    <Share2 size={15} />
+                    <span>Share design</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary-cta"
+                    onClick={() => onDownloadSpecSheet?.()}
+                  >
+                    <Download size={15} />
+                    <span>Download specifications</span>
+                  </button>
+                </div>
+                <button type="button" className="btn-text-muted" onClick={onExportSpecJson}>
+                  Download configuration data (JSON)
+                </button>
+              </>
+            )}
           </div>
         </div>
       </section>
