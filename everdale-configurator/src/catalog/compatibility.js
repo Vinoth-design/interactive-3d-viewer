@@ -15,15 +15,28 @@ import {
   PURCHASE_MODES,
   DEFAULT_CONFIG,
 } from './options.js';
-import { VANITY_VARIANTS } from './variants.js';
+import { ALL_VARIANTS, VANITY_VARIANTS, getVariantsByProduct } from './variants.js';
 import { getProductById } from './products.js';
 
 export const COMPATIBILITY_RULES = [
   {
-    id: 'RULE_DEPTH_19_ONLY',
-    description: 'Everdale vanity collection currently supports 19-inch depth only.',
-    check: (config) => config.depth === '19',
-    resolve: (config) => ({ ...config, depth: '19' }),
+    id: 'RULE_PRODUCT_DEPTH',
+    description: 'Each vanity product enforces its architectural factory depth.',
+    check: (config) => {
+      const p = getProductById(config.product);
+      const allowedDepth = p?.defaultDepth || '19';
+      return config.depth === allowedDepth;
+    },
+    resolve: (config) => {
+      const p = getProductById(config.product);
+      return { ...config, depth: p?.defaultDepth || '19' };
+    },
+  },
+  {
+    id: 'RULE_COUNTERTOP_SERIES_ONLY',
+    description: 'Countertop "none" is permitted only in Series (cabinet-only) preview mode.',
+    check: (config) => config.countertop !== 'none' || config.purchaseMode === 'series',
+    resolve: (config) => ({ ...config, countertop: 'white-engineered-stone' }),
   },
   {
     id: 'RULE_MIRROR_FRAME_TYPE',
@@ -69,17 +82,24 @@ export function validateConfiguration(rawConfig) {
     sanitized.purchaseMode = DEFAULT_CONFIG.purchaseMode;
   }
 
-  // Validate width variant
-  const variant = VANITY_VARIANTS.find((v) => v.id === sanitized.width);
+  // Validate width variant against the active product's variants
+  const productVariants = resolvedProduct ? getVariantsByProduct(resolvedProduct.id) : VANITY_VARIANTS;
+  const variant =
+    productVariants.find((v) => v.id === sanitized.width) ||
+    ALL_VARIANTS.find((v) => v.id === sanitized.width && (!resolvedProduct || productVariants.some((pv) => pv.id === v.id)));
   if (!variant) {
     errors.push(`Invalid width variant: ${sanitized.width}`);
-    sanitized.width = DEFAULT_CONFIG.width;
+    sanitized.width = resolvedProduct?.defaultVariantId || DEFAULT_CONFIG.width;
   }
 
-  // Validate finish
-  if (!CABINET_FINISHES.some((f) => f.id === sanitized.finish)) {
-    errors.push(`Invalid cabinet finish: ${sanitized.finish}`);
-    sanitized.finish = DEFAULT_CONFIG.finish;
+  // Validate finish against active product's allowed finishes
+  const allowedFinishes =
+    resolvedProduct?.id === 'roslin-series'
+      ? resolvedProduct.standardFinishes || ['deep-blue', 'matte-white', 'pearl-gray']
+      : CABINET_FINISHES.filter((f) => f.id !== 'deep-blue' && f.id !== 'pearl-gray').map((f) => f.id);
+  if (!allowedFinishes.includes(sanitized.finish)) {
+    errors.push(`Invalid cabinet finish for ${resolvedProduct?.id || 'product'}: ${sanitized.finish}`);
+    sanitized.finish = resolvedProduct?.defaultFinish || DEFAULT_CONFIG.finish;
   }
 
   // Validate hardware
@@ -145,7 +165,18 @@ export function validateConfiguration(rawConfig) {
  */
 export function isConfigurationCustomized(config) {
   if (!config) return false;
+  const resolvedProduct = getProductById(config.product);
+  const standardFinishes = resolvedProduct?.standardFinishes || [DEFAULT_CONFIG.finish];
+  const activeFinish = config.finish || DEFAULT_CONFIG.finish;
+  const finishSpec = CABINET_FINISHES.find((f) => f.id === activeFinish);
+  const isStandardFinish = resolvedProduct?.standardFinishes
+    ? standardFinishes.includes(activeFinish)
+    : activeFinish === DEFAULT_CONFIG.finish && (finishSpec?.inStock ?? true);
+
   if (config.purchaseMode === 'series') {
+    if (resolvedProduct?.id === 'roslin-series') {
+      return !standardFinishes.includes(activeFinish);
+    }
     return config.finish !== DEFAULT_CONFIG.finish;
   }
   return (

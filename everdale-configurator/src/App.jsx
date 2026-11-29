@@ -17,8 +17,9 @@ import {
   VANITY_VARIANTS,
   validateConfiguration,
 } from './catalog/index';
-import { buildShareUrl, readConfigFromUrl, syncConfigToUrl } from './utils/urlState';
+import { buildShareUrl, readConfigFromUrl, readInitialViewFromUrl, syncConfigToUrl } from './utils/urlState';
 import Header from './components/Header';
+import CollectionPage from './components/CollectionPage';
 import ShowroomStage from './components/ShowroomStage';
 import ConfigPanel from './components/ConfigPanel';
 import ProductDetailsSections from './components/ProductDetailsSections';
@@ -36,6 +37,7 @@ const STORAGE_BAG_KEY = 'everdale_pdp_bag_v1';
 const STORAGE_SAVED_KEY = 'everdale_pdp_saved_v1';
 
 export default function App() {
+  const [activeView, setActiveView] = useState(() => readInitialViewFromUrl()); // 'collection' | 'pdp'
   const [config, setConfig] = useState(() => readConfigFromUrl());
   const [cartItems, setCartItems] = useState(() => {
     try {
@@ -74,8 +76,8 @@ export default function App() {
   }, [toastMsg]);
 
   useEffect(() => {
-    syncConfigToUrl(config);
-  }, [config]);
+    syncConfigToUrl(config, activeView);
+  }, [config, activeView]);
 
   useEffect(() => {
     try {
@@ -91,18 +93,49 @@ export default function App() {
   );
   const activeVariant = useMemo(
     () =>
-      CatalogService.getVariant(config.width) ||
+      CatalogService.getVariant(config.width, product?.id) ||
+      CatalogService.getVariants(product?.id)?.[0] ||
       VANITY_VARIANTS.find((v) => v.id === '31') ||
       VANITY_VARIANTS[0],
-    [config.width]
+    [config.width, product]
   );
 
-  // Sync browser document title with active variant
+  // Sync browser document title with active view / variant
   useEffect(() => {
-    if (activeVariant) {
-      document.title = `${activeVariant.name} (SKU ${activeVariant.sku}) — Everdale Bath Studio`;
+    if (activeView === 'collection') {
+      document.title = `Bath Vanity Collections — ${BRAND_CONFIG.brandName}`;
+    } else if (activeVariant) {
+      document.title = `${activeVariant.name} (SKU ${activeVariant.sku}) — ${BRAND_CONFIG.brandName}`;
     }
-  }, [activeVariant]);
+  }, [activeView, activeVariant]);
+
+  const handleSelectProduct = useCallback((productId, widthId = null, finishId = null) => {
+    const targetProd = CatalogService.getProduct(productId) || CatalogService.getProduct('everdale-vanity');
+    if (!targetProd) return;
+    const targetFinish = finishId || targetProd.defaultFinish || 'evergreen-fog';
+    const nextPatch = {
+      product: targetProd.id,
+      purchaseMode: targetProd.sellingCategory || 'combo',
+      width: widthId || targetProd.defaultVariantId || '31',
+      depth: targetProd.defaultDepth || '19',
+      finish: targetFinish,
+      hardware: targetProd.defaultHardware || 'antique-brass',
+      countertop: targetProd.defaultCountertop || 'white-engineered-stone',
+      backsplash: 'included',
+      faucet: 'centerset-4',
+      faucetFinish: targetProd.defaultHardware || 'antique-brass',
+      mirror: targetProd.defaultMirror || 'rectangle',
+      frame: targetProd.defaultFrame || 'match-vanity',
+      wall: targetProd.defaultWall || 'microcement',
+      floor: targetProd.defaultFloor || 'checker',
+      tab: 'in-stock',
+    };
+    const validated = validateConfiguration({ ...DEFAULT_CONFIG, ...nextPatch });
+    setConfig(validated.config);
+    setActiveHotspot(null);
+    setActiveView('pdp');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
 
   const updateConfig = useCallback((patch) => {
     setConfig((prev) => {
@@ -154,19 +187,20 @@ export default function App() {
   }, [activeVariant, config, activeChannel, pricing, eligibility]);
 
   const handleResetStandard = useCallback(() => {
+    const p = CatalogService.getProduct(config.product) || CatalogService.getProduct('everdale-vanity');
     setConfig((prev) => ({
       ...prev,
       tab: 'in-stock',
-      finish: DEFAULT_CONFIG.finish,
-      hardware: DEFAULT_CONFIG.hardware,
-      countertop: DEFAULT_CONFIG.countertop,
+      finish: p?.defaultFinish || DEFAULT_CONFIG.finish,
+      hardware: p?.defaultHardware || DEFAULT_CONFIG.hardware,
+      countertop: p?.defaultCountertop || DEFAULT_CONFIG.countertop,
       backsplash: DEFAULT_CONFIG.backsplash,
       faucet: DEFAULT_CONFIG.faucet,
-      faucetFinish: DEFAULT_CONFIG.faucetFinish,
+      faucetFinish: p?.defaultHardware || DEFAULT_CONFIG.faucetFinish,
     }));
     setActiveHotspot(null);
     showToast('Reset to standard finish & specification');
-  }, [showToast]);
+  }, [config.product, showToast]);
 
   const handlePrimaryAction = () => {
     if (config.tab !== 'in-stock' || !eligibility?.purchaseEligible || eligibility?.isCustomized) {
@@ -255,89 +289,104 @@ export default function App() {
   return (
     <div className="app-root">
       <Header
+        activeView={activeView}
         config={config}
         activeVariant={activeVariant}
         cartCount={cartItems.length}
         isSaved={isSaved}
+        onOpenCollection={() => {
+          setActiveHotspot(null);
+          setActiveView('collection');
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }}
         onOpenCart={() => setActiveModal('cart')}
         onOpenHelp={() => setActiveModal('help')}
         onOpenScan={() => setActiveModal('scan')}
         onToggleSave={handleToggleSave}
       />
 
-      {/* Hero Product Showroom & Configuration Split */}
-      <main className="pdp-hero-layout">
-        <ShowroomStage
-          ref={showroomRef}
-          config={config}
-          activeVariant={activeVariant}
-          activeHotspot={activeHotspot}
-          onSelectHotspot={setActiveHotspot}
-          onUpdateConfig={updateConfig}
-          onToggleDimensions={() => updateConfig({ showDimensions: !config.showDimensions })}
-          onOpenSceneSettings={() => setActiveModal('scene')}
-          onOpenShare={() => setActiveModal('share')}
-          onOpenAR={() => setActiveModal('ar')}
-          onShowToast={showToast}
+      {activeView === 'collection' ? (
+        <CollectionPage
+          onSelectProduct={handleSelectProduct}
+          onOpenScan={() => setActiveModal('scan')}
         />
+      ) : (
+        <>
+          {/* Hero Product Showroom & Configuration Split */}
+          <main className="pdp-hero-layout">
+            <ShowroomStage
+              ref={showroomRef}
+              config={config}
+              activeVariant={activeVariant}
+              activeHotspot={activeHotspot}
+              onSelectHotspot={setActiveHotspot}
+              onUpdateConfig={updateConfig}
+              onToggleDimensions={() => updateConfig({ showDimensions: !config.showDimensions })}
+              onOpenSceneSettings={() => setActiveModal('scene')}
+              onOpenShare={() => setActiveModal('share')}
+              onOpenAR={() => setActiveModal('ar')}
+              onShowToast={showToast}
+            />
 
-        <ConfigPanel
-          product={product}
-          activeVariant={activeVariant}
-          config={config}
-          pricing={pricing}
-          eligibility={eligibility}
-          isSaved={isSaved}
-          activeHotspot={activeHotspot}
-          onSelectHotspot={setActiveHotspot}
-          onUpdateConfig={updateConfig}
-          onResetStandard={handleResetStandard}
-          onPrimaryAction={handlePrimaryAction}
-          onToggleSave={handleToggleSave}
-          onOpenShare={() => setActiveModal('share')}
-          onOpenSceneSettings={() => setActiveModal('scene')}
-        />
-      </main>
+            <ConfigPanel
+              product={product}
+              activeVariant={activeVariant}
+              config={config}
+              pricing={pricing}
+              eligibility={eligibility}
+              isSaved={isSaved}
+              activeHotspot={activeHotspot}
+              onSelectHotspot={setActiveHotspot}
+              onUpdateConfig={updateConfig}
+              onResetStandard={handleResetStandard}
+              onPrimaryAction={handlePrimaryAction}
+              onToggleSave={handleToggleSave}
+              onOpenShare={() => setActiveModal('share')}
+              onOpenSceneSettings={() => setActiveModal('scene')}
+            />
+          </main>
 
-      {/* Below-the-Fold Editorial PDP Sections */}
-      <ProductDetailsSections
-        product={product}
-        activeVariant={activeVariant}
-        config={config}
-        pricing={pricing}
-        eligibility={eligibility}
-        isSaved={isSaved}
-        onPrimaryAction={handlePrimaryAction}
-        onToggleSave={handleToggleSave}
-        onOpenShare={() => setActiveModal('share')}
-        onExportSpecJson={handleExportSpecJson}
-      />
+          {/* Below-the-Fold Editorial PDP Sections */}
+          <ProductDetailsSections
+            product={product}
+            activeVariant={activeVariant}
+            config={config}
+            pricing={pricing}
+            eligibility={eligibility}
+            isSaved={isSaved}
+            onPrimaryAction={handlePrimaryAction}
+            onToggleSave={handleToggleSave}
+            onOpenShare={() => setActiveModal('share')}
+            onExportSpecJson={handleExportSpecJson}
+          />
 
-      {/* Mobile & Tablet Sticky Bottom Action Bar */}
-      <div className="mobile-sticky-bar">
-        <div>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>
-            {isSeriesMode ? `${activeVariant.baseWidthIn}″ Series` : activeVariant.label} ·{' '}
-            {eligibility?.isCustomized ? 'Custom Quote Est.' : isInStock ? 'Est. After Savings*' : activeChannel.label}
+          {/* Mobile & Tablet Sticky Bottom Action Bar */}
+          <div className="mobile-sticky-bar">
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600 }}>
+                {isSeriesMode ? `${activeVariant.baseWidthIn}″ Series` : activeVariant.label} ·{' '}
+                {eligibility?.isCustomized ? 'Custom Quote Est.' : isInStock ? 'Est. After Savings*' : activeChannel.label}
+              </div>
+              <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--brand)' }}>
+                {PricingService.formatCurrency(mobilePrice, BRAND_CONFIG.currencySymbol)}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-primary-cta"
+              style={{ padding: '11px 18px', fontSize: 13 }}
+              onClick={handlePrimaryAction}
+            >
+              {isInStock && eligibility?.purchaseEligible ? (
+                <ShoppingBag size={15} />
+              ) : (
+                <FileText size={15} />
+              )}
+              <span>{eligibility?.ctaLabel || activeChannel.ctaLabel}</span>
+            </button>
           </div>
-          <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--brand)' }}>
-            {PricingService.formatCurrency(mobilePrice, BRAND_CONFIG.currencySymbol)}
-          </div>
-        </div>
-        <button
-          type="button"
-          className="btn-primary-cta"
-          style={{ padding: '11px 18px', fontSize: 13 }}
-          onClick={handlePrimaryAction}
-        >
-          {isInStock && eligibility?.purchaseEligible ? (
-            <ShoppingBag size={15} />
-          ) : (
-            <FileText size={15} />
-          )}
-          <span>{eligibility?.ctaLabel || activeChannel.ctaLabel}</span>
-        </button>
-      </div>
+        </>
+      )}
 
       {/* Mobile Bottom Slide-In Option Drawer (<= 1023px) */}
       <AnimatePresence>
@@ -437,7 +486,17 @@ export default function App() {
         {activeModal === 'scan' && (
           <ScanTagModal
             key="scan"
-            onSelectVariantSku={(widthId) => updateConfig({ width: widthId })}
+            onSelectVariantSku={(variant) => {
+              if (typeof variant === 'string') {
+                updateConfig({ width: variant });
+                setActiveView('pdp');
+              } else if (variant?.productId && variant.productId !== config.product) {
+                handleSelectProduct(variant.productId, variant.id);
+              } else if (variant?.id) {
+                updateConfig({ width: variant.id });
+                setActiveView('pdp');
+              }
+            }}
             onClose={() => setActiveModal(null)}
             onShowToast={showToast}
           />

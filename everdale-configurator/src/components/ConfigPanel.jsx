@@ -17,6 +17,7 @@ import {
   CABINET_FINISHES,
   CHANNELS,
   COUNTERTOP_FINISHES,
+  CatalogService,
   FAUCET_OPTIONS,
   HARDWARE_FINISHES,
   MIRROR_OPTIONS,
@@ -45,7 +46,10 @@ export default function ConfigPanel({
   onOpenShare,
   onOpenSceneSettings,
 }) {
-  const variant = activeVariant || VANITY_VARIANTS[1];
+  const productVariants = CatalogService.getVariants(product?.id) || VANITY_VARIANTS;
+  const variant = activeVariant || productVariants[0] || VANITY_VARIANTS[1];
+  const isRoslin = product?.id === 'roslin-series';
+  const shortBrand = isRoslin ? 'St. Paul® Roslin' : 'Everdale';
   const isSeries = config.purchaseMode === 'series';
   const isCustomized = Boolean(eligibility?.isCustomized);
   const activeModeObj = PURCHASE_MODES.find((m) => m.id === (isSeries ? 'series' : 'combo')) || PURCHASE_MODES[0];
@@ -111,15 +115,15 @@ export default function ConfigPanel({
       {/* 1. Product Header */}
       <div className="pdp-config-header">
         <div className="pdp-eyebrow-row">
-          <span className="pdp-eyebrow">{BRAND_CONFIG.catalogLabel}</span>
+          <span className="pdp-eyebrow">{product?.brand || BRAND_CONFIG.catalogLabel}</span>
           <span className={`combo-badge category-tag-pill ${isSeries ? 'is-series' : 'is-combo'}`}>
-            {isSeries ? 'Series · Cabinet Only' : 'Combo'}
+            {product?.badge || (isSeries ? 'Series · Cabinet Only' : 'Combo')}
           </span>
         </div>
         <h1 className="product-h1">
           {isSeries
-            ? `Everdale ${variant.baseWidthIn}″ Cabinet Series`
-            : `Everdale ${variant.label} ${variant.basinCount === 2 ? 'Double' : 'Single'} Vanity`}
+            ? `${shortBrand} ${variant.baseWidthIn}″ Cabinet Series`
+            : `${shortBrand} ${variant.label} ${variant.basinCount === 2 ? 'Double' : 'Single'} Vanity`}
         </h1>
         <p className="pdp-short-desc">{product?.shortDescription}</p>
         <div className="product-sku-line">
@@ -127,7 +131,7 @@ export default function ConfigPanel({
           <span>·</span>
           <span>
             {isSeries
-              ? `Cabinet: ${variant.baseWidthIn}″W × ${variant.bodyDepthIn}″D × 33″H`
+              ? `Cabinet: ${variant.baseWidthIn}″W × ${variant.bodyDepthIn}″D × ${variant.heightIn}″H`
               : `${variant.topWidthIn}″W × ${variant.depthIn}″D × ${variant.heightIn}″H${
                   config.backsplash === 'included' ? ` (+${variant.backsplashIn}″ splash)` : ''
                 }`}
@@ -301,7 +305,7 @@ export default function ConfigPanel({
           </span>
         </div>
         <div className="pill-row" role="radiogroup" aria-label="Product size">
-          {VANITY_VARIANTS.map((w) => {
+          {productVariants.map((w) => {
             const pillPrice = isSeries ? w.cabinetOnlyBasePrice : w.basePrice;
             const displayLabel = isSeries ? `${w.baseWidthIn}″` : w.label;
             return (

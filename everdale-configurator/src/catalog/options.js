@@ -52,7 +52,7 @@ export const PURCHASE_MODES = [
 export const DEPTH_OPTIONS = [
   { id: '16', label: '16″', disabled: true },
   { id: '19', label: '19″', disabled: false },
-  { id: '22', label: '22″', disabled: true },
+  { id: '22', label: '22″ (21.73″ Cab)', disabled: false },
 ];
 
 export const CABINET_FINISHES = [
@@ -102,6 +102,30 @@ export const CABINET_FINISHES = [
     legHex: '#253548',
     roughness: 0.39,
     priceDelta: 30,
+    inStock: true,
+  },
+  {
+    id: 'deep-blue',
+    name: 'Deep Blue',
+    code: 'DB-42',
+    finishType: 'lacquer',
+    subtitle: 'St. Paul coastal slate blue RTF satin',
+    hex: '#2b3a4a',
+    legHex: '#24313f',
+    roughness: 0.40,
+    priceDelta: 0,
+    inStock: true,
+  },
+  {
+    id: 'pearl-gray',
+    name: 'Pearl Gray',
+    code: 'PG-18',
+    finishType: 'lacquer',
+    subtitle: 'Architectural soft pearl mist RTF',
+    hex: '#c7cacc',
+    legHex: '#bcbfc2',
+    roughness: 0.42,
+    priceDelta: 0,
     inStock: true,
   },
   {
@@ -239,6 +263,16 @@ export const COUNTERTOP_FINISHES = [
     roughness: 0.16,
     priceDelta: 85,
   },
+  {
+    id: 'none',
+    name: 'Cabinet Only (No Top)',
+    subtitle: 'Open-top cabinet preview · No countertop shown',
+    swatchHex: '#e4e1d8',
+    textureType: 'none',
+    roughness: 0.40,
+    priceDelta: 0,
+    seriesOnly: true,
+  },
 ];
 
 export const BACKSPLASH_OPTIONS = [
@@ -286,6 +320,7 @@ export const MIRROR_FRAMES_METAL = [
 
 export const SCENE_WALL_PRESETS = [
   { id: 'microcement', name: 'Microcement', swatch: '#d9d5ce' },
+  { id: 'plaster-white', name: 'Crisp Plaster', swatch: '#f6f6f3' },
   { id: 'plain', name: 'Plain White', swatch: '#eae8e2' },
   { id: 'cottage', name: 'Cottage Shiplap', swatch: '#e4e1d8' },
   { id: 'classic', name: 'Classic Panel', swatch: '#d8dcd7' },
@@ -295,6 +330,8 @@ export const SCENE_WALL_PRESETS = [
 
 export const SCENE_FLOOR_PRESETS = [
   { id: 'checker', name: 'Checker Tile', swatch: '#d6d4cf' },
+  { id: 'carrara-tile', name: 'Marble Vein Tile', swatch: '#ebeae6' },
+  { id: 'white-subway', name: 'Mosaic Linear Tile', swatch: '#f0f1ee' },
   { id: 'room-default', name: 'Warm Oak', swatch: '#b99670' },
   { id: 'limestone', name: 'Limestone', swatch: '#ccc5b8' },
   { id: 'marble-hex', name: 'Marble Hex', swatch: '#e4e3df' },

@@ -138,5 +138,170 @@
       "Drawer02_Open"
     ],
     "status": "PASSED"
+  },
+  "Roslin_30_Vanity_Interactive.glb": {
+    "source": "Roslin_Vanity_30_v001.blend",
+    "target_width_mm": 762.0,
+    "measured_cabinet_bbox_mm": [
+      762.0,
+      589.0,
+      864.0
+    ],
+    "measured_bbox_mm": [
+      787.4,
+      589.0,
+      990.6
+    ],
+    "width_variance_mm": 0.0,
+    "door_drawer_non_colliding": true,
+    "file_size_kb": 465.06,
+    "total_nodes": 81,
+    "mesh_count": 77,
+    "materials": [
+      "MAT_Antique_Brass",
+      "MAT_Cabinet_Interior",
+      "MAT_Drawer_Interior",
+      "MAT_Engineered_Stone_White",
+      "MAT_Evergreen_Fog",
+      "MAT_Hardware_Dark_Steel",
+      "MAT_Slide_Steel",
+      "MAT_Solid_Wood_Legs",
+      "MAT_Stone_Preview"
+    ],
+    "animations": [
+      "Door_L_Close",
+      "Door_L_Open",
+      "Door_L_Root_EuroHinge_1_KnuckleArm_Door_L_Close",
+      "Door_L_Root_EuroHinge_1_KnuckleArm_Door_L_Open",
+      "Door_L_Root_EuroHinge_1_PivotBridgeClevis_Door_L_Close",
+      "Door_L_Root_EuroHinge_1_PivotBridgeClevis_Door_L_Open",
+      "Door_L_Root_EuroHinge_2_KnuckleArm_Door_L_Close",
+      "Door_L_Root_EuroHinge_2_KnuckleArm_Door_L_Open",
+      "Door_L_Root_EuroHinge_2_PivotBridgeClevis_Door_L_Close",
+      "Door_L_Root_EuroHinge_2_PivotBridgeClevis_Door_L_Open",
+      "Drawer01_Close",
+      "Drawer01_Open",
+      "Drawer02_Close",
+      "Drawer02_Open"
+    ],
+    "status": "PASSED"
+  },
+  "Roslin_36_Vanity_Interactive.glb": {
+    "source": "Roslin_Vanity_36_v001.blend",
+    "target_width_mm": 914.4,
+    "measured_cabinet_bbox_mm": [
+      914.4,
+      589.0,
+      864.0
+    ],
+    "measured_bbox_mm": [
+      939.8,
+      589.0,
+      990.6
+    ],
+    "width_variance_mm": 0.0,
+    "door_drawer_non_colliding": true,
+    "file_size_kb": 618.72,
+    "total_nodes": 111,
+    "mesh_count": 106,
+    "materials": [
+      "MAT_Antique_Brass",
+      "MAT_Cabinet_Interior",
+      "MAT_Drawer_Interior",
+      "MAT_Engineered_Stone_White",
+      "MAT_Evergreen_Fog",
+      "MAT_Hardware_Dark_Steel",
+      "MAT_Slide_Steel",
+      "MAT_Solid_Wood_Legs",
+      "MAT_Stone_Preview"
+    ],
+    "animations": [
+      "Door_L_Close",
+      "Door_L_Open",
+      "Door_L_Root_EuroHinge_1_KnuckleArm_Door_L_Close",
+      "Door_L_Root_EuroHinge_1_KnuckleArm_Door_L_Open",
+      "Door_L_Root_EuroHinge_1_PivotBridgeClevis_Door_L_Close",
+      "Door_L_Root_EuroHinge_1_PivotBridgeClevis_Door_L_Open",
+      "Door_L_Root_EuroHinge_2_KnuckleArm_Door_L_Close",
+      "Door_L_Root_EuroHinge_2_KnuckleArm_Door_L_Open",
+      "Door_L_Root_EuroHinge_2_PivotBridgeClevis_Door_L_Close",
+      "Door_L_Root_EuroHinge_2_PivotBridgeClevis_Door_L_Open",
+      "Door_R_Close",
+      "Door_R_Open",
+      "Door_R_Root_EuroHinge_1_KnuckleArm_Door_R_Close",
+      "Door_R_Root_EuroHinge_1_KnuckleArm_Door_R_Open",
+      "Door_R_Root_EuroHinge_1_PivotBridgeClevis_Door_R_Close",
+      "Door_R_Root_EuroHinge_1_PivotBridgeClevis_Door_R_Open",
+      "Door_R_Root_EuroHinge_2_KnuckleArm_Door_R_Close",
+      "Door_R_Root_EuroHinge_2_KnuckleArm_Door_R_Open",
+      "Door_R_Root_EuroHinge_2_PivotBridgeClevis_Door_R_Close",
+      "Door_R_Root_EuroHinge_2_PivotBridgeClevis_Door_R_Open",
+      "Drawer01_Close",
+      "Drawer01_Open",
+      "Drawer02_Close",
+      "Drawer02_Open"
+    ],
+    "status": "PASSED"
+  },
+  "Roslin_48_Vanity_Interactive.glb": {
+    "source": "Roslin_Vanity_48_v001.blend",
+    "target_width_mm": 1219.2,
+    "measured_cabinet_bbox_mm": [
+      1219.2,
+      589.0,
+      864.0
+    ],
+    "measured_bbox_mm": [
+      1244.6,
+      589.0,
+      990.6
+    ],
+    "width_variance_mm": 0.0,
+    "door_drawer_non_colliding": true,
+    "file_size_kb": 824.59,
+    "total_nodes": 146,
+    "mesh_count": 139,
+    "materials": [
+      "MAT_Antique_Brass",
+      "MAT_Cabinet_Interior",
+      "MAT_Drawer_Interior",
+      "MAT_Engineered_Stone_White",
+      "MAT_Evergreen_Fog",
+      "MAT_Hardware_Dark_Steel",
+      "MAT_Slide_Steel",
+      "MAT_Solid_Wood_Legs",
+      "MAT_Stone_Preview"
+    ],
+    "animations": [
+      "Door_L_Close",
+      "Door_L_Open",
+      "Door_L_Root_EuroHinge_1_KnuckleArm_Door_L_Close",
+      "Door_L_Root_EuroHinge_1_KnuckleArm_Door_L_Open",
+      "Door_L_Root_EuroHinge_1_PivotBridgeClevis_Door_L_Close",
+      "Door_L_Root_EuroHinge_1_PivotBridgeClevis_Door_L_Open",
+      "Door_L_Root_EuroHinge_2_KnuckleArm_Door_L_Close",
+      "Door_L_Root_EuroHinge_2_KnuckleArm_Door_L_Open",
+      "Door_L_Root_EuroHinge_2_PivotBridgeClevis_Door_L_Close",
+      "Door_L_Root_EuroHinge_2_PivotBridgeClevis_Door_L_Open",
+      "Door_R_Close",
+      "Door_R_Open",
+      "Door_R_Root_EuroHinge_1_KnuckleArm_Door_R_Close",
+      "Door_R_Root_EuroHinge_1_KnuckleArm_Door_R_Open",
+      "Door_R_Root_EuroHinge_1_PivotBridgeClevis_Door_R_Close",
+      "Door_R_Root_EuroHinge_1_PivotBridgeClevis_Door_R_Open",
+      "Door_R_Root_EuroHinge_2_KnuckleArm_Door_R_Close",
+      "Door_R_Root_EuroHinge_2_KnuckleArm_Door_R_Open",
+      "Door_R_Root_EuroHinge_2_PivotBridgeClevis_Door_R_Close",
+      "Door_R_Root_EuroHinge_2_PivotBridgeClevis_Door_R_Open",
+      "Drawer_L1_Close",
+      "Drawer_L1_Open",
+      "Drawer_L2_Close",
+      "Drawer_L2_Open",
+      "Drawer_R1_Close",
+      "Drawer_R1_Open",
+      "Drawer_R2_Close",
+      "Drawer_R2_Open"
+    ],
+    "status": "PASSED"
   }
 }

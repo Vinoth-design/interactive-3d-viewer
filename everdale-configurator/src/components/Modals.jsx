@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ALL_VARIANTS,
   BRAND_CONFIG,
   PricingService,
   SCENE_FLOOR_PRESETS,
@@ -492,18 +493,19 @@ export function ScanTagModal({ onSelectVariantSku, onClose, onShowToast }) {
   const handleLoadSku = (e) => {
     e.preventDefault();
     const cleaned = skuInput.trim().replace(/[″"]/g, '').toLowerCase();
-    const found = VANITY_VARIANTS.find(
+    const found = ALL_VARIANTS.find(
       (v) =>
         v.sku.toLowerCase() === cleaned ||
+        v.variantId?.toLowerCase() === cleaned ||
         v.id === cleaned ||
         String(v.baseWidthIn) === cleaned ||
         String(v.topWidthIn) === cleaned
     );
     if (!found) {
-      setErrorMsg('SKU or size not found. Supported SKUs: 605-9530 to 605-9534 (or sizes 24, 30/31, 36/37, 48/49, 60/61).');
+      setErrorMsg('SKU or size not found. Try Everdale (605-9530..9534) or Roslin (MNW063730P1..48P1, 30, 36, 48).');
       return;
     }
-    onSelectVariantSku(found.id);
+    onSelectVariantSku(found);
     onShowToast(`Loaded ${found.name} (SKU ${found.sku})`);
     onClose();
   };
@@ -522,13 +524,13 @@ export function ScanTagModal({ onSelectVariantSku, onClose, onShowToast }) {
 
       <div className="modal-body">
         <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-          Enter a showroom tag SKU (<code>605-9530</code> to <code>605-9534</code>) or cabinet width (e.g. <code>30</code>, <code>31</code>, <code>60</code>) to load that exact vanity model.
+          Enter an Everdale SKU (<code>605-9530</code> to <code>605-9534</code>), St. Paul Roslin SKU (<code>MNW063730P1</code> to <code>MNW063748P1</code>), or cabinet width (e.g. <code>30</code>, <code>31</code>, <code>48</code>).
         </p>
 
         <div className="sku-quick-chips">
-          {VANITY_VARIANTS.map((v) => (
+          {ALL_VARIANTS.map((v) => (
             <button
-              key={v.id}
+              key={`${v.productId}-${v.id}`}
               type="button"
               className="sku-chip-btn"
               onClick={() => {
@@ -536,6 +538,7 @@ export function ScanTagModal({ onSelectVariantSku, onClose, onShowToast }) {
                 setErrorMsg(null);
               }}
             >
+              {v.productId === 'roslin-series' ? 'Roslin ' : 'Everdale '}
               {v.label} · {v.sku}
             </button>
           ))}

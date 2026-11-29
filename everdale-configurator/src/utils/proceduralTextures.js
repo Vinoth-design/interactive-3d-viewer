@@ -47,6 +47,25 @@ function loadPBRSet(id, repeatX = 2, repeatY = 2) {
     normalMap: loadImageTexture(`${base}/normal.jpg`, repeatX, repeatY, false),
     roughnessMap: loadImageTexture(`${base}/roughness.jpg`, repeatX, repeatY, false),
   };
+  textureCache.set(keyOr(cacheKey), set);
+  return set;
+}
+
+function keyOr(k) {
+  return k;
+}
+
+function loadPolyHavenSet(id, repeatX = 2, repeatY = 2) {
+  const cacheKey = `phset_${id}_${repeatX}_${repeatY}`;
+  if (textureCache.has(cacheKey)) return textureCache.get(cacheKey);
+
+  const base = `/textures/polyhaven/${id}`;
+  const set = {
+    map: loadImageTexture(`${base}/${id}_diff_1k.jpg`, repeatX, repeatY, true),
+    normalMap: loadImageTexture(`${base}/${id}_nor_gl_1k.jpg`, repeatX, repeatY, false),
+    roughnessMap: loadImageTexture(`${base}/${id}_rough_1k.jpg`, repeatX, repeatY, false),
+    aoMap: loadImageTexture(`${base}/${id}_ao_1k.jpg`, repeatX, repeatY, false),
+  };
   textureCache.set(cacheKey, set);
   return set;
 }
@@ -124,6 +143,13 @@ export function getWoodTextures(variant = 'natural-oak') {
  */
 export function getFabricPBR(repeatX = 3.5, repeatY = 2.5) {
   return loadPBRSet('rough_linen', repeatX, repeatY);
+}
+
+/**
+ * Real Poly Haven CC0 Terry Cloth PBR set for high-detail draped bathroom hand towels.
+ */
+export function getTerryClothPBR(repeatX = 2.0, repeatY = 3.5) {
+  return loadPolyHavenSet('terry_cloth', repeatX, repeatY);
 }
 
 /**
@@ -327,6 +353,9 @@ export function getWallPBR(preset = 'microcement') {
       roughness: 0.78,
       normalScale: 0.22,
     };
+  } else if (preset === 'plaster-white') {
+    const set = loadPolyHavenSet('painted_plaster_wall', 3.6, 2.2);
+    result = { ...set, tint: '#fafafa', roughness: 0.84, normalScale: 0.14 };
   } else if (preset === 'plain') {
     const plaster = loadPBRSet('white_plaster_02', 3.4, 2.0);
     result = { ...plaster, tint: '#f3f1ec', roughness: 0.88, normalScale: 0.12 };
@@ -357,6 +386,12 @@ export function getFloorPBR(preset = 'checker') {
   } else if (preset === 'marble-hex') {
     const set = loadPBRSet('terrazzo_tiles', 4.2, 3.4);
     result = { ...set, tint: '#f3f1ed', roughness: 0.34, normalScale: 0.45 };
+  } else if (preset === 'carrara-tile') {
+    const set = loadPolyHavenSet('marble_01', 3.6, 3.0);
+    result = { ...set, tint: '#f6f5f2', roughness: 0.24, normalScale: 0.32 };
+  } else if (preset === 'white-subway') {
+    const set = loadPolyHavenSet('long_white_tiles', 4.2, 3.4);
+    result = { ...set, tint: '#f7f7f5', roughness: 0.34, normalScale: 0.36 };
   } else {
     // 'checker'
     const set = loadPBRSet('floor_tiles_06', 3.4, 2.8);

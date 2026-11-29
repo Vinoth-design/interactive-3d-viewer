@@ -24,8 +24,8 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
   const touchStartX = useRef(null);
 
   const galleryImages = useMemo(() => {
-    return CatalogService.getRenders('everdale-vanity');
-  }, []);
+    return CatalogService.getRenders(config?.product || 'everdale-vanity');
+  }, [config?.product]);
 
   const [mode, setMode] = useState('3d'); // '3d' | 'gallery'
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -134,8 +134,10 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
               <div className="gallery-source-badge">
                 <Sparkles size={12} />
                 <span>{activeImage.sourceLabel}</span>
-                {config.width !== '31' && (
-                  <span className="gallery-ref-tag"> · Shown in 31″ Reference</span>
+                {config.width !== (config.product === 'roslin-series' ? '30' : '31') && (
+                  <span className="gallery-ref-tag">
+                    {' '}· Shown in {config.product === 'roslin-series' ? '30″' : '31″'} Reference
+                  </span>
                 )}
               </div>
 

@@ -5,6 +5,7 @@ import {
   getBrushedMetalNormal,
   getFabricPBR,
   getFloorPBR,
+  getTerryClothPBR,
   getWallPBR,
   getWoodTextures,
 } from '../utils/proceduralTextures';
@@ -75,9 +76,34 @@ export class BathroomRoomBuilder {
     this.basketGroup.name = 'Stool_And_Basket_Group';
     this.propsGroup.add(this.basketGroup);
 
+    // Dedicated Roslin Coastal-Modern Poly Haven Environment Staging
+    this.roslinPropsGroup = new THREE.Group();
+    this.roslinPropsGroup.name = 'Roslin_Coastal_Props';
+    this.roslinPropsGroup.visible = false;
+
+    this.roslinVaseGroup = new THREE.Group();
+    this.roslinVaseGroup.name = 'Roslin_Counter_Vase_Group';
+    this.roslinPropsGroup.add(this.roslinVaseGroup);
+
+    this.roslinPlantGroup = new THREE.Group();
+    this.roslinPlantGroup.name = 'Roslin_Floor_Plant_Group';
+    this.roslinPropsGroup.add(this.roslinPlantGroup);
+
+    this.roslinHamperGroup = new THREE.Group();
+    this.roslinHamperGroup.name = 'Roslin_Wicker_Hamper_Group';
+    this.roslinPropsGroup.add(this.roslinHamperGroup);
+
+    this.roslinTowelGroup = new THREE.Group();
+    this.roslinTowelGroup.name = 'Roslin_Towel_Ring_Group';
+    this.roslinPropsGroup.add(this.roslinTowelGroup);
+
+    this.roslinSconcesGroup = new THREE.Group();
+    this.roslinSconcesGroup.name = 'Roslin_Modern_Sconces_Group';
+    this.roslinPropsGroup.add(this.roslinSconcesGroup);
+
     this.bathMatGroup = new THREE.Group();
     this.bathMatGroup.name = 'Bath_Mat_Group';
-    this.propsGroup.add(this.bathMatGroup);
+    this.root.add(this.bathMatGroup);
 
     this.contactShadow = null;
     this.sconcePointLights = [];
@@ -85,12 +111,15 @@ export class BathroomRoomBuilder {
 
     this._lastWidth = null;
     this._lastMirror = null;
+    this._lastProduct = null;
 
     this._buildRoomShell();
     this._loadPhotorealisticProps();
+    this._loadRoslinPolyHavenProps();
     this.root.add(this.propsGroup);
+    this.root.add(this.roslinPropsGroup);
 
-    this.updateLayout('31', 'rectangle');
+    this.updateLayout('31', 'rectangle', 'everdale-vanity');
   }
 
   _buildRoomShell() {
@@ -258,6 +287,70 @@ export class BathroomRoomBuilder {
     this._buildPhotorealisticBathMat();
   }
 
+  _loadRoslinPolyHavenProps() {
+    const roslinDeckY = 0.889;
+
+    // 1. Poly Haven CC0 Ceramic Vessel on right vanity deck
+    this._loadPropAsset(
+      '/models/props/ceramic_vase_02/ceramic_vase_02.gltf',
+      this.roslinVaseGroup,
+      0.175,
+      roslinDeckY
+    );
+
+    // 2. Poly Haven CC0 Lush Potted Houseplant (floor left framing, wide of slab side)
+    this._loadPropAsset(
+      '/models/props/potted_plant_02/potted_plant_02.gltf',
+      this.roslinPlantGroup,
+      0.56,
+      0
+    );
+
+    // 3. Poly Haven CC0 Woven Floor Hamper Basket (right floor, DoubleSide weave & clear of cabinet)
+    this._loadPropAsset(
+      '/models/props/wicker_basket_02/wicker_basket_02.gltf',
+      this.roslinHamperGroup,
+      0.42,
+      0,
+      (mounted) => {
+        mounted.rotation.y = 0.28;
+      },
+      (child) => {
+        if (child.material) {
+          child.material.side = THREE.DoubleSide;
+          child.material.needsUpdate = true;
+        }
+      }
+    );
+
+    // 4. Sculpted Blender Architectural Wall Towel Ring + Draped Terry Cloth Hand Towel (Poly Haven terry_cloth PBR)
+    const terryPBR = getTerryClothPBR(1.8, 3.2);
+    this._loadPropAsset(
+      '/models/props/roslin/roslin_towel_ring.glb',
+      this.roslinTowelGroup,
+      0.44,
+      -0.28,
+      null,
+      (child) => {
+        if (!child.material) return;
+        if (child.material.name === 'MAT_Towel_Ring_Metal') {
+          child.material = this.sconceMetalMat;
+        } else if (child.material.name === 'MAT_Towel_Fabric') {
+          child.material.map = terryPBR.map;
+          child.material.normalMap = terryPBR.normalMap;
+          child.material.normalScale?.set(0.95, 0.95);
+          child.material.roughnessMap = terryPBR.roughnessMap;
+          child.material.aoMap = terryPBR.aoMap;
+          child.material.color.set('#f4f2ed');
+          child.material.roughness = 0.92;
+          child.material.sheen = 0.85;
+          child.material.sheenColor = new THREE.Color('#ffffff');
+          child.material.needsUpdate = true;
+        }
+      }
+    );
+  }
+
   /**
    * Builds a dense subdivided rounded-rectangle bath mat with rolled border hem,
    * Poly Haven waffle_pique_cotton PBR (diffuse, normal, bump + displacement, AO, roughness),
@@ -391,11 +484,13 @@ export class BathroomRoomBuilder {
     this.bathMatGroup.position.set(0, 0.0018, 0.58);
   }
 
-  updateLayout(widthId = '31', mirrorType = 'rectangle') {
-    if (this._lastWidth === widthId && this._lastMirror === mirrorType) return;
+  updateLayout(widthId = '31', mirrorType = 'rectangle', productId = 'everdale-vanity') {
+    if (this._lastWidth === widthId && this._lastMirror === mirrorType && this._lastProduct === productId) return;
     this._lastWidth = widthId;
     this._lastMirror = mirrorType;
+    this._lastProduct = productId;
 
+    const isRoslin = productId === 'roslin-series';
     const wallZ = -0.243;
 
     // 1. Rebuild Architectural Wall Sconces cleanly with zero mirror overlap
@@ -406,20 +501,21 @@ export class BathroomRoomBuilder {
       });
       this.sconcesGroup.remove(child);
     }
+    while (this.roslinSconcesGroup.children.length > 0) {
+      const child = this.roslinSconcesGroup.children[0];
+      child.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+      });
+      this.roslinSconcesGroup.remove(child);
+    }
     this.sconcePointLights = [];
 
     let sconceXPositions = [];
-    if (widthId === '24') {
-      sconceXPositions = [-0.40, 0.40];
-    } else if (widthId === '31') {
-      sconceXPositions = [-0.46, 0.46];
-    } else if (widthId === '37') {
-      sconceXPositions = [-0.50, 0.50];
-    } else if (widthId === '49') {
-      sconceXPositions = [-0.56, 0.56];
-    } else if (widthId === '61') {
-      sconceXPositions = [-0.76, 0.0, 0.76];
-    }
+    if (widthId === '24') sconceXPositions = [-0.40, 0.40];
+    else if (widthId === '30' || widthId === '31') sconceXPositions = [-0.46, 0.46];
+    else if (widthId === '36' || widthId === '37') sconceXPositions = [-0.52, 0.52];
+    else if (widthId === '48' || widthId === '49') sconceXPositions = [-0.58, 0.58];
+    else if (widthId === '61') sconceXPositions = [-0.76, 0.0, 0.76];
 
     sconceXPositions.forEach((xPos) => {
       const sconce = new THREE.Group();
@@ -462,8 +558,28 @@ export class BathroomRoomBuilder {
       this.sconcePointLights.push(light);
 
       sconce.add(backplate, collar, arm, socket, globe, light);
-      this.sconcesGroup.add(sconce);
+      (isRoslin ? this.roslinSconcesGroup : this.sconcesGroup).add(sconce);
     });
+
+    if (isRoslin) {
+      const halfBaseW = widthId === '48' ? 0.61 : widthId === '36' ? 0.457 : 0.381;
+      // Wide clearances prevent plant foliage or hamper/lid from ever touching vanity sides
+      const vaseX = widthId === '48' ? 0.46 : halfBaseW - 0.12;
+      this.roslinVaseGroup.position.set(vaseX, 0, -0.105);
+      this.roslinPlantGroup.position.set(-halfBaseW - 0.44, 0, 0.08);
+      this.roslinHamperGroup.position.set(halfBaseW + 0.56, 0, 0.10);
+      this.roslinTowelGroup.position.set(halfBaseW + 0.32, 0.94, wallZ + 0.032);
+      this.bathMatGroup.position.set(0, 0.0018, 0.66);
+      this.bathMatGroup.scale.set(widthId === '48' ? 1.32 : widthId === '36' ? 1.08 : 0.96, 1, 1);
+      if (this.contactShadow) {
+        this.contactShadow.scale.set(widthId === '48' ? 1.48 : widthId === '36' ? 1.15 : 0.98, 1.12, 1);
+        this.contactShadow.position.z = 0.045;
+      }
+      return;
+    }
+
+    this.bathMatGroup.position.set(0, 0.0018, 0.58);
+    if (this.contactShadow) this.contactShadow.position.z = 0.0;
 
     // 2. Adaptive Positioning per Vanity Width (no clipping with basins, legs, or faucets)
     if (widthId === '24') {
@@ -500,7 +616,9 @@ export class BathroomRoomBuilder {
   }
 
   update(config, hardwareSpec) {
-    this.updateLayout(config.width || '31', config.mirror || 'rectangle');
+    const productId = config.product || 'everdale-vanity';
+    const isRoslin = productId === 'roslin-series';
+    this.updateLayout(config.width || (isRoslin ? '30' : '31'), config.mirror || 'rectangle', productId);
 
     if (this._lastWall !== config.wall) {
       const wallPBR = getWallPBR(config.wall || 'microcement');
@@ -533,7 +651,12 @@ export class BathroomRoomBuilder {
     }
 
     const showProps = Boolean(config.showProps);
-    this.propsGroup.visible = showProps;
+    this.propsGroup.visible = showProps && !isRoslin;
+    this.roslinPropsGroup.visible = showProps && isRoslin;
+    if (isRoslin) {
+      this.roslinVaseGroup.visible = config.countertop !== 'none';
+    }
+    this.bathMatGroup.visible = showProps;
     this.sconcePointLights.forEach((light) => {
       light.visible = showProps;
     });

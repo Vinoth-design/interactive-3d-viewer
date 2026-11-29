@@ -61,6 +61,39 @@ export const ASSET_REGISTRY = {
       version: '1.0.0',
       status: 'validated',
     },
+    {
+      id: 'glb-roslin-30',
+      productId: 'roslin-series',
+      variantId: 'roslin-30',
+      type: 'model-glb',
+      path: '/models/Roslin_30_Vanity_Interactive.glb',
+      format: 'glb',
+      sizeBytes: 266840,
+      version: '1.0.0',
+      status: 'validated',
+    },
+    {
+      id: 'glb-roslin-36',
+      productId: 'roslin-series',
+      variantId: 'roslin-36',
+      type: 'model-glb',
+      path: '/models/Roslin_36_Vanity_Interactive.glb',
+      format: 'glb',
+      sizeBytes: 310456,
+      version: '1.0.0',
+      status: 'validated',
+    },
+    {
+      id: 'glb-roslin-48',
+      productId: 'roslin-series',
+      variantId: 'roslin-48',
+      type: 'model-glb',
+      path: '/models/Roslin_48_Vanity_Interactive.glb',
+      format: 'glb',
+      sizeBytes: 443476,
+      version: '1.0.0',
+      status: 'validated',
+    },
   ],
   renders: [
     {
@@ -198,6 +231,111 @@ export const ASSET_REGISTRY = {
       openDrawer: false,
       status: 'published',
     },
+    {
+      id: 'roslin-lifestyle-front',
+      productId: 'roslin-series',
+      variantId: '30',
+      view: 'lifestyle',
+      category: 'lifestyle',
+      title: 'Coastal Bathroom Styling',
+      caption: 'St. Paul Roslin 30″ Deep Blue vanity staged with white wall plaster, round black mirror & woven basket',
+      sourceLabel: 'Official Room Scene (MNW063730P1-DB)',
+      path: '/assets/gallery/roslin/roslin_lifestyle.jpg',
+      fallbackPath: '/assets/gallery/roslin/roslin_lifestyle.jpg',
+      cameraPreset: 'threeQuarter',
+      openDrawer: false,
+      status: 'published',
+    },
+    {
+      id: 'roslin-studio-front',
+      productId: 'roslin-series',
+      variantId: '30',
+      view: 'front',
+      category: 'studio',
+      title: 'Cabinet Studio Elevation',
+      caption: 'Skinny-shaker Deep Blue doors & drawers with matte black 128 mm bar pulls and cutout apron legs',
+      sourceLabel: 'Product Studio (MNW063730P1-DB)',
+      path: '/assets/gallery/roslin/roslin_studio_front.jpg',
+      fallbackPath: '/assets/gallery/roslin/roslin_studio_front.jpg',
+      cameraPreset: 'front',
+      openDrawer: false,
+      status: 'published',
+    },
+    {
+      id: 'roslin-open-storage',
+      productId: 'roslin-series',
+      variantId: '30',
+      view: 'drawer-open',
+      category: 'detail',
+      title: 'Full Door & Drawer Storage Access',
+      caption: 'Concealed Euro cup hinged door + 5-piece natural maple drawers on side-mount ball-bearing slides',
+      sourceLabel: 'Storage View (MNW063730P1-DB)',
+      path: '/assets/gallery/roslin/roslin_open.jpg',
+      fallbackPath: '/assets/gallery/roslin/roslin_open.jpg',
+      cameraPreset: 'drawers',
+      openDrawer: true,
+      status: 'published',
+    },
+    {
+      id: 'roslin-side-lifestyle',
+      productId: 'roslin-series',
+      variantId: '30',
+      view: 'side',
+      category: 'lifestyle',
+      title: 'Angled Architectural Bath Perspective',
+      caption: '21.73″ cabinet depth paired with woven floor hamper and bright white porcelain surfaces',
+      sourceLabel: 'Side Room View (MNW063730P1-DB)',
+      path: '/assets/gallery/roslin/roslin_side.jpg',
+      fallbackPath: '/assets/gallery/roslin/roslin_side.jpg',
+      cameraPreset: 'side',
+      openDrawer: false,
+      status: 'published',
+    },
+    {
+      id: 'roslin-drawer-slides',
+      productId: 'roslin-series',
+      variantId: '30',
+      view: 'hardware-detail',
+      category: 'detail',
+      title: 'Maple Drawer Box & Ball-Bearing Glides',
+      caption: 'Full-extension steel side-mount tracks and skinny-shaker bevel profile',
+      sourceLabel: 'Hardware Detail (MNW063730P1-DB)',
+      path: '/assets/gallery/roslin/roslin_drawer.jpg',
+      fallbackPath: '/assets/gallery/roslin/roslin_drawer.jpg',
+      cameraPreset: 'drawers',
+      openDrawer: true,
+      status: 'published',
+    },
+    {
+      id: 'roslin-pull-detail',
+      productId: 'roslin-series',
+      variantId: '30',
+      view: 'detail',
+      category: 'detail',
+      title: 'Matte Black Pulls & Miter Detail',
+      caption: 'Crisp skinny-shaker recessed joinery and square-section bar hardware',
+      sourceLabel: 'Hardware Close-up',
+      path: '/assets/gallery/roslin/roslin_hardware.jpg',
+      fallbackPath: '/assets/gallery/roslin/roslin_hardware.jpg',
+      cameraPreset: 'detail',
+      openDrawer: false,
+      status: 'published',
+    },
+    {
+      id: 'roslin-back-plumbing',
+      productId: 'roslin-series',
+      variantId: '30',
+      view: 'plumbing-rear',
+      category: 'technical',
+      title: 'Rear Plumbing Cutout & Structural Backing',
+      caption: '17.39″ × 20.33″ open rear access behind sink bay for effortless drain/supply installation',
+      sourceLabel: 'Technical View (MNW063730P1)',
+      path: '/assets/gallery/roslin/roslin_back.jpg',
+      fallbackPath: '/assets/gallery/roslin/roslin_back.jpg',
+      cameraPreset: 'side',
+      openDrawer: false,
+      status: 'published',
+    },
   ],
   textures: {
     oak: {
@@ -231,18 +369,22 @@ export const ASSET_REGISTRY = {
   },
 };
 
-export function getModelForVariant(variantId) {
+export function getModelForVariant(variantId, productId = null) {
   return (
     ASSET_REGISTRY.models.find(
-      (m) => m.variantId === variantId && m.status === 'validated'
+      (m) =>
+        (m.variantId === variantId || m.id === `glb-vanity-${variantId}` || m.id === `glb-roslin-${variantId}`) &&
+        (!productId || m.productId === productId) &&
+        m.status === 'validated'
     ) || null
   );
 }
 
 export function getRendersForProduct(productId, variantId = null) {
+  const effectiveProductId = productId === 'everdale-series' ? 'everdale-vanity' : productId;
   return ASSET_REGISTRY.renders.filter(
     (r) =>
-      r.productId === productId &&
+      r.productId === effectiveProductId &&
       (!variantId || r.variantId === variantId) &&
       r.status === 'published'
   );

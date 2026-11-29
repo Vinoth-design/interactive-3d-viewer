@@ -76,24 +76,41 @@ export default function ProductDetailsSections({
 
   const isInStock = config.tab === 'in-stock' && !eligibility?.isCustomized;
   const isSeries = config.purchaseMode === 'series';
+  const isRoslin = product.id === 'roslin-series';
+  const shortBrand = isRoslin ? 'St. Paul® Roslin' : 'Everdale';
   const displayedPrice = isInStock ? pricing.afterRebate : pricing.subtotal;
 
-  const includedItems = isSeries
+  const includedItems = isRoslin
     ? [
         {
-          name: `Everdale ${activeVariant.baseWidthIn}″ Cabinet Series Box & 4 Tapered Wood Legs`,
-          detail: `${activeFinish.name} (${activeFinish.code}) · ${activeVariant.drawerCount} soft-close drawers`,
+          name: `St. Paul® Roslin ${activeVariant.baseWidthIn}″ Vanity Cabinet (Without Top)`,
+          detail: `${activeFinish.name} (${activeFinish.code}) · ${activeVariant.doorCount} soft-close ${activeVariant.doorCount === 1 ? 'door' : 'doors'} · ${activeVariant.drawerCount} maple drawers`,
         },
         {
-          name: `${activeVariant.trayCount} Modular Removable Interior Accessory Trays`,
-          detail: 'Seated inside lower drawer box(es) for vanity organization',
+          name: 'Matte Black 128 mm Bar Pulls, Euro Hinges & Ball-Bearing Glides',
+          detail: 'Concealed 6-way adjustable soft-close hinges & quick-release side-mount slides pre-installed',
         },
         {
-          name: 'Pre-drilled Mounting & Hardware Prep (Cabinet Only)',
-          detail: 'Countertop, handles, faucet & mirror shown in 3D viewer for visual planning only',
+          name: 'Open-Top Cabinet & Rear Plumbing Cutout Prep',
+          detail: `Supports standard ${activeVariant.topWidthIn}″ × 22″D stone top & faucet (shown in 3D for preview only)`,
         },
       ]
-    : [
+    : isSeries
+      ? [
+          {
+            name: `Everdale ${activeVariant.baseWidthIn}″ Cabinet Series Box & 4 Tapered Wood Legs`,
+            detail: `${activeFinish.name} (${activeFinish.code}) · ${activeVariant.drawerCount} soft-close drawers`,
+          },
+          {
+            name: `${activeVariant.trayCount} Modular Removable Interior Accessory Trays`,
+            detail: 'Seated inside lower drawer box(es) for vanity organization',
+          },
+          {
+            name: 'Pre-drilled Mounting & Hardware Prep (Cabinet Only)',
+            detail: 'Countertop, handles, faucet & mirror shown in 3D viewer for visual planning only',
+          },
+        ]
+      : [
         {
           name: `${activeVariant.name} Cabinet Body & 4 Solid Wood Tapered Legs`,
           detail: `${activeFinish.name} (${activeFinish.code}) · ${activeVariant.drawerCount} soft-close drawers`,
@@ -252,28 +269,39 @@ export default function ProductDetailsSections({
                 <span>{unit === 'mm' ? '101.6 mm (3-Hole)' : '4.0″ Centerset (3-Hole)'}</span>
               </div>
               <div className="spec-row">
-                <span>Drawer Layout</span>
+                <span>{isRoslin ? 'Door & Drawer Layout' : 'Drawer Layout'}</span>
                 <span>
-                  {activeVariant.falseDrawerCount} Fixed False + {activeVariant.drawerCount} Soft-Close
+                  {activeVariant.doorCount ? `${activeVariant.doorCount} Soft-Close ${activeVariant.doorCount === 1 ? 'Door' : 'Doors'} + ` : ''}
+                  {activeVariant.falseDrawerCount} False + {activeVariant.drawerCount} Drawers
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Card 3: Official 31" Technical CAD Drawing Reference */}
+          {/* Card 3: Technical CAD / Elevation Reference */}
           <div className="pdp-spec-card pdp-cad-card">
             <div className="pdp-spec-card-head">
               <FileText size={17} />
-              <h3>Technical Spec Sheet (31″ Master SKU 605-9531)</h3>
+              <h3>
+                {isRoslin
+                  ? `Technical Elevation (${activeVariant.baseWidthIn}″ SKU ${activeVariant.sku})`
+                  : 'Technical Spec Sheet (31″ Master SKU 605-9531)'}
+              </h3>
             </div>
             <img
-              src="/assets/gallery/spec_drawing_31.png"
-              alt="Everdale 31 inch vanity official specification and replacement parts drawing"
+              src={isRoslin ? '/assets/gallery/roslin/roslin_back.jpg' : '/assets/gallery/spec_drawing_31.png'}
+              alt={
+                isRoslin
+                  ? 'St. Paul Roslin rear plumbing cutout and cabinet structure elevation'
+                  : 'Everdale 31 inch vanity official specification and replacement parts drawing'
+              }
               className="pdp-cad-img"
               loading="lazy"
             />
             <p className="pdp-cad-note">
-              Reference elevation &amp; plumbing cutout schematic for SKU 605-9531 (31″). Width scales proportionally across 24″, 37″, 49″, and 61″ models.
+              {isRoslin
+                ? 'Open rear plumbing bay (17.39″ × 20.33″) behind sink doors with side-mount ball-bearing drawer backing; engineered to support 200 lbs.'
+                : 'Reference elevation & plumbing cutout schematic for SKU 605-9531 (31″). Width scales proportionally across 24″, 37″, 49″, and 61″ models.'}
             </p>
           </div>
         </div>
@@ -384,7 +412,7 @@ export default function ProductDetailsSections({
               <div>
                 <span className="section-kicker">Your Configuration</span>
                 <h2 className="pdp-summary-title">
-                  {isSeries ? `Everdale ${activeVariant.baseWidthIn}″ Cabinet Series` : activeVariant.name}
+                  {isSeries ? `${shortBrand} ${activeVariant.baseWidthIn}″ Cabinet Series` : activeVariant.name}
                 </h2>
                 <div className="pdp-summary-meta">
                   SKU {activeVariant.sku} · {isSeries ? `Cabinet ${activeVariant.baseWidthIn}″W × ${activeVariant.bodyDepthIn}″D` : `${activeVariant.topWidthIn}″W × ${activeVariant.depthIn}″D × ${totalHeightIn}″H overall`}

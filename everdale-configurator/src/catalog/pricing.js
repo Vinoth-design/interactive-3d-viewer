@@ -11,7 +11,8 @@ import {
   COUNTERTOP_FINISHES,
   FAUCET_OPTIONS,
 } from './options.js';
-import { VANITY_VARIANTS } from './variants.js';
+import { getVariantById, VANITY_VARIANTS } from './variants.js';
+import { getProductById } from './products.js';
 
 function roundCents(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -24,8 +25,13 @@ export class PricingService {
    * @param {Object} options - calculation overrides (currency, custom discount)
    */
   static calculatePrice(config, options = {}) {
-    const isSeries = config?.purchaseMode === 'series';
-    const widthOpt = VANITY_VARIANTS.find((w) => w.id === config.width) || VANITY_VARIANTS[1];
+    const product = getProductById(config?.product);
+    const isSeries = product?.sellingCategory === 'series' || config?.purchaseMode === 'series';
+    const isRoslin = product?.id === 'roslin-series';
+    const widthOpt =
+      getVariantById(config?.width, config?.product) ||
+      VANITY_VARIANTS.find((v) => v.id === config?.width) ||
+      VANITY_VARIANTS[1];
     const finish = CABINET_FINISHES.find((f) => f.id === config.finish) || CABINET_FINISHES[0];
     const hardware = HARDWARE_FINISHES.find((h) => h.id === config.hardware) || HARDWARE_FINISHES[0];
     const countertop = COUNTERTOP_FINISHES.find((c) => c.id === config.countertop) || COUNTERTOP_FINISHES[0];
@@ -37,12 +43,15 @@ export class PricingService {
     const basinMultiplier = widthOpt.basinCount === 2 ? 2 : 1;
 
     const hardwareCharge = isSeries ? 0 : hardware.priceDelta || 0;
-    const countertopCharge = isSeries ? 0 : countertop.priceDelta || 0;
+    const countertopCharge = isSeries || countertop.id === 'none' ? 0 : countertop.priceDelta || 0;
     const faucetCharge = isSeries ? 0 : (faucet.priceDelta || 0) * basinMultiplier;
+
+    const finishCharge =
+      isRoslin && product?.standardFinishes?.includes(finish.id) ? 0 : finish.priceDelta || 0;
 
     const subtotal = roundCents(
       effectiveBasePrice +
-        (finish.priceDelta || 0) +
+        finishCharge +
         hardwareCharge +
         countertopCharge +
         faucetCharge
@@ -51,6 +60,7 @@ export class PricingService {
     const rebateRate = options.rebateRate !== undefined ? options.rebateRate : BRAND_CONFIG.rebateRate;
     const rebateValue = roundCents(subtotal * rebateRate);
     const afterRebate = roundCents(subtotal - rebateValue);
+    const seriesBrand = isRoslin ? 'St. Paul® Roslin' : 'Everdale';
 
     return {
       currency: options.currency || 'USD',
@@ -66,9 +76,9 @@ export class PricingService {
         {
           id: 'base-carcass',
           label: isSeries
-            ? `Everdale ${widthOpt.baseWidthIn}″ Cabinet Series (${finish.name})`
-            : `Everdale ${widthOpt.label} Combo (${finish.name})`,
-          amount: roundCents(effectiveBasePrice + (finish.priceDelta || 0)),
+            ? `${seriesBrand} ${widthOpt.baseWidthIn}″ Cabinet Series (${finish.name})`
+            : `${seriesBrand} ${widthOpt.label} Combo (${finish.name})`,
+          amount: roundCents(effectiveBasePrice + finishCharge),
         },
         !isSeries && hardwareCharge > 0
           ? { id: 'hardware-upgrade', label: `Hardware: ${hardware.name}`, amount: hardwareCharge }

@@ -6,7 +6,7 @@ import {
   DEFAULT_CONFIG,
   PURCHASE_MODES,
   CHANNELS,
-  WIDTH_OPTIONS,
+  ALL_VARIANTS,
   DEPTH_OPTIONS,
   CABINET_FINISHES,
   HARDWARE_FINISHES,
@@ -27,7 +27,7 @@ const VALID_OPTIONS = {
   product: new Set(PRODUCTS.map((p) => p.id).concat(PRODUCTS.map((p) => p.slug))),
   purchaseMode: new Set(PURCHASE_MODES.map((m) => m.id)),
   tab: new Set([...CHANNELS.map((c) => c.id), 'semi-custom']),
-  width: new Set(WIDTH_OPTIONS.map((w) => w.id)),
+  width: new Set(ALL_VARIANTS.map((w) => w.id)),
   depth: new Set(DEPTH_OPTIONS.map((d) => d.id)),
   finish: new Set(CABINET_FINISHES.map((f) => f.id)),
   hardware: new Set(HARDWARE_FINISHES.map((h) => h.id)),
@@ -64,16 +64,38 @@ const SYNC_KEYS = [
   'lighting',
 ];
 
+export function readInitialViewFromUrl() {
+  if (typeof window === 'undefined') return 'collection';
+  const params = new URLSearchParams(window.location.search);
+  const explicitView = params.get('view');
+  if (explicitView === 'collection') return 'collection';
+  if (
+    explicitView === 'pdp' ||
+    params.get('product') ||
+    params.get('sku') ||
+    params.get('openAR') === '1' ||
+    params.get('width')
+  ) {
+    return 'pdp';
+  }
+  return 'collection';
+}
+
 export function readConfigFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const next = { ...DEFAULT_CONFIG, product: 'everdale-vanity' };
 
   const skuParam = params.get('sku');
   if (skuParam) {
-    const matchedVariant = WIDTH_OPTIONS.find(
+    const matchedVariant = ALL_VARIANTS.find(
       (v) => v.sku.toLowerCase() === skuParam.trim().toLowerCase()
     );
-    if (matchedVariant) next.width = matchedVariant.id;
+    if (matchedVariant) {
+      next.width = matchedVariant.id;
+      if (matchedVariant.productId) {
+        next.product = matchedVariant.productId;
+      }
+    }
   }
 
   for (const key of SYNC_KEYS) {
@@ -87,9 +109,23 @@ export function readConfigFromUrl() {
     }
   }
 
+  // Apply Roslin product-specific showroom defaults if product=roslin-series is launched directly without overrides
+  const resolvedProduct = PRODUCTS.find((p) => p.id === next.product || p.slug === next.product);
+  if (resolvedProduct?.id === 'roslin-series') {
+    next.product = 'roslin-series';
+    if (!params.get('width')) next.width = resolvedProduct.defaultVariantId || '30';
+    if (!params.get('finish')) next.finish = resolvedProduct.defaultFinish || 'deep-blue';
+    if (!params.get('hardware')) next.hardware = resolvedProduct.defaultHardware || 'matte-black';
+    if (!params.get('faucetFinish')) next.faucetFinish = resolvedProduct.defaultHardware || 'matte-black';
+    if (!params.get('wall')) next.wall = resolvedProduct.defaultWall || 'plaster-white';
+    if (!params.get('floor')) next.floor = resolvedProduct.defaultFloor || 'carrara-tile';
+    if (!params.get('mirror')) next.mirror = resolvedProduct.defaultMirror || 'round';
+    if (!params.get('frame')) next.frame = resolvedProduct.defaultFrame || 'matte-black';
+  }
+
   // Allow ?purchaseMode=series fallback only when explicit product wasn't specified
-  if (!params.get('product') && params.get('purchaseMode') === 'series') {
-    next.product = 'everdale-series';
+  if (!params.get('product') && !skuParam && params.get('purchaseMode') === 'series') {
+    next.product = 'roslin-series';
   }
 
   if (params.get('dims') === '1') next.showDimensions = true;
@@ -100,9 +136,15 @@ export function readConfigFromUrl() {
   return validation.config;
 }
 
-export function buildShareUrl(config) {
+export function buildShareUrl(config, view = 'pdp') {
   const url = new URL(window.location.href);
   const params = new URLSearchParams();
+
+  if (view === 'collection') {
+    params.set('view', 'collection');
+    url.search = params.toString();
+    return url.toString();
+  }
 
   for (const key of SYNC_KEYS) {
     if (config[key] !== undefined && config[key] !== null) {
@@ -116,9 +158,9 @@ export function buildShareUrl(config) {
   return url.toString();
 }
 
-export function syncConfigToUrl(config) {
+export function syncConfigToUrl(config, view = 'pdp') {
   try {
-    const nextUrl = buildShareUrl(config);
+    const nextUrl = buildShareUrl(config, view);
     window.history.replaceState(null, '', nextUrl);
   } catch {
     // Ignore history restrictions in sandboxed/file contexts

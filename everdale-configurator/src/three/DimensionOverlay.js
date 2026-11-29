@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WIDTH_OPTIONS } from '../config/productConfig';
+import { getVariantById, WIDTH_OPTIONS } from '../config/productConfig';
 
 /**
  * Architectural 3D Dimension Lines & High-DPI Floating Callout Badges
@@ -18,9 +18,8 @@ export class DimensionOverlay {
       depthTest: false,
     });
 
-    this._lastBacksplash = null;
-    this._lastWidth = null;
-    this._rebuild(true, '31');
+    this._lastKey = null;
+    this._rebuild(true, '31', 'everdale-vanity', true);
   }
 
   _createLabelSprite(text, subtext = '') {
@@ -107,67 +106,75 @@ export class DimensionOverlay {
     }
   }
 
-  _rebuild(hasBacksplash, widthId = '31') {
+  _rebuild(hasBacksplash, widthId = '31', productId = 'everdale-vanity', hasTop = true) {
     this._clear();
 
-    const widthOpt = WIDTH_OPTIONS.find((w) => w.id === widthId) || WIDTH_OPTIONS[1];
-    const halfW = (widthOpt.topWidthMm / 1000.0) / 2.0;
-    const halfD = 0.2413; // 19" / 2
-    const topY = 0.8636; // 34"
-    const bsTopY = 0.9652; // 38"
+    const widthOpt = getVariantById(widthId, productId) || WIDTH_OPTIONS[1];
+    const isRoslin = productId === 'roslin-series';
+    const wMm = !hasTop && isRoslin ? widthOpt.baseWidthMm : widthOpt.topWidthMm;
+    const halfW = (wMm / 1000.0) / 2.0;
+    const dMm = !hasTop && isRoslin ? widthOpt.bodyDepthMm : widthOpt.depthMm;
+    const backZ = -0.2413;
+    const frontZ = backZ + dMm / 1000.0;
+    const topY = isRoslin ? (hasTop ? 0.889 : 0.864) : 0.8636;
+    const bsTopY = topY + 0.1016;
 
-    // 1. Overall Top Width (and Cabinet Base Width subtext)
+    // 1. Overall Top / Cabinet Width
     this._addDimensionSegment(
-      new THREE.Vector3(-halfW, 0.02, halfD + 0.095),
-      new THREE.Vector3(halfW, 0.02, halfD + 0.095),
+      new THREE.Vector3(-halfW, 0.02, frontZ + 0.095),
+      new THREE.Vector3(halfW, 0.02, frontZ + 0.095),
       new THREE.Vector3(0, 0, 1),
-      `${widthOpt.topWidthIn}″ Top (${widthOpt.baseWidthIn}″ Base)`,
-      `${widthOpt.topWidthMm} mm overall`,
+      isRoslin && !hasTop
+        ? `${widthOpt.baseWidthIn}″ Cabinet`
+        : `${widthOpt.topWidthIn}″ Top (${widthOpt.baseWidthIn}″ Base)`,
+      `${wMm} mm overall`,
       new THREE.Vector3(0, 0.04, 0.02)
     );
 
-    // 2. Overall Depth along right countertop edge
+    // 2. Overall Depth along right edge
     this._addDimensionSegment(
-      new THREE.Vector3(halfW + 0.085, topY + 0.01, -halfD),
-      new THREE.Vector3(halfW + 0.085, topY + 0.01, halfD),
+      new THREE.Vector3(halfW + 0.085, topY + 0.01, backZ),
+      new THREE.Vector3(halfW + 0.085, topY + 0.01, frontZ),
       new THREE.Vector3(1, 0, 0),
-      '19″ D',
-      '482.6 mm',
+      isRoslin ? `${!hasTop ? '21.73″' : '22″'} D` : '19″ D',
+      `${dMm} mm`,
       new THREE.Vector3(0.08, 0.04, 0)
     );
 
     // 3. Vanity Height along left side
     this._addDimensionSegment(
-      new THREE.Vector3(-halfW - 0.085, 0, halfD),
-      new THREE.Vector3(-halfW - 0.085, topY, halfD),
+      new THREE.Vector3(-halfW - 0.085, 0, frontZ),
+      new THREE.Vector3(-halfW - 0.085, topY, frontZ),
       new THREE.Vector3(1, 0, 0),
-      '34″ H',
-      '863.6 mm',
+      isRoslin ? (hasTop ? '35″ H (Top)' : '34.02″ H') : '34″ H',
+      `${Math.round(topY * 1000 * 10) / 10} mm`,
       new THREE.Vector3(-0.08, 0, 0.02)
     );
 
-    // 4. Backsplash Height callout (+4" -> 38" Total) when backsplash is active
-    if (hasBacksplash) {
+    // 4. Backsplash Height callout (+4") when countertop + backsplash are active
+    if (hasTop && hasBacksplash) {
       this._addDimensionSegment(
-        new THREE.Vector3(-halfW - 0.085, topY, -halfD + 0.01),
-        new THREE.Vector3(-halfW - 0.085, bsTopY, -halfD + 0.01),
+        new THREE.Vector3(-halfW - 0.085, topY, backZ + 0.01),
+        new THREE.Vector3(-halfW - 0.085, bsTopY, backZ + 0.01),
         new THREE.Vector3(1, 0, 0),
         '+4″ BS',
-        '38″ (965.2 mm)',
+        `${Math.round(bsTopY * 1000 * 10) / 10} mm`,
         new THREE.Vector3(-0.095, 0.02, 0.02)
       );
     }
 
-    this._lastBacksplash = hasBacksplash;
-    this._lastWidth = widthId;
+    this._lastKey = `${productId}_${widthId}_${hasBacksplash}_${hasTop}`;
   }
 
   update(config) {
     this.root.visible = Boolean(config.showDimensions);
     const hasBs = config.backsplash === 'included';
+    const hasTop = config.countertop !== 'none';
     const widthId = config.width || '31';
-    if (this._lastBacksplash !== hasBs || this._lastWidth !== widthId) {
-      this._rebuild(hasBs, widthId);
+    const productId = config.product || 'everdale-vanity';
+    const key = `${productId}_${widthId}_${hasBs}_${hasTop}`;
+    if (this._lastKey !== key) {
+      this._rebuild(hasBs, widthId, productId, hasTop);
     }
   }
 

@@ -53,10 +53,10 @@ assert(PRODUCT_FAMILIES.some((f) => f.id === 'kitchen-base-cabinet' && f.categor
 // 3. Products
 console.log('\n[3] Testing Products...');
 const liveProducts = CatalogService.getProducts('published');
-assert(liveProducts.length === 2, 'Published catalog exposes both Combo (everdale-vanity) and Series (everdale-series) product categories');
+assert(liveProducts.length === 2, 'Published catalog exposes Everdale Combo and St. Paul Roslin Series');
 assert(liveProducts.some((p) => p.id === 'everdale-vanity' && p.sellingCategory === 'combo'), 'Combo product everdale-vanity has sellingCategory=combo');
-assert(liveProducts.some((p) => p.id === 'everdale-series' && p.sellingCategory === 'series'), 'Series product everdale-series has sellingCategory=series');
-assert(liveProducts[0].defaultVariantId === '31', 'Default variant is 31');
+assert(liveProducts.some((p) => p.id === 'roslin-series' && p.sellingCategory === 'series'), 'Series product roslin-series has sellingCategory=series');
+assert(liveProducts[0].defaultVariantId === '31', 'Default variant for Everdale is 31');
 const draftProducts = CatalogService.getProducts('draft');
 assert(draftProducts.some((p) => p.id === 'kitchen-base-modular-sample'), 'Kitchen sample product exists in draft');
 
@@ -72,6 +72,16 @@ for (const v of variants) {
     `Variant ${v.id} overall and cabinet body dimensions are valid`
   );
   assert(fs.existsSync(path.join('everdale-configurator', 'public', v.modelFile)), `Model asset exists for variant ${v.id}: ${v.modelFile}`);
+}
+
+const roslinVariants = CatalogService.getVariants('roslin-series');
+assert(roslinVariants.length === 3, '3 physical variants exist for St. Paul Roslin (30, 36, 48)');
+for (const rv of roslinVariants) {
+  assert(
+    rv.baseWidthMm > 0 && rv.bodyDepthMm === 552.0 && rv.heightMm === 864.0,
+    `Roslin ${rv.id}" dimensions match CAD (${rv.baseWidthMm} x ${rv.bodyDepthMm} x ${rv.heightMm} mm)`
+  );
+  assert(fs.existsSync(path.join('everdale-configurator', 'public', rv.modelFile)), `Roslin GLB exists for ${rv.id}": ${rv.modelFile}`);
 }
 
 // 5. Option Groups & Values
@@ -91,8 +101,8 @@ assert(invalidDepthTest.config.depth === '19', 'Disabled depth 16 falls back to 
 const archedWoodTest = validateConfiguration({ ...DEFAULT_CONFIG, mirror: 'arched', frame: 'match-vanity' });
 assert(archedWoodTest.config.frame === 'antique-brass', 'Arched mirror resolves to metal frame antique-brass');
 
-const seriesProductTest = validateConfiguration({ product: 'everdale-series' });
-assert(seriesProductTest.config.purchaseMode === 'series', 'Product category derives purchaseMode=series automatically from everdale-series');
+const seriesProductTest = validateConfiguration({ product: 'roslin-series' });
+assert(seriesProductTest.config.purchaseMode === 'series', 'Product category derives purchaseMode=series automatically from roslin-series');
 
 // 6. Pricing Service (Combo, Series & $0 Mirror Visual-Only Rule)
 console.log('\n[6] Testing Pricing Service...');
@@ -116,8 +126,20 @@ assert(price61.subtotal === 1577.0, `61" Combo Double basin subtotal is $1577.00
 
 // 7. Assets Registry (Non-blank gallery verification)
 console.log('\n[7] Testing Asset Registry...');
-assert(ASSET_REGISTRY.models.length === 5, '5 GLB models registered in asset registry');
-assert(ASSET_REGISTRY.renders.length >= 8, `At least 8 verified gallery images registered (got ${ASSET_REGISTRY.renders.length})`);
+assert(ASSET_REGISTRY.models.length === 8, '8 GLB models registered in asset registry (5 Everdale + 3 Roslin)');
+assert(ASSET_REGISTRY.renders.length >= 15, `At least 15 verified gallery images registered (got ${ASSET_REGISTRY.renders.length})`);
+
+const roslinProductTest = validateConfiguration({ product: 'roslin-series', width: '48', finish: 'deep-blue' });
+assert(
+  roslinProductTest.config.purchaseMode === 'series' && roslinProductTest.config.depth === '22' && roslinProductTest.config.width === '48',
+  'Roslin Series derives purchaseMode=series, depth=22, and validates 48" width'
+);
+const roslinPrice = PricingService.calculatePrice(roslinProductTest.config);
+assert(roslinPrice.subtotal === 549.0, `Roslin 48" Deep Blue standard finish subtotal is $549.00 (got ${roslinPrice.subtotal})`);
+const roslinElig = CommerceEligibilityService.evaluate(CatalogService.getProduct('roslin-series'), CatalogService.getVariant('30', 'roslin-series'), validateConfiguration({ product: 'roslin-series', width: '30', finish: 'pearl-gray' }).config);
+assert(roslinElig.purchaseEligible === true && roslinElig.ctaLabel === 'ADD TO CART', 'Roslin standard Pearl Gray finish stays In Stock + ADD TO CART');
+const roslinDisallowedFinish = validateConfiguration({ product: 'roslin-series', width: '30', finish: 'evergreen-fog' });
+assert(roslinDisallowedFinish.config.finish === 'deep-blue', 'Roslin restricts finishes strictly to its 3 website colors (deep-blue, matte-white, pearl-gray)');
 for (const r of ASSET_REGISTRY.renders) {
   const diskPath = path.join('everdale-configurator', 'public', r.path.replace(/^\//, ''));
   assert(fs.existsSync(diskPath), `Gallery image exists on disk: ${r.path}`);
@@ -141,12 +163,17 @@ const customElig = CommerceEligibilityService.evaluate(product, variant31, custo
 assert(customElig.purchaseEligible === false && customElig.isCustomized === true && customElig.ctaLabel === 'REQUEST QUOTE', 'Customized product uses Quick Ship + REQUEST QUOTE');
 
 const seriesPreviewValidated = validateConfiguration({
-  ...DEFAULT_CONFIG,
-  product: 'everdale-series',
+  product: 'roslin-series',
+  width: '30',
+  finish: 'deep-blue',
   countertop: 'calacatta-gold',
   hardware: 'matte-black',
 });
-const seriesPreviewElig = CommerceEligibilityService.evaluate(product, variant31, seriesPreviewValidated.config);
+const seriesPreviewElig = CommerceEligibilityService.evaluate(
+  CatalogService.getProduct('roslin-series'),
+  CatalogService.getVariant('30', 'roslin-series'),
+  seriesPreviewValidated.config
+);
 assert(seriesPreviewValidated.config.tab === 'in-stock' && seriesPreviewElig.isCustomized === false && seriesPreviewElig.ctaLabel === 'ADD TO CART', 'Changing preview-only top/hardware in Series keeps In Stock + ADD TO CART');
 
 const quickshipElig = CommerceEligibilityService.evaluate(product, variant31, { ...DEFAULT_CONFIG, tab: 'quickship' });

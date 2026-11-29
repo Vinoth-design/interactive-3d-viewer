@@ -86,12 +86,21 @@ export default function PartOptionsEditor({
   };
 
   if (activeHotspot === 'finish') {
+    const isRoslin = config?.product === 'roslin-series';
+    const availableFinishes = CABINET_FINISHES.filter((fin) =>
+      isRoslin
+        ? fin.id === 'deep-blue' || fin.id === 'matte-white' || fin.id === 'pearl-gray'
+        : fin.id !== 'deep-blue' && fin.id !== 'pearl-gray'
+    );
     return (
       <div className="hotspot-swatch-grid">
-        {CABINET_FINISHES.map((fin) => {
+        {availableFinishes.map((fin) => {
           const selected = config.finish === fin.id;
           const isDark =
-            fin.id === 'midnight-blue' || fin.id === 'charcoal' || fin.id === 'walnut';
+            fin.id === 'midnight-blue' ||
+            fin.id === 'deep-blue' ||
+            fin.id === 'charcoal' ||
+            fin.id === 'walnut';
           return (
             <button
               key={fin.id}
@@ -147,10 +156,11 @@ export default function PartOptionsEditor({
   }
 
   if (activeHotspot === 'countertop') {
+    const visibleCountertops = COUNTERTOP_FINISHES.filter((ct) => !ct.seriesOnly || isSeries);
     return (
       <>
         <div className="hotspot-card-grid cols-1">
-          {COUNTERTOP_FINISHES.map((ct) => {
+          {visibleCountertops.map((ct) => {
             const selected = config.countertop === ct.id;
             return (
               <button

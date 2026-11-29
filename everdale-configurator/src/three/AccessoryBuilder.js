@@ -60,16 +60,19 @@ export class AccessoryBuilder {
       roughness: 0.25,
     });
 
-    this._lastFaucetWidth = null;
+    this._lastFaucetKey = null;
     this._lastMirrorType = null;
-    this._lastMirrorWidth = null;
-    this._buildCentersetFaucets([0]);
+    this._lastMirrorKey = null;
+    this._buildCentersetFaucets([0], 'everdale-vanity');
   }
 
-  _buildCentersetFaucets(xOffsets = [0]) {
+  _buildCentersetFaucets(xOffsets = [0], productId = 'everdale-vanity') {
     this._clearGroup(this.faucetGroup);
-    const deckY = 0.8636;
-    const holeZ = -0.17;
+    const isRoslin = productId === 'roslin-series';
+    const deckY = isRoslin ? 0.889 : 0.8636;
+    const holeZ = isRoslin ? -0.155 : -0.17;
+    const drainY = isRoslin ? 0.712 : 0.6735;
+    const drainZ = isRoslin ? 0.0287 : 0.0213;
     const mat = this.faucetMetalMat;
 
     xOffsets.forEach((cx) => {
@@ -158,14 +161,14 @@ export class AccessoryBuilder {
         new THREE.CylinderGeometry(0.024, 0.022, 0.004, 24),
         mat
       );
-      drainFlange.position.set(cx, 0.6735, 0.0213);
+      drainFlange.position.set(cx, drainY, drainZ);
       this.faucetGroup.add(drainFlange);
 
       const drainStopper = new THREE.Mesh(
         new THREE.CylinderGeometry(0.017, 0.017, 0.006, 24),
         mat
       );
-      drainStopper.position.set(cx, 0.6765, 0.0213);
+      drainStopper.position.set(cx, drainY + 0.003, drainZ);
       this.faucetGroup.add(drainStopper);
     });
   }
@@ -353,13 +356,22 @@ export class AccessoryBuilder {
   }
 
   update(config) {
-    const isDouble = config.width === '61';
-    const xOffsets = isDouble ? [-0.381, 0.381] : [0];
+    const productId = config.product || 'everdale-vanity';
+    const isRoslin = productId === 'roslin-series';
+    const isDouble = !isRoslin && config.width === '61';
+    const faucetXOffsets = isDouble
+      ? [-0.381, 0.381]
+      : isRoslin && (config.width === '30' || config.width === '36')
+        ? [-0.1635]
+        : [0];
+    const mirrorXOffsets = isDouble ? [-0.381, 0.381] : [0];
 
-    this.faucetGroup.visible = config.faucet === 'centerset-4';
-    if (this._lastFaucetWidth !== config.width) {
-      this._buildCentersetFaucets(xOffsets);
-      this._lastFaucetWidth = config.width;
+    const hideTopOnSeries = isRoslin && config.countertop === 'none';
+    this.faucetGroup.visible = !hideTopOnSeries && config.faucet === 'centerset-4';
+    const faucetKey = `${productId}_${config.width}`;
+    if (this._lastFaucetKey !== faucetKey) {
+      this._buildCentersetFaucets(faucetXOffsets, productId);
+      this._lastFaucetKey = faucetKey;
     }
 
     const hw =
@@ -373,10 +385,11 @@ export class AccessoryBuilder {
     this.faucetMetalMat.normalMap = hw.id === 'matte-black' ? null : getBrushedMetalNormal();
     this.faucetMetalMat.needsUpdate = true;
 
-    if (this._lastMirrorType !== config.mirror || this._lastMirrorWidth !== config.width) {
-      this._buildMirrorMesh(config.mirror, xOffsets);
+    const mirrorKey = `${productId}_${config.width}`;
+    if (this._lastMirrorType !== config.mirror || this._lastMirrorKey !== mirrorKey) {
+      this._buildMirrorMesh(config.mirror, mirrorXOffsets);
       this._lastMirrorType = config.mirror;
-      this._lastMirrorWidth = config.width;
+      this._lastMirrorKey = mirrorKey;
     }
 
     if (config.mirror === 'rectangle') {

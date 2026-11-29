@@ -21,7 +21,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { VanitySceneManager } from '../three/VanitySceneManager';
-import { WIDTH_OPTIONS } from '../catalog/index';
+import { getVariantById, WIDTH_OPTIONS } from '../catalog/index';
 import PartOptionsEditor, { getHotspotMeta } from './PartOptionsEditor';
 
 const CAMERA_VIEWS = [
@@ -30,7 +30,6 @@ const CAMERA_VIEWS = [
   { id: 'side', label: 'Side' },
   { id: 'top', label: 'Top' },
   { id: 'detail', label: 'Detail' },
-  { id: 'drawers', label: 'Drawers' },
 ];
 
 const HOTSPOT_DEFS = [
@@ -84,8 +83,13 @@ const Viewport3D = React.forwardRef(function Viewport3D(
   });
 
   const isSeries = config?.purchaseMode === 'series';
-  const variant = activeVariant || WIDTH_OPTIONS.find((w) => w.id === config?.width) || WIDTH_OPTIONS[1];
+  const isRoslin = config?.product === 'roslin-series';
+  const variant =
+    activeVariant ||
+    getVariantById(config?.width, config?.product) ||
+    WIDTH_OPTIONS[1];
   const isDouble = variant?.basinCount === 2;
+  const hasDoors = (variant?.doorCount || 0) > 0;
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -111,7 +115,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     manager.setHotspotElements(hotspotRefs.current);
     manager.setARHotspotElements(arHotspotRefs.current);
 
-    const initialWidthOpt = WIDTH_OPTIONS.find((w) => w.id === config?.width) || WIDTH_OPTIONS[1];
+    const initialWidthOpt = getVariantById(config?.width, config?.product) || WIDTH_OPTIONS[1];
     const initialModelFile = initialWidthOpt.modelFile || '/models/Everdale_31_Vanity_Interactive.glb';
     manager.loadModel(initialModelFile, config);
 
@@ -200,7 +204,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     if (!managerRef.current) return;
     const dataUrl = managerRef.current.captureSnapshot();
     const link = document.createElement('a');
-    link.download = `Everdale-${config.width}-Vanity-${config.finish}.png`;
+    link.download = `${isRoslin ? 'Roslin' : 'Everdale'}-${config.width}-Vanity-${config.finish}.png`;
     link.href = dataUrl;
     link.click();
     onShowToast('High-resolution PNG snapshot downloaded');
@@ -238,7 +242,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
           >
             <div className="loader-brand-badge">
               <Sparkles size={13} />
-              <span>Everdale Bath Studio · 3D Showroom</span>
+              <span>{isRoslin ? 'St. Paul® Roslin · 3D Showroom' : 'Everdale Bath Studio · 3D Showroom'}</span>
             </div>
             <div className="loader-spinner" />
             <div className="loader-progress-track">
@@ -445,7 +449,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       {/* Bottom Interaction Hint */}
       <div className="viewport-bottom-dock">
         <div className="viewport-hint-pill">
-          Drag to rotate · Right-drag to pan · Scroll to zoom · Click drawers in 3D
+          Drag to rotate · Right-drag to pan · Scroll to zoom · {hasDoors ? 'Click doors & drawers in 3D' : 'Click drawers in 3D'}
         </div>
       </div>
 
@@ -488,7 +492,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                 <span className={`ar-status-dot ${arState.placed ? 'placed' : arState.floorDetected ? 'ready' : ''}`} />
                 <span>
                   {arState.placed
-                    ? `${variant.topWidthIn}″ Placed · Tap drawer to open or pin to edit`
+                    ? `${variant.topWidthIn}″ Placed · Tap ${hasDoors ? 'door/drawer' : 'drawer'} to open or pin to edit`
                     : arState.floorDetected
                       ? 'Floor detected — tap screen to place cabinet'
                       : 'Point camera at bathroom floor slowly…'}
@@ -621,7 +625,11 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                       managerRef.current?.setAllDrawers(nextOpen);
                     }}
                   >
-                    <span>{arState.drawersOpen ? 'Close Drawers' : 'Open Drawers'}</span>
+                    <span>
+                      {arState.drawersOpen
+                        ? hasDoors ? 'Close Doors/Drawers' : 'Close Drawers'
+                        : hasDoors ? 'Open Doors/Drawers' : 'Open Drawers'}
+                    </span>
                   </button>
                   <button
                     type="button"

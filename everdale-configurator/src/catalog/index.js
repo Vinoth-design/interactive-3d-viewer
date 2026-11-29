@@ -11,7 +11,13 @@ import {
   getProductsByCategory,
   getVariantHighlights,
 } from './products.js';
-import { VANITY_VARIANTS, getVariantsByProduct, getVariantById } from './variants.js';
+import {
+  ALL_VARIANTS,
+  ROSLIN_VARIANTS,
+  VANITY_VARIANTS,
+  getVariantsByProduct,
+  getVariantById,
+} from './variants.js';
 import {
   BRAND_CONFIG,
   PURCHASE_MODES,
@@ -69,12 +75,12 @@ export class CatalogService {
     return getVariantsByProduct(productId);
   }
 
-  static getVariant(id) {
-    return getVariantById(id);
+  static getVariant(id, productId = null) {
+    return getVariantById(id, productId);
   }
 
-  static getModelAsset(variantId) {
-    return getModelForVariant(variantId);
+  static getModelAsset(variantId, productId = null) {
+    return getModelForVariant(variantId, productId);
   }
 
   static getRenders(productId, variantId = null) {
@@ -103,7 +109,11 @@ export {
   PRODUCT_FAMILIES,
   PRODUCTS,
   VANITY_VARIANTS,
+  ROSLIN_VARIANTS,
+  ALL_VARIANTS,
   VANITY_VARIANTS as WIDTH_OPTIONS,
+  getVariantsByProduct,
+  getVariantById,
   BRAND_CONFIG,
   PURCHASE_MODES,
   CHANNELS,

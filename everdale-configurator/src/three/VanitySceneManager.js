@@ -12,6 +12,7 @@ import {
   COUNTERTOP_FINISHES,
   HARDWARE_FINISHES,
   WIDTH_OPTIONS,
+  getVariantById,
 } from '../config/productConfig';
 import {
   getBrushedMetalNormal,
@@ -43,12 +44,19 @@ const OPPOSITE_DRAWER_ACTIONS = {
   Drawer_R2_Close: 'Drawer_R2_Open',
   All_Drawers_Open: 'All_Drawers_Close',
   All_Drawers_Close: 'All_Drawers_Open',
+  Door_L_Open: 'Door_L_Close',
+  Door_L_Close: 'Door_L_Open',
+  Door_R_Open: 'Door_R_Close',
+  Door_R_Close: 'Door_R_Open',
 };
 
 const WIDTH_DIST_FACTORS = {
   '24': 0.90,
+  '30': 1.00,
   '31': 1.00,
+  '36': 1.07,
   '37': 1.08,
+  '48': 1.24,
   '49': 1.24,
   '61': 1.42,
 };
@@ -392,8 +400,28 @@ export class VanitySceneManager {
             this.materials.drawerInterior = child.material;
             child.material.map = mapleTex.map;
             child.material.normalMap = mapleTex.normalMap;
+            child.material.normalScale?.set(0.55, 0.55);
             child.material.roughnessMap = mapleTex.roughnessMap;
-            child.material.color.set('#ffffff');
+            child.material.color.set('#e8dcc6');
+            child.material.roughness = 0.50;
+            child.material.needsUpdate = true;
+          } else if (child.material.name === 'MAT_Cabinet_Interior') {
+            child.material.color.set('#f3f2ee');
+            child.material.roughness = 0.36;
+            child.material.envMapIntensity = 0.55;
+            child.material.needsUpdate = true;
+          } else if (child.material.name === 'MAT_Slide_Steel') {
+            child.material.color.set('#9ea3a8');
+            child.material.metalness = 0.92;
+            child.material.roughness = 0.25;
+            child.material.normalMap = getBrushedMetalNormal();
+            child.material.normalScale?.set(0.35, 0.35);
+            child.material.envMapIntensity = 1.25;
+            child.material.needsUpdate = true;
+          } else if (child.material.name === 'MAT_Hardware_Dark_Steel') {
+            child.material.color.set('#303338');
+            child.material.metalness = 0.72;
+            child.material.roughness = 0.36;
             child.material.needsUpdate = true;
           }
         }
@@ -411,9 +439,33 @@ export class VanitySceneManager {
     this.dR2Node = this.modelRoot.getObjectByName('Drawer_R2_Root');
     this.d1Node = this.modelRoot.getObjectByName('Drawer_01_Root') || this.dL1Node;
     this.d2Node = this.modelRoot.getObjectByName('Drawer_02_Root') || this.dL2Node;
+    this.doorLNode = this.modelRoot.getObjectByName('Door_L_Root');
+    this.doorRNode = this.modelRoot.getObjectByName('Door_R_Root');
+    this.stoneTopMesh = this.modelRoot.getObjectByName('Stone_Top');
+    this.undermountBasinMesh = this.modelRoot.getObjectByName('Undermount_Basin');
     this.backsplashMesh = this.modelRoot.getObjectByName('Backsplash');
     this.tray1Node = this.modelRoot.getObjectByName('Accessory_Tray_01');
     this.tray2Node = this.modelRoot.getObjectByName('Accessory_Tray_02');
+
+    // Capture exact rest transforms from glTF so resetting never hardcodes mm numbers
+    this.initialNodeTransforms = new Map();
+    [
+      this.dL1Node,
+      this.dL2Node,
+      this.dR1Node,
+      this.dR2Node,
+      this.d1Node,
+      this.d2Node,
+      this.doorLNode,
+      this.doorRNode,
+    ].forEach((node) => {
+      if (node) {
+        this.initialNodeTransforms.set(node, {
+          position: node.position.clone(),
+          quaternion: node.quaternion.clone(),
+        });
+      }
+    });
 
     this.drawerHitMap.clear();
     const registerHits = (node, id) => {
@@ -432,6 +484,8 @@ export class VanitySceneManager {
       registerHits(this.d1Node, 'd1');
       registerHits(this.d2Node, 'd2');
     }
+    registerHits(this.doorLNode, 'doorL');
+    registerHits(this.doorRNode, 'doorR');
 
     this._setupAnimationMixer(gltf);
     this.resetDrawers();
@@ -507,7 +561,8 @@ export class VanitySceneManager {
   }
 
   applyConfig(config) {
-    const widthOpt = WIDTH_OPTIONS.find((w) => w.id === config.width) || WIDTH_OPTIONS[1];
+    this.activeProductId = config.product || 'everdale-vanity';
+    const widthOpt = getVariantById(config.width, this.activeProductId) || WIDTH_OPTIONS[1];
     if (
       widthOpt.modelFile &&
       this.currentModelFile &&
@@ -560,9 +615,10 @@ export class VanitySceneManager {
       this.materials.hardware.needsUpdate = true;
     }
 
-    // 3. Countertop Stone Finish & Backsplash Visibility
+    // 3. Countertop Stone Finish, Optional Top (Cabinet Only Series) & Backsplash Visibility
     const ctFinish = COUNTERTOP_FINISHES.find((c) => c.id === config.countertop) || COUNTERTOP_FINISHES[0];
-    if (this.materials.countertop) {
+    const hideCountertop = ctFinish.id === 'none';
+    if (this.materials.countertop && !hideCountertop) {
       const stonePBR = getCountertopPBR(ctFinish.textureType);
       this.materials.countertop.map = stonePBR.map;
       this.materials.countertop.normalMap = stonePBR.normalMap;
@@ -574,8 +630,14 @@ export class VanitySceneManager {
       this.materials.countertop.envMapIntensity = 0.85;
       this.materials.countertop.needsUpdate = true;
     }
+    if (this.stoneTopMesh) {
+      this.stoneTopMesh.visible = !hideCountertop;
+    }
+    if (this.undermountBasinMesh) {
+      this.undermountBasinMesh.visible = !hideCountertop;
+    }
     if (this.backsplashMesh) {
-      this.backsplashMesh.visible = config.backsplash === 'included';
+      this.backsplashMesh.visible = !hideCountertop && config.backsplash === 'included';
     }
 
     // 4. Interior Accessory Trays Toggle
@@ -699,18 +761,45 @@ export class VanitySceneManager {
       action.clampWhenFinished = true;
       action.loop = THREE.LoopOnce;
       this.actions[clip.name] = action;
+
+      // Capture exact t=0 closed pose from each *_Open animation track so models
+      // whose glTF rest node differs from closed frame still reset cleanly
+      if (clip.name.endsWith('_Open') && this.initialNodeTransforms) {
+        clip.tracks.forEach((track) => {
+          const dotIdx = track.name.lastIndexOf('.');
+          if (dotIdx <= 0) return;
+          const nodeName = track.name.slice(0, dotIdx);
+          const prop = track.name.slice(dotIdx + 1);
+          const targetNode = this.modelRoot.getObjectByName(nodeName);
+          if (!targetNode) return;
+          const entry = this.initialNodeTransforms.get(targetNode) || {
+            position: targetNode.position.clone(),
+            quaternion: targetNode.quaternion.clone(),
+          };
+          if (prop === 'position' && track.values.length >= 3) {
+            entry.position.set(track.values[0], track.values[1], track.values[2]);
+          } else if (prop === 'quaternion' && track.values.length >= 4) {
+            entry.quaternion.set(track.values[0], track.values[1], track.values[2], track.values[3]);
+          }
+          this.initialNodeTransforms.set(targetNode, entry);
+        });
+      }
     });
 
     this.mixer.addEventListener('finished', (e) => {
       const clipName = e.action.getClip().name;
       if (clipName.endsWith('_Close')) {
         e.action.stop();
-        if (clipName === 'Drawer01_Close' && this.d1Node) this.d1Node.position.copy(D1_CLOSED_POS);
-        if (clipName === 'Drawer02_Close' && this.d2Node) this.d2Node.position.copy(D2_CLOSED_POS);
-        if (clipName === 'Drawer_L1_Close' && this.dL1Node) this.dL1Node.position.set(-381.0, 523.5, 238.075);
-        if (clipName === 'Drawer_L2_Close' && this.dL2Node) this.dL2Node.position.set(-381.0, 265.0, 238.075);
-        if (clipName === 'Drawer_R1_Close' && this.dR1Node) this.dR1Node.position.set(381.0, 523.5, 238.075);
-        if (clipName === 'Drawer_R2_Close' && this.dR2Node) this.dR2Node.position.set(381.0, 265.0, 238.075);
+        e.action.getClip().tracks.forEach((track) => {
+          const dotIdx = track.name.lastIndexOf('.');
+          if (dotIdx <= 0) return;
+          const node = this.modelRoot?.getObjectByName(track.name.slice(0, dotIdx));
+          const snap = node ? this.initialNodeTransforms?.get(node) : null;
+          if (node && snap) {
+            node.position.copy(snap.position);
+            node.quaternion.copy(snap.quaternion);
+          }
+        });
       }
     });
   }
@@ -766,6 +855,12 @@ export class VanitySceneManager {
     } else if (id === 'R2') {
       this.drawerState.r2Open = !this.drawerState.r2Open;
       this.playDrawerAction(this.drawerState.r2Open ? 'Drawer_R2_Open' : 'Drawer_R2_Close');
+    } else if (id === 'doorL') {
+      this.drawerState.doorLOpen = !this.drawerState.doorLOpen;
+      this.playDrawerAction(this.drawerState.doorLOpen ? 'Door_L_Open' : 'Door_L_Close');
+    } else if (id === 'doorR') {
+      this.drawerState.doorROpen = !this.drawerState.doorROpen;
+      this.playDrawerAction(this.drawerState.doorROpen ? 'Door_R_Open' : 'Door_R_Close');
     }
   }
 
@@ -782,6 +877,8 @@ export class VanitySceneManager {
       if (this.drawerState.d1Open !== open) this.toggleDrawer('d1');
       if (this.drawerState.d2Open !== open) this.toggleDrawer('d2');
     }
+    if (this.doorLNode && this.drawerState.doorLOpen !== open) this.toggleDrawer('doorL');
+    if (this.doorRNode && this.drawerState.doorROpen !== open) this.toggleDrawer('doorR');
   }
 
   openLowerDrawerForInspection() {
@@ -789,9 +886,14 @@ export class VanitySceneManager {
     this.controls.autoRotate = false;
     const isDouble = Boolean(this.dL1Node && this.dR1Node);
     if (isDouble) {
-      if (!this.drawerState.l2Open) this.toggleDrawer('L2');
+      if (!this.drawerState.r2Open) this.toggleDrawer('R2');
+    } else if (this.doorLNode) {
+      if (!this.drawerState.d2Open) this.toggleDrawer('d2');
     } else if (!this.drawerState.d2Open) {
       this.toggleDrawer('d2');
+    }
+    if (this.doorLNode && !this.drawerState.doorLOpen) {
+      this.toggleDrawer('doorL');
     }
   }
 
@@ -806,12 +908,12 @@ export class VanitySceneManager {
       });
     }
 
-    if (this.d1Node) this.d1Node.position.copy(D1_CLOSED_POS);
-    if (this.d2Node) this.d2Node.position.copy(D2_CLOSED_POS);
-    if (this.dL1Node) this.dL1Node.position.set(-381.0, 523.5, 238.075);
-    if (this.dL2Node) this.dL2Node.position.set(-381.0, 265.0, 238.075);
-    if (this.dR1Node) this.dR1Node.position.set(381.0, 523.5, 238.075);
-    if (this.dR2Node) this.dR2Node.position.set(381.0, 265.0, 238.075);
+    if (this.initialNodeTransforms) {
+      this.initialNodeTransforms.forEach((snap, node) => {
+        node.position.copy(snap.position);
+        node.quaternion.copy(snap.quaternion);
+      });
+    }
 
     this.drawerState = {
       d1Open: false,
@@ -820,6 +922,8 @@ export class VanitySceneManager {
       l2Open: false,
       r1Open: false,
       r2Open: false,
+      doorLOpen: false,
+      doorROpen: false,
     };
     this._notifyDrawerState();
   }
@@ -886,9 +990,22 @@ export class VanitySceneManager {
   }
 
   _getHotspotWorldAnchors() {
-    const widthOpt = WIDTH_OPTIONS.find((w) => w.id === this.activeWidthId) || WIDTH_OPTIONS[1];
+    const productId = this.activeProductId || 'everdale-vanity';
+    const isRoslin = productId === 'roslin-series';
+    const widthOpt = getVariantById(this.activeWidthId, productId) || WIDTH_OPTIONS[1];
     const halfW = (widthOpt.topWidthMm / 1000.0) / 2.0;
-    const isDouble = this.activeWidthId === '61';
+    const isDouble = !isRoslin && this.activeWidthId === '61';
+    if (isRoslin) {
+      const basinX = this.activeWidthId === '48' ? 0.0 : -0.1635;
+      const pullX = this.activeWidthId === '48' ? 0.455 : halfW * 0.56;
+      return {
+        finish: new THREE.Vector3(-halfW * 0.48, 0.38, 0.32),
+        hardware: new THREE.Vector3(pullX, 0.566, 0.34),
+        countertop: new THREE.Vector3(halfW * 0.48, 0.90, 0.16),
+        faucet: new THREE.Vector3(basinX, 1.01, -0.10),
+        mirror: new THREE.Vector3(0.24, 1.32, -0.205),
+      };
+    }
     return {
       finish: new THREE.Vector3(-halfW * 0.56, 0.34, 0.255),
       hardware: new THREE.Vector3(isDouble ? -0.26 : 0.145, 0.523, 0.275),

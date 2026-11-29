@@ -192,14 +192,134 @@ export const VANITY_VARIANTS = [
   },
 ];
 
+export const ROSLIN_VARIANTS = [
+  {
+    id: '30',
+    variantId: 'roslin-30',
+    productId: 'roslin-series',
+    sku: 'MNW063730P1',
+    label: '30″',
+    name: 'St. Paul® Roslin 30″ Vanity Cabinet',
+    disabled: false,
+    topWidthIn: 31,
+    baseWidthIn: 30,
+    topWidthMm: 787.4,
+    baseWidthMm: 762.0,
+    depthIn: 22.0,
+    depthMm: 558.8,
+    bodyDepthIn: 21.73,
+    bodyDepthMm: 552.0,
+    heightIn: 34.02,
+    heightMm: 864.0,
+    carcassHeightMm: 864.0,
+    legHeightIn: 6.26,
+    legHeightMm: 159.0,
+    countertopThicknessMm: 25.0,
+    backsplashIn: 4.0,
+    backsplashMm: 101.6,
+    backsplashThicknessMm: 19.05,
+    basinCount: 1,
+    doorCount: 1,
+    drawerCount: 2,
+    falseDrawerCount: 1,
+    trayCount: 0,
+    basePrice: 549.0,
+    cabinetOnlyBasePrice: 369.0,
+    modelAssetId: 'glb-roslin-30',
+    modelFile: '/models/Roslin_30_Vanity_Interactive.glb',
+    note: '1 soft-close door · 2 soft-close drawers · 1 top false drawer',
+    availabilityStatus: 'in-stock',
+    status: 'published',
+  },
+  {
+    id: '36',
+    variantId: 'roslin-36',
+    productId: 'roslin-series',
+    sku: 'MNW063736P1',
+    label: '36″',
+    name: 'St. Paul® Roslin 36″ Vanity Cabinet',
+    disabled: false,
+    topWidthIn: 37,
+    baseWidthIn: 36,
+    topWidthMm: 939.8,
+    baseWidthMm: 914.4,
+    depthIn: 22.0,
+    depthMm: 558.8,
+    bodyDepthIn: 21.73,
+    bodyDepthMm: 552.0,
+    heightIn: 34.02,
+    heightMm: 864.0,
+    carcassHeightMm: 864.0,
+    legHeightIn: 6.26,
+    legHeightMm: 159.0,
+    countertopThicknessMm: 25.0,
+    backsplashIn: 4.0,
+    backsplashMm: 101.6,
+    backsplashThicknessMm: 19.05,
+    basinCount: 1,
+    doorCount: 2,
+    drawerCount: 2,
+    falseDrawerCount: 1,
+    trayCount: 0,
+    basePrice: 649.0,
+    cabinetOnlyBasePrice: 439.0,
+    modelAssetId: 'glb-roslin-36',
+    modelFile: '/models/Roslin_36_Vanity_Interactive.glb',
+    note: '2 soft-close doors · 2 soft-close drawers · 1 top false drawer',
+    availabilityStatus: 'in-stock',
+    status: 'published',
+  },
+  {
+    id: '48',
+    variantId: 'roslin-48',
+    productId: 'roslin-series',
+    sku: 'MNW063748P1',
+    label: '48″',
+    name: 'St. Paul® Roslin 48″ Vanity Cabinet',
+    disabled: false,
+    topWidthIn: 49,
+    baseWidthIn: 48,
+    topWidthMm: 1244.6,
+    baseWidthMm: 1219.2,
+    depthIn: 22.0,
+    depthMm: 558.8,
+    bodyDepthIn: 21.73,
+    bodyDepthMm: 552.0,
+    heightIn: 34.02,
+    heightMm: 864.0,
+    carcassHeightMm: 864.0,
+    legHeightIn: 6.26,
+    legHeightMm: 159.0,
+    countertopThicknessMm: 25.0,
+    backsplashIn: 4.0,
+    backsplashMm: 101.6,
+    backsplashThicknessMm: 19.05,
+    basinCount: 1,
+    doorCount: 2,
+    drawerCount: 4,
+    falseDrawerCount: 1,
+    trayCount: 0,
+    basePrice: 799.0,
+    cabinetOnlyBasePrice: 549.0,
+    modelAssetId: 'glb-roslin-48',
+    modelFile: '/models/Roslin_48_Vanity_Interactive.glb',
+    note: '2 center soft-close doors · 4 flanking drawers · 1 false drawer',
+    availabilityStatus: 'in-stock',
+    status: 'published',
+  },
+];
+
+export const ALL_VARIANTS = [...VANITY_VARIANTS, ...ROSLIN_VARIANTS];
+
 export function getVariantsByProduct(productId) {
-  return VANITY_VARIANTS.filter((v) => v.productId === productId);
+  if (productId === 'roslin-series') return ROSLIN_VARIANTS;
+  if (productId === 'everdale-vanity' || productId === 'everdale-series') return VANITY_VARIANTS;
+  return ALL_VARIANTS.filter((v) => v.productId === productId);
 }
 
-export function getVariantById(idOrVariantId) {
+export function getVariantById(idOrVariantId, productId = null) {
+  const pool = productId ? getVariantsByProduct(productId) : ALL_VARIANTS;
   return (
-    VANITY_VARIANTS.find(
-      (v) => v.id === idOrVariantId || v.variantId === idOrVariantId
-    ) || null
+    pool.find((v) => v.id === idOrVariantId || v.variantId === idOrVariantId) || null
   );
 }
