@@ -1,7 +1,6 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Box,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -431,6 +430,17 @@ const Viewport3D = React.forwardRef(function Viewport3D(
         <div className="toolbar-group">
           <button
             type="button"
+            className={`tool-icon-btn hotspot-toggle-mobile-only ${!showHotspots ? 'active' : ''}`}
+            title={showHotspots ? 'Hide product labels' : 'Show product labels'}
+            aria-label={showHotspots ? 'Hide product labels' : 'Show product labels'}
+            aria-pressed={showHotspots}
+            onClick={() => setShowHotspots((v) => !v)}
+          >
+            {showHotspots ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+
+          <button
+            type="button"
             className={`tool-icon-btn ${config.showDimensions ? 'active' : ''}`}
             title={config.showDimensions ? 'Hide dimensions' : 'Show dimensions'}
             aria-label={config.showDimensions ? 'Hide dimensions' : 'Show dimensions'}
@@ -466,16 +476,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
             }}
           >
             <SlidersHorizontal size={17} />
-          </button>
-
-          <button
-            type="button"
-            className="tool-icon-btn"
-            title="View in your room"
-            aria-label="View in your room"
-            onClick={onOpenAR}
-          >
-            <Box size={17} />
           </button>
 
           <button
@@ -532,7 +532,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
           </div>
         )}
 
-        {/* Secondary More Menu (Download image, Share design, Product labels toggle, Fullscreen) */}
+        {/* Secondary More Menu (Download image, Share design, Fullscreen) */}
         {showMoreMenu && (
           <div className="viewer-popover-menu" role="menu" aria-label="More viewer actions">
             <button
@@ -555,18 +555,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
             >
               <Share2 size={14} />
               <span>Share design</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="viewer-menu-item hotspot-toggle-mobile-only"
-              onClick={() => {
-                setShowHotspots((v) => !v);
-                setShowMoreMenu(false);
-              }}
-            >
-              {showHotspots ? <EyeOff size={14} /> : <Eye size={14} />}
-              <span>{showHotspots ? 'Hide product labels' : 'Show product labels'}</span>
             </button>
             <button
               type="button"
