@@ -76,6 +76,7 @@ function upgradeToPhysicalMaterial(srcMat, overrides = {}) {
     envMapIntensity: srcMat.envMapIntensity ?? 1.0,
     transparent: Boolean(srcMat.transparent),
     opacity: srcMat.opacity ?? 1.0,
+    vertexColors: Boolean(srcMat.vertexColors),
     side: srcMat.side ?? THREE.FrontSide,
     ...overrides,
   });
@@ -269,15 +270,11 @@ export class VanitySceneManager {
         if (child.material) {
           if (isGlass) {
             child.castShadow = false;
-            child.material = upgradeToPhysicalMaterial(child.material, {
-              roughness: 0.06,
-              metalness: 0.02,
-              transmission: 0.88,
-              ior: 1.5,
-              thickness: 0.012,
-              transparent: true,
-              opacity: 0.35,
-            });
+            child.material.envMapIntensity = 1.25;
+            if (!child.material.transparent) {
+              child.material.transparent = true;
+              child.material.opacity = 0.28;
+            }
           } else if (isRugOrTextile) {
             child.material = upgradeToPhysicalMaterial(child.material, {
               roughness: Math.max(child.material.roughness ?? 0.9, 0.85),
@@ -295,6 +292,27 @@ export class VanitySceneManager {
             child.material.envMapIntensity = 1.0;
           }
         }
+      });
+
+      // Align window bounce RectAreaLight with GLB Anchor_Window_Portal if present
+      const windowAnchor = this.showroomRoot.getObjectByName('Anchor_Window_Portal');
+      if (windowAnchor && this.showroomLighting?.windowBounceLight) {
+        const wp = new THREE.Vector3();
+        windowAnchor.getWorldPosition(wp);
+        this.showroomLighting.windowBounceLight.position.copy(wp);
+        this.showroomLighting.windowBounceLight.lookAt(0, 0.85, 0.05);
+      }
+
+      this.webXR.setFloorBounds({
+        minX: -2.35,
+        maxX: 2.35,
+        minZ: 0.62,
+        maxZ: 3.72,
+        exclusions: [
+          { minX: 1.48, maxX: 2.6, minZ: -0.25, maxZ: 1.26 },
+          { minX: 1.98, maxX: 2.6, minZ: 1.72, maxZ: 2.38 },
+          { minX: -2.48, maxX: -1.25, minZ: 3.65, maxZ: 4.36 },
+        ],
       });
 
       this.scene.add(this.showroomRoot);

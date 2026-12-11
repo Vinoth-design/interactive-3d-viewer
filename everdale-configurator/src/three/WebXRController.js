@@ -2,10 +2,15 @@ import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/examples/jsm/webxr/XRControllerModelFactory.js';
 
 const DEFAULT_FLOOR_BOUNDS = {
-  minX: -2.2,
-  maxX: 2.2,
-  minZ: 0.42,
-  maxZ: 2.15,
+  minX: -2.35,
+  maxX: 2.35,
+  minZ: 0.62,
+  maxZ: 3.72,
+  exclusions: [
+    { minX: 1.48, maxX: 2.6, minZ: -0.25, maxZ: 1.26 }, // Walk-in shower
+    { minX: 1.98, maxX: 2.6, minZ: 1.72, maxZ: 2.38 },  // Planter
+    { minX: -2.48, maxX: -1.25, minZ: 3.65, maxZ: 4.36 }, // Spa bench
+  ],
 };
 
 const SNAP_ANGLE_RAD = THREE.MathUtils.degToRad(30); // 30-degree snap turning
@@ -318,10 +323,15 @@ export class WebXRController {
   }
 
   _isWalkableFloorPoint(x, z) {
-    const { minX, maxX, minZ, maxZ } = this.floorBounds;
+    const { minX, maxX, minZ, maxZ, exclusions = [] } = this.floorBounds;
     if (x < minX || x > maxX || z < minZ || z > maxZ) return false;
     // Keep user out of the vanity cabinet footprint
     if (Math.abs(x) < 0.85 && z < 0.36) return false;
+    for (const box of exclusions) {
+      if (x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ) {
+        return false;
+      }
+    }
     return true;
   }
 
