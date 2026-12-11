@@ -1,12 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import {
   CABINET_FINISHES,
   COUNTERTOP_FINISHES,
@@ -15,8 +9,13 @@ import {
 } from '../config/productConfig';
 import { getCountertopTexture } from '../utils/proceduralTextures';
 import { AccessoryBuilder } from './AccessoryBuilder';
+import { getSharedAssetLoaders } from './AssetLoaders';
 import { BathroomRoomBuilder } from './BathroomRoomBuilder';
 import { DimensionOverlay } from './DimensionOverlay';
+import { ShowroomLighting } from './ShowroomLighting';
+import { WebXRController } from './WebXRController';
+
+const SHOWROOM_GLB_URL = '/models/Showroom_Bathroom_Modern.glb';
 
 // Exact closed rest positions in glTF local millimeter coordinates
 const D1_CLOSED_POS = new THREE.Vector3(0, 523.5, 238.075);
@@ -40,11 +39,54 @@ const OPPOSITE_DRAWER_ACTIONS = {
 };
 
 const CAMERA_PRESETS = {
-  threeQuarter: { pos: new THREE.Vector3(1.38, 1.46, 2.62), target: new THREE.Vector3(0, 0.86, 0.0) },
-  front: { pos: new THREE.Vector3(0, 1.08, 2.75), target: new THREE.Vector3(0, 0.86, 0.0) },
+  threeQuarter: { pos: new THREE.Vector3(1.38, 1.46, 2.58), target: new THREE.Vector3(0, 0.86, 0.0) },
+  front: { pos: new THREE.Vector3(0, 1.08, 2.68), target: new THREE.Vector3(0, 0.86, 0.0) },
   top: { pos: new THREE.Vector3(0, 1.88, 0.96), target: new THREE.Vector3(0, 0.82, -0.02) },
   drawers: { pos: new THREE.Vector3(1.05, 0.94, 1.72), target: new THREE.Vector3(0, 0.44, 0.22) },
+  showroom: { pos: new THREE.Vector3(1.85, 1.68, 3.35), target: new THREE.Vector3(0, 0.95, 0.25) },
 };
+
+/**
+ * Upgrade a MeshStandardMaterial (or compatible material) to MeshPhysicalMaterial
+ * while preserving all existing maps and scalar parameters.
+ */
+function upgradeToPhysicalMaterial(srcMat, overrides = {}) {
+  if (!srcMat) return srcMat;
+  if (srcMat.isMeshPhysicalMaterial) {
+    Object.assign(srcMat, overrides);
+    srcMat.needsUpdate = true;
+    return srcMat;
+  }
+
+  const phys = new THREE.MeshPhysicalMaterial({
+    name: srcMat.name,
+    color: srcMat.color ? srcMat.color.clone() : new THREE.Color('#ffffff'),
+    roughness: srcMat.roughness ?? 0.5,
+    metalness: srcMat.metalness ?? 0.0,
+    map: srcMat.map || null,
+    normalMap: srcMat.normalMap || null,
+    normalScale: srcMat.normalScale ? srcMat.normalScale.clone() : new THREE.Vector2(1, 1),
+    roughnessMap: srcMat.roughnessMap || null,
+    metalnessMap: srcMat.metalnessMap || null,
+    aoMap: srcMat.aoMap || null,
+    aoMapIntensity: srcMat.aoMapIntensity ?? 1.0,
+    emissive: srcMat.emissive ? srcMat.emissive.clone() : new THREE.Color('#000000'),
+    emissiveMap: srcMat.emissiveMap || null,
+    emissiveIntensity: srcMat.emissiveIntensity ?? 1.0,
+    envMapIntensity: srcMat.envMapIntensity ?? 1.0,
+    transparent: Boolean(srcMat.transparent),
+    opacity: srcMat.opacity ?? 1.0,
+    side: srcMat.side ?? THREE.FrontSide,
+    ...overrides,
+  });
+
+  if (srcMat.alphaMap) phys.alphaMap = srcMat.alphaMap;
+  if (srcMat.bumpMap) {
+    phys.bumpMap = srcMat.bumpMap;
+    phys.bumpScale = srcMat.bumpScale ?? 1.0;
+  }
+  return phys;
+}
 
 export class VanitySceneManager {
   constructor(container, callbacks = {}) {
@@ -57,13 +99,13 @@ export class VanitySceneManager {
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 600;
 
-    this.camera = new THREE.PerspectiveCamera(36, width / height, 0.05, 30);
+    this.camera = new THREE.PerspectiveCamera(36, width / height, 0.05, 35);
     this.camera.position.copy(CAMERA_PRESETS.threeQuarter.pos);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
-      preserveDrawingBuffer: true, // Enables crisp PNG snapshots
+      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
     this.renderer.setSize(width, height);
@@ -75,69 +117,34 @@ export class VanitySceneManager {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 
+    // Shared GLTF/DRACO/KTX2/Meshopt/HDR asset loader
+    this.assetLoaders = getSharedAssetLoaders(this.renderer);
+
     // PMREM Studio Environment for physically-based brass & mirror reflections
     const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     pmremGenerator.compileEquirectangularShader();
     this.defaultEnv = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = this.defaultEnv;
 
-    // Load Photorealistic HDRI Studio Maps
     this.hdrMaps = { studio: null, warm: null };
-    const rgbeLoader = new RGBELoader();
+    this._loadHdrEnvironments(pmremGenerator);
 
-    rgbeLoader.load('/textures/studio_small_09_1k.hdr', (texture) => {
-      if (this.isDisposed) return;
-      this.hdrMaps.studio = pmremGenerator.fromEquirectangular(texture).texture;
-      texture.dispose();
-      if (this.currentLightingPreset === 'studio' || this.currentLightingPreset === 'daylight') {
-        this.scene.environment = this.hdrMaps.studio;
-      }
-    });
-
-    rgbeLoader.load('/textures/warm_studio_1k.hdr', (texture) => {
-      if (this.isDisposed) return;
-      this.hdrMaps.warm = pmremGenerator.fromEquirectangular(texture).texture;
-      texture.dispose();
-      if (!this.currentLightingPreset || this.currentLightingPreset === 'warm-bath' || this.currentLightingPreset === 'evening') {
-        this.scene.environment = this.hdrMaps.warm;
-      }
-    });
-
-    // Post-Processing Pipeline (Bloom, Tone Mapping, Glow on Brass & Emissive Sconces)
-    this.composer = new EffectComposer(this.renderer);
-    const renderPass = new RenderPass(this.scene, this.camera);
-    this.composer.addPass(renderPass);
-
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(width, height),
-      0.32, // strength (elegant, subtle sheen)
-      0.42, // radius
-      0.82  // threshold (only glints & glowing lamps bloom)
-    );
-    this.composer.addPass(this.bloomPass);
-
-    const outputPass = new OutputPass();
-    this.composer.addPass(outputPass);
-
-    // Smooth constrained OrbitControls (prevent orbiting under floor or behind bathroom wall)
+    // Smooth constrained OrbitControls (keep camera safely inside enclosed 4-wall showroom)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.target.copy(CAMERA_PRESETS.threeQuarter.target);
     this.controls.minDistance = 0.85;
-    this.controls.maxDistance = 4.4;
-    this.controls.minPolarAngle = 0.16;
-    this.controls.maxPolarAngle = Math.PI / 2 - 0.025;
+    this.controls.maxDistance = 3.85;
+    this.controls.minPolarAngle = 0.18;
+    this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
     this.controls.minAzimuthAngle = -Math.PI * 0.44;
     this.controls.maxAzimuthAngle = Math.PI * 0.44;
     this.controls.update();
 
-    // Idle turntable auto-rotation timer
     this.lastInteractionTime = performance.now();
     this.activeWidthId = '31';
-
-    // Lights
-    this._setupLights();
+    this.isDisposed = false;
 
     // Sub-builders
     this.roomBuilder = new BathroomRoomBuilder();
@@ -149,7 +156,28 @@ export class VanitySceneManager {
     this.dimensionOverlay = new DimensionOverlay();
     this.scene.add(this.dimensionOverlay.root);
 
+    // Architectural Showroom Lighting & N8AO + Bloom + Output EffectComposer
+    this.showroomLighting = new ShowroomLighting(this.scene, this.camera, this.renderer, {
+      width,
+      height,
+      roomBuilder: this.roomBuilder,
+    });
+    this.composer = this.showroomLighting.composer;
+
+    // WebXR VR Controller (local-floor 1:1 meter camera rig, teleportation, snap turn, drawer interaction)
+    this.webXR = new WebXRController(this.scene, this.camera, this.renderer, {
+      controls: this.controls,
+      getDrawerHitMap: () => this.drawerHitMap,
+      onToggleDrawer: (id) => this.toggleDrawer(id),
+      onSessionChange: (presenting) => {
+        if (this.callbacks.onVRSessionChange) {
+          this.callbacks.onVRSessionChange(presenting);
+        }
+      },
+    });
+
     // Model & Animation state
+    this.showroomRoot = null;
     this.modelRoot = null;
     this.mixer = null;
     this.actions = {};
@@ -176,52 +204,105 @@ export class VanitySceneManager {
       r2Open: false,
     };
     this.drawerHitMap = new Map();
-    this.drawer1HitMeshes = [];
-    this.drawer2HitMeshes = [];
     this.dL1Node = null;
     this.dL2Node = null;
     this.dR1Node = null;
     this.dR2Node = null;
 
-    // Smooth camera lerp state
     this.cameraTween = null;
 
-    // Pointer interaction for click-to-open drawers
     this.raycaster = new THREE.Raycaster();
     this.pointerDownPos = new THREE.Vector2();
     this._bindEvents();
 
     this.clock = new THREE.Clock();
-    this.isDisposed = false;
-    this._animate();
+
+    // Load Option A Blender showroom GLB if available (falls back seamlessly to 4-wall BathroomRoomBuilder)
+    this._loadShowroomEnvironment();
+
+    // Use WebXR-compatible animation loop
+    this.renderer.setAnimationLoop(() => this._renderFrame());
   }
 
-  _setupLights() {
-    this.hemiLight = new THREE.HemisphereLight('#fff8ec', '#cfc4b4', 0.75);
-    this.hemiLight.position.set(0, 3.4, 0);
-    this.scene.add(this.hemiLight);
+  async _loadHdrEnvironments(pmremGenerator) {
+    try {
+      const [studioTex, warmTex] = await Promise.all([
+        this.assetLoaders.loadHDR('/textures/studio_small_09_1k.hdr').catch(() => null),
+        this.assetLoaders.loadHDR('/textures/warm_studio_1k.hdr').catch(() => null),
+      ]);
+      if (this.isDisposed) return;
+      this.hdrMaps.studio = studioTex ? pmremGenerator.fromEquirectangular(studioTex).texture : null;
+      this.hdrMaps.warm = warmTex ? pmremGenerator.fromEquirectangular(warmTex).texture : null;
+      this.showroomLighting.setHdrMaps(this.hdrMaps);
+    } finally {
+      pmremGenerator.dispose();
+    }
+  }
 
-    this.keyLight = new THREE.DirectionalLight('#fff5ea', 2.3);
-    this.keyLight.position.set(2.3, 3.5, 2.6);
-    this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(2048, 2048);
-    this.keyLight.shadow.bias = -0.0003;
-    this.keyLight.shadow.normalBias = 0.02;
-    this.keyLight.shadow.camera.near = 0.4;
-    this.keyLight.shadow.camera.far = 9.0;
-    this.keyLight.shadow.camera.left = -2.0;
-    this.keyLight.shadow.camera.right = 2.0;
-    this.keyLight.shadow.camera.top = 2.5;
-    this.keyLight.shadow.camera.bottom = -0.4;
-    this.scene.add(this.keyLight);
+  async _loadShowroomEnvironment() {
+    const exists = await this.assetLoaders.assetExists(SHOWROOM_GLB_URL);
+    if (!exists || this.isDisposed) return;
 
-    this.fillLight = new THREE.DirectionalLight('#eddcc8', 0.75);
-    this.fillLight.position.set(-2.5, 2.2, 1.6);
-    this.scene.add(this.fillLight);
+    try {
+      const gltf = await this.assetLoaders.loadGLTF(SHOWROOM_GLB_URL);
+      if (this.isDisposed) return;
 
-    this.rimLight = new THREE.DirectionalLight('#ffffff', 0.55);
-    this.rimLight.position.set(0.2, 3.0, -0.6);
-    this.scene.add(this.rimLight);
+      this.showroomRoot = gltf.scene;
+      this.showroomRoot.name = 'Showroom_Bathroom_Modern';
+
+      let hasRugInShowroom = false;
+      this.showroomRoot.traverse((child) => {
+        if (!child.isMesh) return;
+
+        const nameLower = (child.name || '').toLowerCase();
+        const isGlass = nameLower.includes('glass') || nameLower.includes('window') || nameLower.includes('shower_panel');
+        const isRugOrTextile = nameLower.includes('rug') || nameLower.includes('towel') || nameLower.includes('mat') || nameLower.includes('linen');
+        const isCeramic = nameLower.includes('ceramic') || nameLower.includes('porcelain') || nameLower.includes('planter') || nameLower.includes('tile');
+
+        if (nameLower.includes('rug') || nameLower.includes('mat')) {
+          hasRugInShowroom = true;
+        }
+
+        child.castShadow = !isGlass;
+        child.receiveShadow = true;
+
+        if (child.material) {
+          if (isGlass) {
+            child.castShadow = false;
+            child.material = upgradeToPhysicalMaterial(child.material, {
+              roughness: 0.06,
+              metalness: 0.02,
+              transmission: 0.88,
+              ior: 1.5,
+              thickness: 0.012,
+              transparent: true,
+              opacity: 0.35,
+            });
+          } else if (isRugOrTextile) {
+            child.material = upgradeToPhysicalMaterial(child.material, {
+              roughness: Math.max(child.material.roughness ?? 0.9, 0.85),
+              sheen: 0.85,
+              sheenRoughness: 0.7,
+              sheenColor: new THREE.Color('#f4efe6'),
+            });
+          } else if (isCeramic) {
+            child.material = upgradeToPhysicalMaterial(child.material, {
+              clearcoat: 0.42,
+              clearcoatRoughness: 0.18,
+              envMapIntensity: 1.05,
+            });
+          } else {
+            child.material.envMapIntensity = 1.0;
+          }
+        }
+      });
+
+      this.scene.add(this.showroomRoot);
+      this.roomBuilder.setShowroomLoaded(true, { hasRugInShowroom });
+      this.showroomLighting.refreshAOTransparency();
+    } catch (err) {
+      console.warn('Showroom GLB failed to load, using 4-wall architectural fallback:', err);
+    }
   }
 
   _bindEvents() {
@@ -233,9 +314,7 @@ export class VanitySceneManager {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
-      if (this.composer) {
-        this.composer.setSize(w, h);
-      }
+      this.showroomLighting.setSize(w, h);
     };
 
     this.resizeObserver = new ResizeObserver(this._onResize);
@@ -247,7 +326,7 @@ export class VanitySceneManager {
       this.lastInteractionTime = performance.now();
       this.controls.autoRotate = false;
       this.pointerDownPos.set(e.clientX, e.clientY);
-      this.cameraTween = null; // Cancel camera lerp on manual orbit
+      this.cameraTween = null;
     };
 
     this._onPointerMove = (e) => {
@@ -261,7 +340,7 @@ export class VanitySceneManager {
       this.lastInteractionTime = performance.now();
       const dx = e.clientX - this.pointerDownPos.x;
       const dy = e.clientY - this.pointerDownPos.y;
-      if (Math.hypot(dx, dy) > 5) return; // User was orbiting, not clicking
+      if (Math.hypot(dx, dy) > 5) return;
 
       const hit = this._raycastDrawer(e);
       if (hit) {
@@ -298,200 +377,165 @@ export class VanitySceneManager {
     return this.drawerHitMap.get(hits[0].object);
   }
 
-  loadModel(url, initialConfig) {
-    const loader = new GLTFLoader();
-    loader.load(
-      url,
-      (gltf) => {
-        if (this.isDisposed) return;
+  _applyLoadedVanity(gltf, url, { initialConfig = null, isInitialLoad = false } = {}) {
+    if (this.modelRoot) {
+      this.scene.remove(this.modelRoot);
+      if (this.mixer) this.mixer.stopAllAction();
+      this.actions = {};
+    }
 
-        this.modelRoot = gltf.scene;
+    this.modelRoot = gltf.scene;
+    this.currentModelFile = url;
 
-        // Shared dedicated countertop material so Integrated_Sink stays crisp ceramic white
-        const countertopMat = new THREE.MeshStandardMaterial({
-          color: '#f4f3ef',
-          roughness: 0.18,
-          metalness: 0.0,
-          envMapIntensity: 0.9,
-        });
-        this.materials.countertop = countertopMat;
+    // Shared dedicated countertop PhysicalMaterial with clearcoat sheen
+    const countertopMat = new THREE.MeshPhysicalMaterial({
+      color: '#f4f3ef',
+      roughness: 0.18,
+      metalness: 0.0,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.14,
+      ior: 1.54,
+      envMapIntensity: 0.95,
+    });
+    this.materials.countertop = countertopMat;
 
-        this.modelRoot.traverse((child) => {
-          if (child.isMesh) {
-            child.castShadow = true;
-            child.receiveShadow = true;
+    this.materials.cabinet = null;
+    this.materials.legs = null;
+    this.materials.hardware = null;
+    this.materials.sink = null;
 
-            if (child.name === 'Stone_Top' || child.name === 'Backsplash') {
-              child.material = countertopMat;
-            } else if (child.material) {
-              child.material.envMapIntensity = 1.0;
-              if (child.material.name === 'MAT_Evergreen_Fog') {
-                this.materials.cabinet = child.material;
-              } else if (child.material.name === 'MAT_Solid_Wood_Legs') {
-                this.materials.legs = child.material;
-              } else if (child.material.name === 'MAT_Antique_Brass') {
-                this.materials.hardware = child.material;
-              } else if (child.material.name === 'MAT_Engineered_Stone_White') {
-                this.materials.sink = child.material;
-              }
-            }
-          }
-        });
+    this.modelRoot.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
 
-        this.currentModelFile = url;
-        this.scene.add(this.modelRoot);
-
-        // Locate functional nodes
-        this.dL1Node = this.modelRoot.getObjectByName('Drawer_L1_Root');
-        this.dL2Node = this.modelRoot.getObjectByName('Drawer_L2_Root');
-        this.dR1Node = this.modelRoot.getObjectByName('Drawer_R1_Root');
-        this.dR2Node = this.modelRoot.getObjectByName('Drawer_R2_Root');
-        this.d1Node = this.modelRoot.getObjectByName('Drawer_01_Root') || this.dL1Node;
-        this.d2Node = this.modelRoot.getObjectByName('Drawer_02_Root') || this.dL2Node;
-        this.backsplashMesh = this.modelRoot.getObjectByName('Backsplash');
-        this.tray1Node = this.modelRoot.getObjectByName('Accessory_Tray_01');
-        this.tray2Node = this.modelRoot.getObjectByName('Accessory_Tray_02');
-
-        // Populate drawerHitMap
-        this.drawerHitMap.clear();
-        const registerHits = (node, id) => {
-          if (!node) return;
-          node.traverse((obj) => {
-            if (obj.isMesh) this.drawerHitMap.set(obj, id);
+      if (child.name === 'Stone_Top' || child.name === 'Backsplash') {
+        child.material = countertopMat;
+      } else if (child.material) {
+        const matName = child.material.name;
+        if (matName === 'MAT_Evergreen_Fog') {
+          child.material = upgradeToPhysicalMaterial(child.material, {
+            clearcoat: 0.28,
+            clearcoatRoughness: 0.28,
+            envMapIntensity: 1.05,
           });
-        };
-
-        if (this.dL1Node && this.dR1Node) {
-          registerHits(this.dL1Node, 'L1');
-          registerHits(this.dL2Node, 'L2');
-          registerHits(this.dR1Node, 'R1');
-          registerHits(this.dR2Node, 'R2');
+          this.materials.cabinet = child.material;
+        } else if (matName === 'MAT_Solid_Wood_Legs') {
+          child.material = upgradeToPhysicalMaterial(child.material, {
+            clearcoat: 0.16,
+            clearcoatRoughness: 0.36,
+            envMapIntensity: 1.0,
+          });
+          this.materials.legs = child.material;
+        } else if (matName === 'MAT_Antique_Brass') {
+          child.material = upgradeToPhysicalMaterial(child.material, {
+            clearcoat: 0.15,
+            clearcoatRoughness: 0.2,
+            envMapIntensity: 1.15,
+          });
+          this.materials.hardware = child.material;
+        } else if (matName === 'MAT_Engineered_Stone_White') {
+          child.material = upgradeToPhysicalMaterial(child.material, {
+            clearcoat: 0.78,
+            clearcoatRoughness: 0.1,
+            ior: 1.52,
+            envMapIntensity: 1.1,
+          });
+          this.materials.sink = child.material;
         } else {
-          registerHits(this.d1Node, 'd1');
-          registerHits(this.d2Node, 'd2');
+          child.material.envMapIntensity = 1.0;
         }
+      }
+    });
 
-        // Register all glTF animation clips with conflict-free mixer
-        this._setupAnimationMixer(gltf);
-        this.resetDrawers();
+    this.scene.add(this.modelRoot);
 
-        if (initialConfig) {
-          this.applyConfig(initialConfig);
-        }
+    // Locate functional nodes
+    this.dL1Node = this.modelRoot.getObjectByName('Drawer_L1_Root');
+    this.dL2Node = this.modelRoot.getObjectByName('Drawer_L2_Root');
+    this.dR1Node = this.modelRoot.getObjectByName('Drawer_R1_Root');
+    this.dR2Node = this.modelRoot.getObjectByName('Drawer_R2_Root');
+    this.d1Node = this.modelRoot.getObjectByName('Drawer_01_Root') || this.dL1Node;
+    this.d2Node = this.modelRoot.getObjectByName('Drawer_02_Root') || this.dL2Node;
+    this.backsplashMesh = this.modelRoot.getObjectByName('Backsplash');
+    this.tray1Node = this.modelRoot.getObjectByName('Accessory_Tray_01');
+    this.tray2Node = this.modelRoot.getObjectByName('Accessory_Tray_02');
 
-        if (this.callbacks.onLoaded) {
-          this.callbacks.onLoaded();
-        }
-      },
-      (progress) => {
-        if (this.callbacks.onProgress && progress.total > 0) {
-          this.callbacks.onProgress(Math.round((progress.loaded / progress.total) * 100));
-        }
-      },
-      (error) => {
-        console.warn(`Model not available yet: ${url}. Retaining active model.`);
+    this.drawerHitMap.clear();
+    const registerHits = (node, id) => {
+      if (!node) return;
+      node.traverse((obj) => {
+        if (obj.isMesh) this.drawerHitMap.set(obj, id);
+      });
+    };
+
+    if (this.dL1Node && this.dR1Node) {
+      registerHits(this.dL1Node, 'L1');
+      registerHits(this.dL2Node, 'L2');
+      registerHits(this.dR1Node, 'R1');
+      registerHits(this.dR2Node, 'R2');
+    } else {
+      registerHits(this.d1Node, 'd1');
+      registerHits(this.d2Node, 'd2');
+    }
+
+    this._setupAnimationMixer(gltf);
+    this.resetDrawers();
+    this.showroomLighting.refreshAOTransparency();
+
+    if (initialConfig) {
+      this.applyConfig(initialConfig);
+    }
+
+    if (isInitialLoad && this.callbacks.onLoaded) {
+      this.callbacks.onLoaded();
+    }
+  }
+
+  loadModel(url, initialConfig) {
+    this._loadingUrl = url;
+    this.assetLoaders
+      .loadGLTF(url, {
+        onProgress: (pct) => {
+          if (this.callbacks.onProgress) {
+            this.callbacks.onProgress(pct);
+          }
+        },
+      })
+      .then((gltf) => {
+        this._loadingUrl = null;
+        if (this.isDisposed) return;
+        this._applyLoadedVanity(gltf, url, { initialConfig, isInitialLoad: true });
+      })
+      .catch((error) => {
+        this._loadingUrl = null;
+        console.warn(`Model not available yet: ${url}. Retaining active model.`, error);
         if (this.callbacks.onError) {
           this.callbacks.onError(error);
         }
-      }
-    );
+      });
   }
 
   switchModel(url, config) {
     if (this._loadingUrl === url) return;
     this._loadingUrl = url;
 
-    const loader = new GLTFLoader();
-    loader.load(
-      url,
-      (gltf) => {
+    this.assetLoaders
+      .loadGLTF(url)
+      .then((gltf) => {
         this._loadingUrl = null;
         if (this.isDisposed) return;
-
-        // Remove old model cleanly
-        if (this.modelRoot) {
-          this.scene.remove(this.modelRoot);
-          if (this.mixer) this.mixer.stopAllAction();
-          this.actions = {};
-        }
-
-        this.modelRoot = gltf.scene;
-        this.currentModelFile = url;
-
-        const countertopMat = new THREE.MeshStandardMaterial({
-          color: '#f4f3ef',
-          roughness: 0.18,
-          metalness: 0.0,
-          envMapIntensity: 0.9,
-        });
-        this.materials.countertop = countertopMat;
-
-        this.modelRoot.traverse((child) => {
-          if (child.isMesh) {
-            child.castShadow = true;
-            child.receiveShadow = true;
-
-            if (child.name === 'Stone_Top' || child.name === 'Backsplash') {
-              child.material = countertopMat;
-            } else if (child.material) {
-              child.material.envMapIntensity = 1.0;
-              if (child.material.name === 'MAT_Evergreen_Fog') {
-                this.materials.cabinet = child.material;
-              } else if (child.material.name === 'MAT_Solid_Wood_Legs') {
-                this.materials.legs = child.material;
-              } else if (child.material.name === 'MAT_Antique_Brass') {
-                this.materials.hardware = child.material;
-              } else if (child.material.name === 'MAT_Engineered_Stone_White') {
-                this.materials.sink = child.material;
-              }
-            }
-          }
-        });
-
-        this.scene.add(this.modelRoot);
-
-        this.dL1Node = this.modelRoot.getObjectByName('Drawer_L1_Root');
-        this.dL2Node = this.modelRoot.getObjectByName('Drawer_L2_Root');
-        this.dR1Node = this.modelRoot.getObjectByName('Drawer_R1_Root');
-        this.dR2Node = this.modelRoot.getObjectByName('Drawer_R2_Root');
-        this.d1Node = this.modelRoot.getObjectByName('Drawer_01_Root') || this.dL1Node;
-        this.d2Node = this.modelRoot.getObjectByName('Drawer_02_Root') || this.dL2Node;
-        this.backsplashMesh = this.modelRoot.getObjectByName('Backsplash');
-        this.tray1Node = this.modelRoot.getObjectByName('Accessory_Tray_01');
-        this.tray2Node = this.modelRoot.getObjectByName('Accessory_Tray_02');
-
-        this.drawerHitMap.clear();
-        const registerHits = (node, id) => {
-          if (!node) return;
-          node.traverse((obj) => {
-            if (obj.isMesh) this.drawerHitMap.set(obj, id);
-          });
-        };
-
-        if (this.dL1Node && this.dR1Node) {
-          registerHits(this.dL1Node, 'L1');
-          registerHits(this.dL2Node, 'L2');
-          registerHits(this.dR1Node, 'R1');
-          registerHits(this.dR2Node, 'R2');
-        } else {
-          registerHits(this.d1Node, 'd1');
-          registerHits(this.d2Node, 'd2');
-        }
-
-        this._setupAnimationMixer(gltf);
-        this.resetDrawers();
-
-        this.applyConfig(config);
-      },
-      undefined,
-      (error) => {
+        this._applyLoadedVanity(gltf, url, { initialConfig: config, isInitialLoad: false });
+      })
+      .catch((error) => {
         this._loadingUrl = null;
         console.warn(`Model file ${url} not found or failed to load. Retaining active model.`, error);
-      }
-    );
+      });
   }
 
   applyConfig(config) {
+    if (!config) return;
+
     const widthOpt = WIDTH_OPTIONS.find((w) => w.id === config.width) || WIDTH_OPTIONS[1];
     if (
       widthOpt.modelFile &&
@@ -515,7 +559,8 @@ export class VanitySceneManager {
         targetLook: basePreset.target.clone(),
       };
     }
-    // 1. Cabinet & Wood Legs Finish (instantaneous PBR swap, zero re-fetch)
+
+    // 1. Cabinet & Wood Legs Finish
     const cabFinish = CABINET_FINISHES.find((f) => f.id === config.finish) || CABINET_FINISHES[0];
     if (this.materials.cabinet) {
       this.materials.cabinet.color.set(cabFinish.hex);
@@ -528,7 +573,7 @@ export class VanitySceneManager {
       this.materials.legs.needsUpdate = true;
     }
 
-    // 2. Hardware Finish (Drawer & False Drawer handles)
+    // 2. Hardware Finish
     const hwFinish = HARDWARE_FINISHES.find((h) => h.id === config.hardware) || HARDWARE_FINISHES[0];
     if (this.materials.hardware) {
       this.materials.hardware.color.set(hwFinish.hex);
@@ -554,101 +599,53 @@ export class VanitySceneManager {
     if (this.tray1Node) this.tray1Node.visible = showTrays;
     if (this.tray2Node) this.tray2Node.visible = showTrays;
 
-    // 5. Update Procedural Accessories (Faucet & Mirror)
+    // 5. Procedural Accessories (Faucet & Mirror)
     this.accessoryBuilder.update(config);
 
-    // 6. Update Bathroom Room Staging (Wall, Floor, Props)
+    // 6. Bathroom Room Staging
     this.roomBuilder.update(config, hwFinish);
 
-    // 7. Update Lighting Preset
-    this._applyLightingPreset(config.lighting);
+    // 7. Showroom Lighting Preset & Mirror LED wash
+    this.showroomLighting.updateMirrorLighting(config);
+    if (config.lighting) {
+      this.showroomLighting.applyPreset(config.lighting);
+    }
 
-    // 8. Update 3D Dimension Lines
+    // 8. 3D Dimension Lines
     this.dimensionOverlay.update(config);
   }
 
-  _applyLightingPreset(preset) {
-    if (!preset) preset = 'warm-bath';
-    this.currentLightingPreset = preset;
+  /**
+   * Switch architectural lighting between Day and Night modes.
+   * @param {'day' | 'night'} mode
+   * @returns {'day' | 'night'}
+   */
+  setDayNightMode(mode) {
+    return this.showroomLighting.setLightingMode(mode);
+  }
 
-    if (preset === 'studio') {
-      this.scene.background.set('#d8dce0');
-      this.hemiLight.color.set('#f5f8fa');
-      this.hemiLight.groundColor.set('#b4b8bd');
-      this.hemiLight.intensity = 0.65;
-      this.keyLight.color.set('#ffffff');
-      this.keyLight.intensity = 2.4;
-      this.fillLight.color.set('#d8e6f4');
-      this.fillLight.intensity = 0.75;
-      this.rimLight.intensity = 0.5;
-      this.renderer.toneMappingExposure = 1.08;
-      if (this.bloomPass) {
-        this.bloomPass.strength = 0.22;
-        this.bloomPass.radius = 0.35;
-      }
-      if (this.hdrMaps?.studio) {
-        this.scene.environment = this.hdrMaps.studio;
-      }
-      if (this.roomBuilder) this.roomBuilder.setSconceLightIntensity(0.4);
-    } else if (preset === 'daylight') {
-      this.scene.background.set('#edf2f6');
-      this.hemiLight.color.set('#e8f2fc');
-      this.hemiLight.groundColor.set('#c8c2b7');
-      this.hemiLight.intensity = 0.75;
-      this.keyLight.color.set('#fffcf0');
-      this.keyLight.intensity = 3.0;
-      this.fillLight.color.set('#cde2f8');
-      this.fillLight.intensity = 0.6;
-      this.rimLight.intensity = 0.6;
-      this.renderer.toneMappingExposure = 1.16;
-      if (this.bloomPass) {
-        this.bloomPass.strength = 0.26;
-        this.bloomPass.radius = 0.40;
-      }
-      if (this.hdrMaps?.studio) {
-        this.scene.environment = this.hdrMaps.studio;
-      }
-      if (this.roomBuilder) this.roomBuilder.setSconceLightIntensity(0.3);
-    } else if (preset === 'evening') {
-      this.scene.background.set('#242930');
-      this.hemiLight.color.set('#485568');
-      this.hemiLight.groundColor.set('#201c18');
-      this.hemiLight.intensity = 0.45;
-      this.keyLight.color.set('#ffdfae');
-      this.keyLight.intensity = 1.6;
-      this.fillLight.color.set('#3a4c66');
-      this.fillLight.intensity = 0.4;
-      this.rimLight.intensity = 0.8;
-      this.renderer.toneMappingExposure = 1.25;
-      if (this.bloomPass) {
-        this.bloomPass.strength = 0.48;
-        this.bloomPass.radius = 0.65;
-      }
-      if (this.hdrMaps?.warm) {
-        this.scene.environment = this.hdrMaps.warm;
-      }
-      if (this.roomBuilder) this.roomBuilder.setSconceLightIntensity(1.6);
-    } else {
-      // 'warm-bath' (Default) - Cozy 2700K residential bath lighting
-      this.scene.background.set('#ece8e0');
-      this.hemiLight.color.set('#fff8ec');
-      this.hemiLight.groundColor.set('#cfc4b4');
-      this.hemiLight.intensity = 0.75;
-      this.keyLight.color.set('#fff3df');
-      this.keyLight.intensity = 2.2;
-      this.fillLight.color.set('#eddcc8');
-      this.fillLight.intensity = 0.7;
-      this.rimLight.intensity = 0.55;
-      this.renderer.toneMappingExposure = 1.12;
-      if (this.bloomPass) {
-        this.bloomPass.strength = 0.32;
-        this.bloomPass.radius = 0.45;
-      }
-      if (this.hdrMaps?.warm) {
-        this.scene.environment = this.hdrMaps.warm;
-      }
-      if (this.roomBuilder) this.roomBuilder.setSconceLightIntensity(1.0);
-    }
+  /**
+   * Check whether WebXR immersive-vr is supported in the current browser.
+   * @returns {Promise<boolean>}
+   */
+  isVRSupported() {
+    return this.webXR.isVRSupported();
+  }
+
+  /**
+   * Enter immersive WebXR VR mode at 1:1 meter local-floor scale.
+   * @returns {Promise<boolean>}
+   */
+  enterVR() {
+    return this.webXR.enterVR();
+  }
+
+  /**
+   * Exit active WebXR VR session.
+   * @returns {Promise<void>}
+   */
+  exitVR() {
+    return this.webXR.exitVR();
   }
 
   _setupAnimationMixer(gltf) {
@@ -670,7 +667,6 @@ export class VanitySceneManager {
     this.mixer.addEventListener('finished', (e) => {
       const clipName = e.action.getClip().name;
       if (clipName.endsWith('_Close')) {
-        // Stop action so it leaves zero residual weight on the mixer
         e.action.stop();
         if (clipName === 'Drawer01_Close' && this.d1Node) this.d1Node.position.copy(D1_CLOSED_POS);
         if (clipName === 'Drawer02_Close' && this.d2Node) this.d2Node.position.copy(D2_CLOSED_POS);
@@ -712,26 +708,68 @@ export class VanitySceneManager {
     this._notifyDrawerState();
   }
 
-  toggleDrawer(id) {
-    if (id === 1 || id === 'd1') {
-      this.drawerState.d1Open = !this.drawerState.d1Open;
-      this.playDrawerAction(this.drawerState.d1Open ? 'Drawer01_Open' : 'Drawer01_Close');
-    } else if (id === 2 || id === 'd2') {
-      this.drawerState.d2Open = !this.drawerState.d2Open;
-      this.playDrawerAction(this.drawerState.d2Open ? 'Drawer02_Open' : 'Drawer02_Close');
-    } else if (id === 'L1') {
-      this.drawerState.l1Open = !this.drawerState.l1Open;
-      this.playDrawerAction(this.drawerState.l1Open ? 'Drawer_L1_Open' : 'Drawer_L1_Close');
-    } else if (id === 'L2') {
-      this.drawerState.l2Open = !this.drawerState.l2Open;
-      this.playDrawerAction(this.drawerState.l2Open ? 'Drawer_L2_Open' : 'Drawer_L2_Close');
-    } else if (id === 'R1') {
-      this.drawerState.r1Open = !this.drawerState.r1Open;
-      this.playDrawerAction(this.drawerState.r1Open ? 'Drawer_R1_Open' : 'Drawer_R1_Close');
-    } else if (id === 'R2') {
-      this.drawerState.r2Open = !this.drawerState.r2Open;
-      this.playDrawerAction(this.drawerState.r2Open ? 'Drawer_R2_Open' : 'Drawer_R2_Close');
+  _setSingleDrawer(id, open) {
+    const map = {
+      d1: ['d1Open', 'Drawer01_Open', 'Drawer01_Close'],
+      d2: ['d2Open', 'Drawer02_Open', 'Drawer02_Close'],
+      L1: ['l1Open', 'Drawer_L1_Open', 'Drawer_L1_Close'],
+      L2: ['l2Open', 'Drawer_L2_Open', 'Drawer_L2_Close'],
+      R1: ['r1Open', 'Drawer_R1_Open', 'Drawer_R1_Close'],
+      R2: ['r2Open', 'Drawer_R2_Open', 'Drawer_R2_Close'],
+    };
+    const entry = map[id];
+    if (!entry) return;
+    const [prop, openClip, closeClip] = entry;
+    const nextState = typeof open === 'boolean' ? open : !this.drawerState[prop];
+    if (this.drawerState[prop] === nextState && typeof open === 'boolean') return;
+    this.drawerState[prop] = nextState;
+    this.playDrawerAction(nextState ? openClip : closeClip);
+  }
+
+  /**
+   * Explicitly open, close, or toggle drawer(s).
+   * @param {'top' | 'bottom' | 'all' | 'd1' | 'd2' | 'L1' | 'L2' | 'R1' | 'R2' | 1 | 2} target
+   * @param {boolean} [open] - If omitted, toggles target drawer(s)
+   */
+  setDrawerState(target = 'top', open) {
+    const isDouble = Boolean(this.dL1Node && this.dR1Node);
+    const norm = typeof target === 'number' ? String(target) : String(target || 'top').toLowerCase();
+
+    if (norm === 'all') {
+      if (isDouble) {
+        ['L1', 'L2', 'R1', 'R2'].forEach((id) => this._setSingleDrawer(id, open));
+      } else {
+        ['d1', 'd2'].forEach((id) => this._setSingleDrawer(id, open));
+      }
+    } else if (norm === 'top' || norm === 'd1' || norm === 'drawer1' || norm === '1') {
+      if (isDouble) {
+        this._setSingleDrawer('L1', open);
+        this._setSingleDrawer('R1', open);
+      } else {
+        this._setSingleDrawer('d1', open);
+      }
+    } else if (norm === 'bottom' || norm === 'd2' || norm === 'drawer2' || norm === '2') {
+      if (isDouble) {
+        this._setSingleDrawer('L2', open);
+        this._setSingleDrawer('R2', open);
+      } else {
+        this._setSingleDrawer('d2', open);
+      }
+    } else if (norm === 'l1') {
+      this._setSingleDrawer('L1', open);
+    } else if (norm === 'l2') {
+      this._setSingleDrawer('L2', open);
+    } else if (norm === 'r1') {
+      this._setSingleDrawer('R1', open);
+    } else if (norm === 'r2') {
+      this._setSingleDrawer('R2', open);
     }
+
+    return { ...this.drawerState };
+  }
+
+  toggleDrawer(id) {
+    return this.setDrawerState(id);
   }
 
   resetDrawers() {
@@ -793,24 +831,29 @@ export class VanitySceneManager {
   }
 
   captureSnapshot() {
-    if (this.composer) {
-      this.composer.render();
-    } else {
+    if (this.renderer.xr.isPresenting) {
       this.renderer.render(this.scene, this.camera);
+    } else {
+      this.showroomLighting.render();
     }
     return this.renderer.domElement.toDataURL('image/png');
   }
 
-  _animate() {
+  _renderFrame() {
     if (this.isDisposed) return;
-    requestAnimationFrame(() => this._animate());
 
     const delta = Math.min(this.clock.getDelta(), 0.1);
     if (this.mixer) {
       this.mixer.update(delta);
     }
 
-    // Auto-rotate turntable after 6.5s of idle inactivity
+    if (this.renderer.xr.isPresenting) {
+      this.webXR.update(delta);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    // Desktop idle turntable auto-rotation after 6.5s inactivity
     const now = performance.now();
     if (now - this.lastInteractionTime > 6500 && !this.cameraTween) {
       this.controls.autoRotate = true;
@@ -831,28 +874,26 @@ export class VanitySceneManager {
     }
 
     this.controls.update();
-    if (this.composer) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.showroomLighting.render();
   }
 
   dispose() {
     this.isDisposed = true;
+    this.renderer.setAnimationLoop(null);
     this.resizeObserver?.disconnect();
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointerdown', this._onPointerDown);
     dom.removeEventListener('pointermove', this._onPointerMove);
     dom.removeEventListener('pointerup', this._onPointerUp);
     dom.removeEventListener('wheel', this._onWheel);
+    this.webXR?.dispose();
+    this.showroomLighting?.dispose();
     this.controls.dispose();
     this.defaultEnv?.dispose();
     if (this.hdrMaps) {
       this.hdrMaps.studio?.dispose();
       this.hdrMaps.warm?.dispose();
     }
-    this.composer?.dispose();
     this.renderer.dispose();
     if (dom.parentNode) {
       dom.parentNode.removeChild(dom);

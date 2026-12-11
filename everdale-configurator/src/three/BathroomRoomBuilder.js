@@ -2,25 +2,37 @@ import * as THREE from 'three';
 import { getFloorTexture, getWallTexture } from '../utils/proceduralTextures';
 
 /**
- * Builds the architectural bathroom room staging (back wall, baseboard, floor, contact shadow)
- * and dynamically responsive styling props (wall sconces, soap dispenser, candle, eucalyptus vase,
- * woven towel basket, and bath mat) positioned adaptively for 24", 31", 37", 49", and 61" vanities.
+ * Builds the architectural 4-wall bathroom showroom fallback (floor, walls, baseboard,
+ * ceiling with recessed downlights, left black-steel framed window + courtyard exterior,
+ * and contact shadow) plus dynamically responsive vanity styling props (wall sconces,
+ * soap dispenser, candle, eucalyptus vase, woven towel basket, and bath mat) positioned
+ * adaptively for 24", 31", 37", 49", and 61" vanities.
  */
 export class BathroomRoomBuilder {
   constructor() {
     this.root = new THREE.Group();
     this.root.name = 'Bathroom_Room_Group';
 
-    this.wallMat = new THREE.MeshStandardMaterial({
+    this.wallMat = new THREE.MeshPhysicalMaterial({
       color: '#ffffff',
-      roughness: 0.85,
+      roughness: 0.84,
+      metalness: 0.02,
+      clearcoat: 0.04,
+      clearcoatRoughness: 0.6,
+    });
+
+    this.sideWallMat = new THREE.MeshPhysicalMaterial({
+      color: '#e5e1da',
+      roughness: 0.86,
       metalness: 0.02,
     });
 
-    this.floorMat = new THREE.MeshStandardMaterial({
+    this.floorMat = new THREE.MeshPhysicalMaterial({
       color: '#ffffff',
-      roughness: 0.55,
-      metalness: 0.04,
+      roughness: 0.52,
+      metalness: 0.03,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.35,
     });
 
     this.sconceMetalMat = new THREE.MeshStandardMaterial({
@@ -35,6 +47,15 @@ export class BathroomRoomBuilder {
       emissiveIntensity: 0.85,
       roughness: 0.22,
     });
+
+    this.courtyardSkyMat = new THREE.MeshBasicMaterial({
+      color: '#dce9f4',
+    });
+
+    // Shell group can be toggled off cleanly when Showroom_Bathroom_Modern.glb is loaded
+    this.shellGroup = new THREE.Group();
+    this.shellGroup.name = 'Fallback_Showroom_Shell';
+    this.root.add(this.shellGroup);
 
     this.propsGroup = new THREE.Group();
     this.propsGroup.name = 'Bathroom_Styling_Props';
@@ -65,6 +86,7 @@ export class BathroomRoomBuilder {
 
     this.contactShadow = null;
     this.sconcePointLights = [];
+    this.recessedTrimMats = [];
 
     this._lastWidth = null;
     this._lastMirror = null;
@@ -77,31 +99,175 @@ export class BathroomRoomBuilder {
   }
 
   _buildRoomShell() {
+    const roomW = 5.2;
+    const roomD = 4.6;
+    const roomH = 3.0;
+    const backZ = -0.244;
+    const frontZ = backZ + roomD; // +4.356
+    const centerZ = backZ + roomD / 2; // +2.056
+
     // 1. Floor plane at Y = 0
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 5.0), this.floorMat);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), this.floorMat);
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0, 1.4);
+    floor.position.set(0, 0, centerZ);
     floor.receiveShadow = true;
-    this.root.add(floor);
+    this.shellGroup.add(floor);
 
     // 2. Back wall cleanly behind vanity/backsplash (Z = -0.244 m)
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.4), this.wallMat);
-    backWall.position.set(0, 1.7, -0.244);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), this.wallMat);
+    backWall.position.set(0, roomH / 2, backZ);
     backWall.receiveShadow = true;
-    this.root.add(backWall);
+    this.shellGroup.add(backWall);
 
-    // 3. Baseboard trim along back wall
+    // 3. Right enclosed wall (X = +2.6 m)
+    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(roomD, roomH), this.sideWallMat);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.position.set(roomW / 2, roomH / 2, centerZ);
+    rightWall.receiveShadow = true;
+    this.shellGroup.add(rightWall);
+
+    // 4. Rear enclosed wall (Z = +4.356 m, inward-facing only so desktop orbit never clips)
+    const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), this.sideWallMat);
+    frontWall.rotation.y = Math.PI;
+    frontWall.position.set(0, roomH / 2, frontZ);
+    frontWall.receiveShadow = true;
+    this.shellGroup.add(frontWall);
+
+    // 5. Left wall with architectural black-steel window opening (X = -2.6 m)
+    const leftX = -roomW / 2;
+    const leftWallGroup = new THREE.Group();
+    leftWallGroup.position.set(leftX, 0, 0);
+
+    // Wall segments around window (window Z in [-0.05, 1.75], Y in [0.35, 2.55])
+    const leftFrontSeg = new THREE.Mesh(new THREE.PlaneGeometry(roomD - 1.994, roomH), this.sideWallMat);
+    leftFrontSeg.rotation.y = Math.PI / 2;
+    leftFrontSeg.position.set(0, roomH / 2, 1.75 + (roomD - 1.994) / 2);
+    leftFrontSeg.receiveShadow = true;
+
+    const leftBackSeg = new THREE.Mesh(new THREE.PlaneGeometry(0.194, roomH), this.sideWallMat);
+    leftBackSeg.rotation.y = Math.PI / 2;
+    leftBackSeg.position.set(0, roomH / 2, backZ + 0.194 / 2);
+    leftBackSeg.receiveShadow = true;
+
+    const leftBottomSeg = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.35), this.sideWallMat);
+    leftBottomSeg.rotation.y = Math.PI / 2;
+    leftBottomSeg.position.set(0, 0.175, 0.85);
+    leftBottomSeg.receiveShadow = true;
+
+    const leftTopSeg = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), this.sideWallMat);
+    leftTopSeg.rotation.y = Math.PI / 2;
+    leftTopSeg.position.set(0, 2.775, 0.85);
+    leftTopSeg.receiveShadow = true;
+
+    leftWallGroup.add(leftFrontSeg, leftBackSeg, leftBottomSeg, leftTopSeg);
+
+    // Black-steel window frame & mullions
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: '#202226',
+      metalness: 0.72,
+      roughness: 0.36,
+    });
+    const frameW = 1.8;
+    const frameH = 2.2;
+    const frameCenterZ = 0.85;
+    const frameCenterY = 1.45;
+    const barThick = 0.036;
+
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, barThick, frameW), steelMat);
+    topBar.position.set(0.01, frameCenterY + frameH / 2 - barThick / 2, frameCenterZ);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, barThick, frameW), steelMat);
+    botBar.position.set(0.01, frameCenterY - frameH / 2 + barThick / 2, frameCenterZ);
+    const mullionV1 = new THREE.Mesh(new THREE.BoxGeometry(0.04, frameH, barThick), steelMat);
+    mullionV1.position.set(0.01, frameCenterY, frameCenterZ - frameW / 2 + barThick / 2);
+    const mullionV2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, frameH, barThick), steelMat);
+    mullionV2.position.set(0.01, frameCenterY, frameCenterZ + frameW / 2 - barThick / 2);
+    const mullionMid = new THREE.Mesh(new THREE.BoxGeometry(0.032, frameH, 0.024), steelMat);
+    mullionMid.position.set(0.01, frameCenterY, frameCenterZ);
+    const mullionHoriz = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, frameW), steelMat);
+    mullionHoriz.position.set(0.01, frameCenterY + 0.18, frameCenterZ);
+    leftWallGroup.add(topBar, botBar, mullionV1, mullionV2, mullionMid, mullionHoriz);
+
+    // Subtle glass pane
+    const glassPane = new THREE.Mesh(
+      new THREE.PlaneGeometry(frameW - 0.06, frameH - 0.06),
+      new THREE.MeshPhysicalMaterial({
+        color: '#eef6fc',
+        roughness: 0.06,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.16,
+      })
+    );
+    glassPane.rotation.y = Math.PI / 2;
+    glassPane.position.set(0.01, frameCenterY, frameCenterZ);
+    leftWallGroup.add(glassPane);
+
+    // Courtyard exterior backdrop & planter greenery outside the window
+    const skyBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 3.0), this.courtyardSkyMat);
+    skyBackdrop.rotation.y = Math.PI / 2;
+    skyBackdrop.position.set(-0.75, 1.5, frameCenterZ);
+    leftWallGroup.add(skyBackdrop);
+
+    const extWall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.15, 1.1, 2.5),
+      new THREE.MeshStandardMaterial({ color: '#c4bdb2', roughness: 0.9 })
+    );
+    extWall.position.set(-0.55, 0.55, frameCenterZ);
+    leftWallGroup.add(extWall);
+
+    this.shellGroup.add(leftWallGroup);
+
+    // 6. Ceiling with recessed architectural downlight bezels
+    const ceilingMat = new THREE.MeshStandardMaterial({
+      color: '#f2f0ec',
+      roughness: 0.9,
+      metalness: 0.0,
+    });
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), ceilingMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, roomH, centerZ);
+    ceiling.receiveShadow = true;
+    this.shellGroup.add(ceiling);
+
+    const bezelMat = new THREE.MeshStandardMaterial({ color: '#2b2d30', roughness: 0.45, metalness: 0.4 });
+    const downlightCoords = [
+      [-1.1, 0.75],
+      [1.1, 0.75],
+      [-1.1, 2.35],
+      [1.1, 2.35],
+    ];
+    downlightCoords.forEach(([dx, dz]) => {
+      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.012, 24), bezelMat);
+      bezel.position.set(dx, roomH - 0.006, dz);
+      const lensMat = new THREE.MeshStandardMaterial({
+        color: '#fffbf2',
+        emissive: '#ffe9c4',
+        emissiveIntensity: 0.7,
+        roughness: 0.25,
+      });
+      this.recessedTrimMats.push(lensMat);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.014, 24), lensMat);
+      lens.position.set(dx, roomH - 0.008, dz);
+      this.shellGroup.add(bezel, lens);
+    });
+
+    // 7. Baseboard trim along back & side walls
     const baseboardMat = new THREE.MeshStandardMaterial({
       color: '#f1f0ec',
       roughness: 0.48,
       metalness: 0.02,
     });
-    const baseboard = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.102, 0.012), baseboardMat);
-    baseboard.position.set(0, 0.051, -0.249);
-    baseboard.receiveShadow = true;
-    this.root.add(baseboard);
+    const backBaseboard = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.102, 0.016), baseboardMat);
+    backBaseboard.position.set(0, 0.051, backZ + 0.008);
+    backBaseboard.receiveShadow = true;
 
-    // 4. Contact shadow under vanity
+    const rightBaseboard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.102, roomD), baseboardMat);
+    rightBaseboard.position.set(roomW / 2 - 0.008, 0.051, centerZ);
+    rightBaseboard.receiveShadow = true;
+
+    this.shellGroup.add(backBaseboard, rightBaseboard);
+
+    // 8. Contact shadow under vanity (stays active even with GLB showroom)
     const shadowCanvas = document.createElement('canvas');
     shadowCanvas.width = 512;
     shadowCanvas.height = 256;
@@ -130,8 +296,14 @@ export class BathroomRoomBuilder {
   _buildStaticModels() {
     const deckY = 0.8636;
 
-    // --- Soap Dispenser Model ---
-    const ceramicMat = new THREE.MeshStandardMaterial({ color: '#e5dfd5', roughness: 0.62, metalness: 0.02 });
+    // --- Soap Dispenser Model (Glazed Ceramic with Physical Clearcoat) ---
+    const ceramicMat = new THREE.MeshPhysicalMaterial({
+      color: '#e5dfd5',
+      roughness: 0.35,
+      metalness: 0.02,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.14,
+    });
     const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 0.11, 24), ceramicMat);
     bottle.position.y = deckY + 0.055;
     bottle.castShadow = true;
@@ -151,7 +323,13 @@ export class BathroomRoomBuilder {
     // --- Amber Glass Candle ---
     const candleJar = new THREE.Mesh(
       new THREE.CylinderGeometry(0.025, 0.024, 0.062, 24),
-      new THREE.MeshStandardMaterial({ color: '#6b472a', roughness: 0.18, metalness: 0.08 })
+      new THREE.MeshPhysicalMaterial({
+        color: '#6b472a',
+        roughness: 0.14,
+        metalness: 0.05,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.08,
+      })
     );
     candleJar.position.y = deckY + 0.031;
     candleJar.castShadow = true;
@@ -164,7 +342,12 @@ export class BathroomRoomBuilder {
     this.candleGroup.add(candleJar, wax);
 
     // --- Sculpted Ceramic Vase with Botanical Eucalyptus ---
-    const vaseMat = new THREE.MeshStandardMaterial({ color: '#dcd5cb', roughness: 0.52 });
+    const vaseMat = new THREE.MeshPhysicalMaterial({
+      color: '#dcd5cb',
+      roughness: 0.42,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.22,
+    });
     const vaseProfile = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(0.026, 0.0),
@@ -209,7 +392,7 @@ export class BathroomRoomBuilder {
       this.vaseGroup.add(branch);
     });
 
-    // --- Woven Seagrass Towel Basket ---
+    // --- Woven Seagrass Towel Basket with Linen Sheen ---
     const basket = new THREE.Mesh(
       new THREE.CylinderGeometry(0.145, 0.115, 0.27, 28),
       new THREE.MeshStandardMaterial({ color: '#bfa17c', roughness: 0.88 })
@@ -218,33 +401,61 @@ export class BathroomRoomBuilder {
     basket.castShadow = true;
     basket.receiveShadow = true;
 
-    const towel1 = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.050, 0.050, 0.22, 18),
-      new THREE.MeshStandardMaterial({ color: '#f3f0ea', roughness: 0.92 })
-    );
+    const towelMat1 = new THREE.MeshPhysicalMaterial({
+      color: '#f3f0ea',
+      roughness: 0.9,
+      sheen: 0.85,
+      sheenRoughness: 0.7,
+      sheenColor: new THREE.Color('#ffffff'),
+    });
+    const towel1 = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.22, 18), towelMat1);
     towel1.position.set(-0.04, 0.26, -0.03);
     towel1.rotation.z = 0.16;
     towel1.castShadow = true;
 
-    const towel2 = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048, 0.048, 0.20, 18),
-      new THREE.MeshStandardMaterial({ color: '#d8d3c8', roughness: 0.92 })
-    );
+    const towelMat2 = new THREE.MeshPhysicalMaterial({
+      color: '#d8d3c8',
+      roughness: 0.92,
+      sheen: 0.8,
+      sheenRoughness: 0.72,
+      sheenColor: new THREE.Color('#efeae2'),
+    });
+    const towel2 = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.20, 18), towelMat2);
     towel2.position.set(0.05, 0.24, 0.03);
     towel2.rotation.z = -0.18;
     towel2.castShadow = true;
 
     this.basketGroup.add(basket, towel1, towel2);
 
-    // --- Woven Bath Mat ---
+    // --- Woven Bath Mat with Physical Fabric Sheen ---
     const bathMat = new THREE.Mesh(
       new THREE.BoxGeometry(0.76, 0.011, 0.46),
-      new THREE.MeshStandardMaterial({ color: '#e6e0d5', roughness: 0.94, metalness: 0 })
+      new THREE.MeshPhysicalMaterial({
+        color: '#e6e0d5',
+        roughness: 0.94,
+        metalness: 0,
+        sheen: 0.9,
+        sheenRoughness: 0.68,
+        sheenColor: new THREE.Color('#f7f3eb'),
+      })
     );
     bathMat.position.set(0, 0.0055, 0.56);
     bathMat.receiveShadow = true;
     bathMat.castShadow = true;
     this.bathMatGroup.add(bathMat);
+  }
+
+  /**
+   * Hide procedural 4-wall fallback shell when Option A Blender showroom GLB is loaded,
+   * avoiding any Z-fighting while retaining vanity-adaptive sconces and props.
+   */
+  setShowroomLoaded(loaded, { hasRugInShowroom = false } = {}) {
+    if (this.shellGroup) {
+      this.shellGroup.visible = !loaded;
+    }
+    if (this.bathMatGroup && hasRugInShowroom) {
+      this.bathMatGroup.visible = false;
+    }
   }
 
   updateLayout(widthId = '31', mirrorType = 'rectangle') {
@@ -253,19 +464,13 @@ export class BathroomRoomBuilder {
     this._lastMirror = mirrorType;
 
     const wallZ = -0.243;
-    const isDouble = widthId === '61';
 
-    // 1. Rebuild Wall Sconces with zero mirror overlap
     while (this.sconcesGroup.children.length > 0) {
       const child = this.sconcesGroup.children[0];
       this.sconcesGroup.remove(child);
     }
     this.sconcePointLights = [];
 
-    // Define sconce X coordinates
-    // Single mirror: 2 sconces flanking the center mirror
-    // 61" Double mirror (mirrors at X = ±0.381 m, width 0.52m -> [-0.641, -0.121] and [0.121, 0.641]):
-    // 3 architectural sconces at [-0.74, 0.0, 0.74] m. None intersect mirrors!
     let sconceXPositions = [];
     if (widthId === '24') {
       sconceXPositions = [-0.38, 0.38];
@@ -305,20 +510,16 @@ export class BathroomRoomBuilder {
       globe.position.set(xPos, 1.605, wallZ + 0.084);
       globe.castShadow = true;
 
-      // Realistic warm point light emitted from each sconce
       const light = new THREE.PointLight('#ffe8c6', 0.85, 2.8, 1.8);
       light.position.set(xPos, 1.605, wallZ + 0.12);
-      light.castShadow = false; // Soft ambient bounce
+      light.castShadow = false;
       this.sconcePointLights.push(light);
 
       sconce.add(plate, arm, socket, globe, light);
       this.sconcesGroup.add(sconce);
     });
 
-    // 2. Position Countertop Props (Never floating, never overlapping faucets)
     if (widthId === '24') {
-      // 24" Vanity: countertop half-width is 0.3175 m.
-      // Sits comfortably on stone wings (X in [-0.3175, -0.240] and [+0.240, +0.3175])
       this.soapGroup.position.set(-0.275, 0, -0.115);
       this.candleGroup.position.set(-0.275, 0, 0.055);
       this.vaseGroup.position.set(0.275, 0, -0.095);
@@ -351,15 +552,9 @@ export class BathroomRoomBuilder {
         this.contactShadow.scale.set(1.45, 1.0, 1);
       }
     } else if (widthId === '61') {
-      // 61" Double Vanity:
-      // Basins at X = ±0.381 m. Center bridge between basins: X in [-0.141, +0.141] m!
-      // Vase sits gracefully in the center bridge:
       this.vaseGroup.position.set(0.0, 0, -0.095);
-      // Soap dispenser on outer left deck:
       this.soapGroup.position.set(-0.68, 0, -0.115);
-      // Candle on outer right deck:
       this.candleGroup.position.set(0.68, 0, -0.115);
-      // Basket outside right edge (cabinet right edge is 0.762m):
       this.basketGroup.position.set(1.00, 0, -0.02);
       if (this.contactShadow) {
         this.contactShadow.scale.set(1.85, 1.0, 1);
@@ -368,33 +563,30 @@ export class BathroomRoomBuilder {
   }
 
   update(config, hardwareSpec) {
-    // 1. Reactive layout based on width and mirror type
     this.updateLayout(config.width || '31', config.mirror || 'rectangle');
 
-    // 2. Wall material
     if (this._lastWall !== config.wall) {
       this.wallMat.map = getWallTexture(config.wall);
-      this.wallMat.roughness = config.wall === 'marble' ? 0.28 : 0.86;
+      this.wallMat.roughness = config.wall === 'marble' ? 0.28 : 0.84;
+      this.wallMat.clearcoat = config.wall === 'marble' ? 0.35 : 0.04;
       this.wallMat.needsUpdate = true;
       this._lastWall = config.wall;
     }
 
-    // 3. Floor material
     if (this._lastFloor !== config.floor) {
       this.floorMat.map = getFloorTexture(config.floor);
-      this.floorMat.roughness = config.floor === 'marble-hex' ? 0.30 : 0.56;
+      this.floorMat.roughness = config.floor === 'marble-hex' ? 0.28 : 0.54;
+      this.floorMat.clearcoat = config.floor === 'marble-hex' ? 0.35 : 0.14;
       this.floorMat.needsUpdate = true;
       this._lastFloor = config.floor;
     }
 
-    // 4. Sync sconce metal finish with vanity hardware
     if (hardwareSpec) {
       this.sconceMetalMat.color.set(hardwareSpec.hex);
       this.sconceMetalMat.metalness = hardwareSpec.metalness;
       this.sconceMetalMat.roughness = hardwareSpec.roughness;
     }
 
-    // 5. Toggle styling props & sconce lights
     const showProps = Boolean(config.showProps);
     this.propsGroup.visible = showProps;
     this.sconcePointLights.forEach((light) => {
@@ -407,5 +599,10 @@ export class BathroomRoomBuilder {
       light.intensity = intensity;
     });
     this.globeMat.emissiveIntensity = Math.min(intensity * 1.1, 2.0);
+    const isNight = intensity >= 1.4;
+    this.courtyardSkyMat.color.set(isNight ? '#111a28' : '#dce9f4');
+    this.recessedTrimMats.forEach((mat) => {
+      mat.emissiveIntensity = isNight ? 1.4 : 0.55;
+    });
   }
 }
