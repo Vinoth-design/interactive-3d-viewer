@@ -39,8 +39,8 @@ const OPPOSITE_DRAWER_ACTIONS = {
 };
 
 const CAMERA_PRESETS = {
-  threeQuarter: { pos: new THREE.Vector3(1.38, 1.46, 2.58), target: new THREE.Vector3(0, 0.86, 0.0), fov: 36 },
-  front: { pos: new THREE.Vector3(0, 1.08, 2.68), target: new THREE.Vector3(0, 0.86, 0.0), fov: 36 },
+  threeQuarter: { pos: new THREE.Vector3(1.18, 1.36, 3.05), target: new THREE.Vector3(0, 0.94, 0.0), fov: 44 },
+  front: { pos: new THREE.Vector3(0, 1.08, 2.85), target: new THREE.Vector3(0, 0.90, 0.0), fov: 42 },
   top: { pos: new THREE.Vector3(0, 1.88, 0.96), target: new THREE.Vector3(0, 0.82, -0.02), fov: 36 },
   drawers: { pos: new THREE.Vector3(1.05, 0.94, 1.72), target: new THREE.Vector3(0, 0.44, 0.22), fov: 36 },
   showroom: { pos: new THREE.Vector3(0.18, 1.52, 3.82), target: new THREE.Vector3(0.0, 0.98, 0.28), fov: 58 },
@@ -53,7 +53,7 @@ const CAMERA_AZIMUTH_LIMIT = Math.PI * 0.32;
 const CAMERA_POLAR_MIN = 0.38;
 const CAMERA_POLAR_MAX = Math.PI / 2 - 0.04;
 const CAMERA_DISTANCE_MIN = 0.85;
-const CAMERA_DISTANCE_MAX = 3.75;
+const CAMERA_DISTANCE_MAX = 3.95;
 
 const TARGET_BOUNDS = {
   min: new THREE.Vector3(-0.75, 0.35, -0.10),
@@ -154,7 +154,12 @@ export class VanitySceneManager {
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 600;
 
-    this.camera = new THREE.PerspectiveCamera(36, width / height, 0.05, 35);
+    this.camera = new THREE.PerspectiveCamera(
+      CAMERA_PRESETS.threeQuarter.fov,
+      width / height,
+      0.05,
+      35
+    );
     this.camera.position.copy(CAMERA_PRESETS.threeQuarter.pos);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -650,15 +655,9 @@ export class VanitySceneManager {
       this.switchModel(widthOpt.modelFile, config);
     }
 
-    // Adaptive camera reframing when vanity size changes
+    // Keep the user's current camera angle/zoom intact when changing vanity width
     if (config.width && config.width !== this.activeWidthId) {
       this.activeWidthId = config.width;
-      const widthDists = { '24': 0.94, '31': 1.0, '37': 1.05, '49': 1.15, '61': 1.26 };
-      const factor = widthDists[config.width] || 1.0;
-      const basePreset = CAMERA_PRESETS.threeQuarter;
-      const baseOffset = basePreset.pos.clone().sub(basePreset.target);
-      const targetPos = basePreset.target.clone().add(baseOffset.multiplyScalar(factor));
-      this._setCameraTween(targetPos, basePreset.target, basePreset.fov || 36);
     }
 
     // 1. Cabinet & Wood Legs Finish (apply to all matching materials across body, drawers, false front, legs)
@@ -914,7 +913,7 @@ export class VanitySceneManager {
     this.camera.lookAt(this.controls.target);
   }
 
-  _setCameraTween(targetPos, targetLook, targetFov = 36) {
+  _setCameraTween(targetPos, targetLook, targetFov = CAMERA_PRESETS.threeQuarter.fov) {
     const pos = targetPos.clone();
     const look = targetLook.clone();
     look.clamp(TARGET_BOUNDS.min, TARGET_BOUNDS.max);
@@ -934,7 +933,7 @@ export class VanitySceneManager {
 
   setCameraPreset(presetName) {
     const preset = CAMERA_PRESETS[presetName] || CAMERA_PRESETS.threeQuarter;
-    this._setCameraTween(preset.pos, preset.target, preset.fov || 36);
+    this._setCameraTween(preset.pos, preset.target, preset.fov || CAMERA_PRESETS.threeQuarter.fov);
   }
 
   zoom(factor) {
@@ -995,7 +994,7 @@ export class VanitySceneManager {
     if (this.cameraTween) {
       this.camera.position.lerp(this.cameraTween.targetPos, 0.08);
       this.controls.target.lerp(this.cameraTween.targetLook, 0.08);
-      const targetFov = this.cameraTween.targetFov ?? 36;
+      const targetFov = this.cameraTween.targetFov ?? CAMERA_PRESETS.threeQuarter.fov;
       if (Math.abs(this.camera.fov - targetFov) > 0.05) {
         this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 0.08);
         this.camera.updateProjectionMatrix();
