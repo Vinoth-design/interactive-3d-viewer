@@ -1,14 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Box,
   Camera,
+  Glasses,
   Maximize2,
   Minimize2,
+  Moon,
   Ruler,
   Share2,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -21,14 +30,20 @@ const CAMERA_VIEWS = [
   { id: 'drawers', label: 'Drawers' },
 ];
 
-export default function Viewport3D({
-  config,
-  onToggleDimensions,
-  onOpenSceneSettings,
-  onOpenShare,
-  onOpenAR,
-  onShowToast,
-}) {
+const Viewport3D = forwardRef(function Viewport3D(
+  {
+    config,
+    dayNightMode = 'day',
+    onChangeDayNight,
+    onToggleDimensions,
+    onOpenSceneSettings,
+    onOpenShare,
+    onOpenAR,
+    onOpenAssistant,
+    onShowToast,
+  },
+  ref
+) {
   const containerRef = useRef(null);
   const hostRef = useRef(null);
   const managerRef = useRef(null);
@@ -38,6 +53,52 @@ export default function Viewport3D({
   const [loadError, setLoadError] = useState(null);
   const [activePreset, setActivePreset] = useState('threeQuarter');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [vrSupported, setVrSupported] = useState(false);
+
+  // Check WebXR immersive-vr availability
+  useEffect(() => {
+    let mounted = true;
+    const checkXR = async () => {
+      try {
+        if (managerRef.current?.isVRSupported) {
+          const supported = await managerRef.current.isVRSupported();
+          if (mounted) setVrSupported(Boolean(supported));
+          return;
+        }
+        if (typeof navigator !== 'undefined' && navigator.xr?.isSessionSupported) {
+          const supported = await navigator.xr.isSessionSupported('immersive-vr');
+          if (mounted) setVrSupported(Boolean(supported));
+        }
+      } catch {
+        if (mounted) setVrSupported(false);
+      }
+    };
+    checkXR();
+    return () => {
+      mounted = false;
+    };
+  }, [loading]);
+
+  // Expose scene manager controls to App (for Quote PDF snapshots & AI tool calls)
+  useImperativeHandle(
+    ref,
+    () => ({
+      captureSnapshot: () => managerRef.current?.captureSnapshot?.() || null,
+      setCameraPreset: (presetId) => {
+        setActivePreset(presetId);
+        managerRef.current?.setCameraPreset?.(presetId);
+      },
+      setDrawerState: (target, open) => {
+        managerRef.current?.setDrawerState?.(target, open);
+      },
+      setDayNightMode: (mode) => {
+        managerRef.current?.setDayNightMode?.(mode);
+      },
+      enterVR: () => managerRef.current?.enterVR?.(),
+      isVRSupported: () => vrSupported,
+    }),
+    [vrSupported]
+  );
 
   // Initialize Three.js Scene Manager once
   useEffect(() => {
@@ -72,6 +133,13 @@ export default function Viewport3D({
     }
   }, [config]);
 
+  // Push Day/Night mode updates if manager supports setDayNightMode
+  useEffect(() => {
+    if (managerRef.current?.setDayNightMode) {
+      managerRef.current.setDayNightMode(dayNightMode);
+    }
+  }, [dayNightMode]);
+
   // Listen to fullscreen state changes
   useEffect(() => {
     const onFsChange = () => {
@@ -90,7 +158,7 @@ export default function Viewport3D({
     if (!managerRef.current) return;
     const dataUrl = managerRef.current.captureSnapshot();
     const link = document.createElement('a');
-    link.download = `Everdale-31-Vanity-${config.finish}.png`;
+    link.download = `Everdale-${config.width || '31'}-Vanity-${config.finish}.png`;
     link.href = dataUrl;
     link.click();
     onShowToast('High-resolution PNG snapshot saved');
@@ -104,6 +172,34 @@ export default function Viewport3D({
       document.exitFullscreen?.();
     }
   };
+
+  const handleEnterVR = async () => {
+    const hasNativeXR =
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.xr) &&
+      typeof navigator.xr.isSessionSupported === 'function';
+
+    if (!hasNativeXR || !vrSupported) {
+      onShowToast?.(
+        'WebXR VR requires a WebXR-capable browser or headset over HTTPS. Use AR or 3D orbit on desktop.'
+      );
+      return;
+    }
+
+    try {
+      if (managerRef.current?.enterVR) {
+        await managerRef.current.enterVR();
+      } else {
+        onShowToast?.('VR controller is initializing — please try again shortly.');
+      }
+    } catch {
+      onShowToast?.('Could not start WebXR VR session on this device.');
+    }
+  };
+
+  const vrTooltip = vrSupported
+    ? 'Enter 1:1 WebXR VR Showroom'
+    : 'WebXR VR unavailable in this browser (requires WebXR headset/browser over HTTPS)';
 
   return (
     <section
@@ -150,24 +246,83 @@ export default function Viewport3D({
         </div>
       )}
 
-      {/* Top-Left Camera Angle Presets */}
-      <div className="camera-presets-bar">
-        {CAMERA_VIEWS.map((view) => (
-          <motion.button
-            key={view.id}
-            type="button"
-            className={`preset-pill ${activePreset === view.id ? 'active' : ''}`}
-            onClick={() => handleCameraPreset(view.id)}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+      {/* Top HUD: Camera Presets + Day/Night Lighting Toggle + Enter VR */}
+      <div className="viewport-top-hud">
+        <div className="camera-presets-bar">
+          {CAMERA_VIEWS.map((view) => (
+            <motion.button
+              key={view.id}
+              type="button"
+              className={`preset-pill ${activePreset === view.id ? 'active' : ''}`}
+              onClick={() => handleCameraPreset(view.id)}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              {view.label}
+            </motion.button>
+          ))}
+        </div>
+
+        <div className="viewport-top-actions">
+          {/* Floating SaleVerse-Style Day / Night Pill Toggle */}
+          <div
+            className={`day-night-pill ${dayNightMode === 'night' ? 'is-night' : ''}`}
+            role="group"
+            aria-label="Showroom Day or Night Lighting"
           >
-            {view.label}
-          </motion.button>
-        ))}
+            <button
+              type="button"
+              className={`day-night-option ${dayNightMode === 'day' ? 'active-day' : ''}`}
+              onClick={() => onChangeDayNight?.('day')}
+              aria-pressed={dayNightMode === 'day'}
+              title="Daylight Showroom Mode"
+            >
+              <Sun size={13} />
+              <span>Day</span>
+            </button>
+            <button
+              type="button"
+              className={`day-night-option ${dayNightMode === 'night' ? 'active-night' : ''}`}
+              onClick={() => onChangeDayNight?.('night')}
+              aria-pressed={dayNightMode === 'night'}
+              title="Night Ambience Mode"
+            >
+              <Moon size={13} />
+              <span>Night</span>
+            </button>
+          </div>
+
+          {/* Enter VR Button with WebXR capability tooltip */}
+          <button
+            type="button"
+            className={`glass-pill-btn ${!vrSupported ? 'vr-unsupported' : ''}`}
+            onClick={handleEnterVR}
+            title={vrTooltip}
+            aria-label="Enter VR Showroom"
+          >
+            <Glasses size={14} />
+            <span>Enter VR</span>
+          </button>
+        </div>
       </div>
 
       {/* Right Edge Floating 3D Toolbar (Matches Reference) */}
       <div className="floating-toolbar" aria-label="3D Viewport Tools">
+        <div className="toolbar-group">
+          <motion.button
+            type="button"
+            className="tool-icon-btn"
+            title="AI Design Concierge"
+            aria-label="Open AI Design Concierge"
+            onClick={onOpenAssistant}
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.92 }}
+            style={{ color: 'var(--brand)' }}
+          >
+            <Sparkles size={18} />
+          </motion.button>
+        </div>
+
         <div className="toolbar-group">
           <motion.button
             type="button"
@@ -263,4 +418,6 @@ export default function Viewport3D({
       </div>
     </section>
   );
-}
+});
+
+export default Viewport3D;

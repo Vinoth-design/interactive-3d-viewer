@@ -4,6 +4,7 @@ import {
   HelpCircle,
   QrCode,
   ShoppingBag,
+  Sparkles,
 } from 'lucide-react';
 import { BRAND_CONFIG, PRODUCT_BASE, WIDTH_OPTIONS } from '../config/productConfig';
 
@@ -11,6 +12,7 @@ export default function Header({
   config,
   cartCount,
   onOpenCart,
+  onOpenAssistant,
   onOpenHelp,
   onOpenScan,
   onShowToast,
@@ -25,7 +27,7 @@ export default function Header({
         <button
           type="button"
           className="header-link-btn"
-          onClick={() => onShowToast('Viewing Everdale 31″ Vanity in catalog')}
+          onClick={() => onShowToast(`Viewing ${dynamicTitle} in catalog`)}
         >
           <ArrowLeft size={16} />
           <span className="header-hide-mobile">Back to all vanities</span>
@@ -49,12 +51,22 @@ export default function Header({
       <div className="header-right">
         <button
           type="button"
+          className="header-ai-btn"
+          onClick={onOpenAssistant}
+          aria-label="Open AI Design Concierge"
+        >
+          <Sparkles size={14} />
+          <span>AI Concierge</span>
+        </button>
+
+        <button
+          type="button"
           className="header-outline-btn"
           onClick={onOpenCart}
-          aria-label="Open shopping cart"
+          aria-label="Open live quote and cart summary"
         >
           <ShoppingBag size={15} />
-          <span className="header-hide-mobile">Cart</span>
+          <span className="header-hide-mobile">Quote</span>
           {cartCount > 0 && <span className="cart-badge-pill">{cartCount}</span>}
         </button>
 

@@ -298,6 +298,14 @@ export function HelpModal({ onClose }) {
               <span>Click Sliders icon on right edge of viewport</span>
             </div>
             <div className="spec-row">
+              <span>Day / Night &amp; VR</span>
+              <span>Toggle Sun/Moon mood or Enter VR in top viewport bar</span>
+            </div>
+            <div className="spec-row">
+              <span>AI Design Concierge</span>
+              <span>Click AI Concierge to style finishes or match budgets</span>
+            </div>
+            <div className="spec-row">
               <span>Save Snapshot</span>
               <span>Click Camera icon to download PNG image</span>
             </div>

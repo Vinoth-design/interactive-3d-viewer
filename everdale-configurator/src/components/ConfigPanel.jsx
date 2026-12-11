@@ -35,6 +35,7 @@ export default function ConfigPanel({
   isSaved,
   onUpdateConfig,
   onPrimaryAction,
+  onOpenQuote,
   onToggleSave,
 }) {
   const activeChannel = CHANNELS.find((c) => c.id === config.tab) || CHANNELS[0];
@@ -202,6 +203,18 @@ export default function ConfigPanel({
             <span>{isSaved ? 'Saved' : 'Save to list'}</span>
           </motion.button>
         </div>
+
+        {onOpenQuote && (
+          <button
+            type="button"
+            className="header-outline-btn"
+            style={{ width: '100%', justifyContent: 'center', padding: '9px 14px' }}
+            onClick={onOpenQuote}
+          >
+            <FileText size={14} />
+            <span>View Itemized BOM Quote &amp; Export PDF</span>
+          </button>
+        )}
       </div>
 
       {/* 3. Dimensions & Width / Depth Controls */}
@@ -252,7 +265,7 @@ export default function ConfigPanel({
           <div className="toggle-text">
             <span className="toggle-title">Dimensions: Show on 3D model</span>
             <span className="toggle-desc">
-              Overlay 31″W × 19″D × {totalHeightIn}″H guides directly on the vanity
+              Overlay {activeWidth.topWidthIn}″W × {PRODUCT_BASE.dimensions.depthIn}″D × {totalHeightIn}″H guides directly on the vanity
             </span>
           </div>
           <button
