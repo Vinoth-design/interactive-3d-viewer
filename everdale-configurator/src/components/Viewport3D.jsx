@@ -7,29 +7,16 @@ import React, {
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Box,
-  Camera,
   Glasses,
   Maximize2,
   Minimize2,
   Moon,
   Ruler,
-  Share2,
   SlidersHorizontal,
   Sparkles,
   Sun,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { VanitySceneManager } from '../three/VanitySceneManager';
-
-const CAMERA_VIEWS = [
-  { id: 'threeQuarter', label: '3/4 View' },
-  { id: 'front', label: 'Front' },
-  { id: 'top', label: 'Basin' },
-  { id: 'drawers', label: 'Drawers' },
-  { id: 'showroom', label: 'Showroom' },
-];
 
 const Viewport3D = forwardRef(function Viewport3D(
   {
@@ -38,8 +25,6 @@ const Viewport3D = forwardRef(function Viewport3D(
     onChangeDayNight,
     onToggleDimensions,
     onOpenSceneSettings,
-    onOpenShare,
-    onOpenAR,
     onOpenAssistant,
     onShowToast,
   },
@@ -52,7 +37,6 @@ const Viewport3D = forwardRef(function Viewport3D(
   const [loading, setLoading] = useState(true);
   const [loadPct, setLoadPct] = useState(0);
   const [loadError, setLoadError] = useState(null);
-  const [activePreset, setActivePreset] = useState('threeQuarter');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [vrSupported, setVrSupported] = useState(false);
   const [isVRPresenting, setIsVRPresenting] = useState(false);
@@ -87,7 +71,6 @@ const Viewport3D = forwardRef(function Viewport3D(
     () => ({
       captureSnapshot: () => managerRef.current?.captureSnapshot?.() || null,
       setCameraPreset: (presetId) => {
-        setActivePreset(presetId);
         managerRef.current?.setCameraPreset?.(presetId);
       },
       setDrawerState: (target, open) => {
@@ -146,21 +129,6 @@ const Viewport3D = forwardRef(function Viewport3D(
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
-
-  const handleCameraPreset = (presetId) => {
-    setActivePreset(presetId);
-    managerRef.current?.setCameraPreset(presetId);
-  };
-
-  const handleSnapshot = () => {
-    if (!managerRef.current) return;
-    const dataUrl = managerRef.current.captureSnapshot();
-    const link = document.createElement('a');
-    link.download = `Everdale-${config.width || '31'}-Vanity-${config.finish}.png`;
-    link.href = dataUrl;
-    link.click();
-    onShowToast('High-resolution PNG snapshot saved');
-  };
 
   const handleToggleFullscreen = () => {
     if (!containerRef.current) return;
@@ -250,23 +218,8 @@ const Viewport3D = forwardRef(function Viewport3D(
         </div>
       )}
 
-      {/* Top HUD: Camera Presets + Day/Night Lighting Toggle + Enter VR */}
+      {/* Top HUD: Day/Night Lighting Toggle + Enter VR */}
       <div className="viewport-top-hud">
-        <div className="camera-presets-bar">
-          {CAMERA_VIEWS.map((view) => (
-            <motion.button
-              key={view.id}
-              type="button"
-              className={`preset-pill ${activePreset === view.id ? 'active' : ''}`}
-              onClick={() => handleCameraPreset(view.id)}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              {view.label}
-            </motion.button>
-          ))}
-        </div>
-
         <div className="viewport-top-actions">
           {/* Floating SaleVerse-Style Day / Night Pill Toggle */}
           <div
@@ -330,29 +283,6 @@ const Viewport3D = forwardRef(function Viewport3D(
         <div className="toolbar-group">
           <motion.button
             type="button"
-            className="tool-icon-btn"
-            title="Zoom in"
-            onClick={() => managerRef.current?.zoom(0.8)}
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-          >
-            <ZoomIn size={18} />
-          </motion.button>
-          <motion.button
-            type="button"
-            className="tool-icon-btn"
-            title="Zoom out"
-            onClick={() => managerRef.current?.zoom(1.25)}
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-          >
-            <ZoomOut size={18} />
-          </motion.button>
-        </div>
-
-        <div className="toolbar-group">
-          <motion.button
-            type="button"
             className={`tool-icon-btn ${config.showDimensions ? 'active' : ''}`}
             title="Toggle 3D Dimensions"
             onClick={onToggleDimensions}
@@ -370,36 +300,6 @@ const Viewport3D = forwardRef(function Viewport3D(
             whileTap={{ scale: 0.92 }}
           >
             <SlidersHorizontal size={18} />
-          </motion.button>
-          <motion.button
-            type="button"
-            className="tool-icon-btn"
-            title="Take Snapshot (PNG)"
-            onClick={handleSnapshot}
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-          >
-            <Camera size={18} />
-          </motion.button>
-          <motion.button
-            type="button"
-            className="tool-icon-btn"
-            title="Share Configuration Link"
-            onClick={onOpenShare}
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-          >
-            <Share2 size={18} />
-          </motion.button>
-          <motion.button
-            type="button"
-            className="tool-icon-btn"
-            title="View in AR (True Scale)"
-            onClick={onOpenAR}
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.92 }}
-          >
-            <Box size={18} />
           </motion.button>
           <motion.button
             type="button"

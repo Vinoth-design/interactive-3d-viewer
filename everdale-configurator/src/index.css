@@ -313,7 +313,7 @@ button {
   color: var(--text-primary);
 }
 
-/* Top Viewport HUD (Camera Presets + Day/Night + VR Controls) */
+/* Top Viewport HUD (Day/Night + VR Controls) */
 .viewport-top-hud {
   position: absolute;
   top: 16px;
@@ -322,7 +322,7 @@ button {
   z-index: 14;
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
   pointer-events: none;
