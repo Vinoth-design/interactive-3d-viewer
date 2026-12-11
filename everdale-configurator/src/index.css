@@ -68,7 +68,39 @@ button {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.header-center {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+
+.header-brand {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.header-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .header-link-btn {
@@ -102,32 +134,12 @@ button {
   padding: 7px 13px;
   border-radius: 999px;
   transition: all 0.16s ease;
+  white-space: nowrap;
 }
 
 .header-outline-btn:hover {
   border-color: var(--border-strong);
   background: var(--bg-subtle);
-}
-
-.header-center {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.header-brand {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.header-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .cart-badge-pill {
@@ -446,6 +458,7 @@ button {
   border-radius: 999px;
   box-shadow: 0 4px 14px rgba(42, 64, 53, 0.22);
   transition: all 0.18s ease;
+  white-space: nowrap;
 }
 
 .header-ai-btn:hover {
@@ -1234,22 +1247,23 @@ button {
   gap: 12px;
 }
 
-/* Toast Notification */
+/* Toast Notification (Top-anchored so drawer footers and mobile CTA bar are never occluded) */
 .toast-banner {
   position: fixed;
-  bottom: 24px;
+  top: 72px;
   right: 24px;
   z-index: 100;
   background: var(--text-primary);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
-  padding: 12px 18px;
+  padding: 11px 16px;
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: min(420px, calc(100vw - 32px));
 }
 
 /* Glassmorphic Slide-Over Drawers (AI Concierge & Quote Summary) */
@@ -1556,11 +1570,47 @@ button {
 /* ===== Responsive (< 1024px) ===== */
 @media (max-width: 1024px) {
   .app-header {
-    padding: 0 14px;
+    padding: 0 10px;
+    gap: 8px;
+    height: 56px;
+  }
+
+  .header-left,
+  .header-right {
+    gap: 6px;
+  }
+
+  .header-link-btn,
+  .header-outline-btn {
+    padding: 6px 8px;
+  }
+
+  .header-ai-btn {
+    padding: 6px 10px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+
+  .header-brand {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+
+  .header-title {
+    font-size: 13px;
   }
 
   .header-hide-mobile {
     display: none;
+  }
+
+  .channel-bar {
+    padding: 8px 10px;
+  }
+
+  .channel-tab {
+    padding: 6px 12px;
+    font-size: 12px;
   }
 
   .configurator-layout {
@@ -1570,8 +1620,8 @@ button {
   .viewport-column {
     position: relative;
     top: 0;
-    height: 56vh;
-    min-height: 390px;
+    height: 58vh;
+    min-height: 410px;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
@@ -1583,9 +1633,24 @@ button {
     gap: 6px;
   }
 
+  .camera-presets-bar {
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .camera-presets-bar::-webkit-scrollbar {
+    display: none;
+  }
+
   .preset-pill {
-    padding: 5px 10px;
+    padding: 5px 9px;
     font-size: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .day-night-option {
@@ -1596,6 +1661,39 @@ button {
   .glass-pill-btn {
     padding: 6px 10px;
     font-size: 11px;
+  }
+
+  .floating-toolbar {
+    top: auto;
+    bottom: 46px;
+    right: 10px;
+    transform: none;
+    gap: 6px;
+  }
+
+  .toolbar-group {
+    border-radius: 12px;
+    padding: 3px;
+  }
+
+  .tool-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .tool-icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .viewport-bottom-dock {
+    bottom: 8px;
+    max-width: calc(100% - 62px);
+  }
+
+  .viewport-hint-pill {
+    font-size: 10px;
+    padding: 3px 10px;
   }
 
   .config-column {
@@ -1612,6 +1710,14 @@ button {
 
   .glass-drawer-panel {
     max-width: 100%;
+  }
+
+  .toast-banner {
+    top: 64px;
+    right: 12px;
+    left: 12px;
+    justify-content: center;
+    max-width: none;
   }
 
   .mobile-sticky-bar {
