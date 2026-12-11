@@ -46,6 +46,60 @@ const CAMERA_PRESETS = {
   showroom: { pos: new THREE.Vector3(0.18, 1.52, 3.82), target: new THREE.Vector3(0.0, 0.98, 0.28), fov: 58 },
 };
 
+// Interior camera bounds inside Showroom_Bathroom_Modern.glb:
+// Floor Y=0.0, Ceiling Y=3.00, Vanity back wall Z=-0.244, Opposite wall Z=+4.356,
+// Side walls X=-2.60 / +2.60 (glass walk-in shower starts at X=+1.55).
+const CAMERA_AZIMUTH_LIMIT = Math.PI * 0.32;
+const CAMERA_POLAR_MIN = 0.38;
+const CAMERA_POLAR_MAX = Math.PI / 2 - 0.04;
+const CAMERA_DISTANCE_MIN = 0.85;
+const CAMERA_DISTANCE_MAX = 3.75;
+
+const TARGET_BOUNDS = {
+  min: new THREE.Vector3(-0.75, 0.35, -0.10),
+  max: new THREE.Vector3(0.75, 1.45, 0.65),
+};
+
+const ROOM_CAMERA_BOUNDS = {
+  min: new THREE.Vector3(-2.25, 0.22, 0.18),
+  max: new THREE.Vector3(2.25, 2.68, 3.95),
+};
+
+/**
+ * Clamp camera position and OrbitControls target strictly inside the showroom interior.
+ * Scales the target->camera vector cleanly when hitting side walls, ceiling, or opposite
+ * wall so damping does not jitter, then enforces a hard interior bounding box clamp.
+ */
+function clampCameraPoseToShowroom(pos, target) {
+  const offset = pos.clone().sub(target);
+  target.clamp(TARGET_BOUNDS.min, TARGET_BOUNDS.max);
+  pos.copy(target).add(offset);
+
+  let t = 1.0;
+  if (pos.x > ROOM_CAMERA_BOUNDS.max.x && offset.x > 1e-5) {
+    t = Math.min(t, (ROOM_CAMERA_BOUNDS.max.x - target.x) / offset.x);
+  } else if (pos.x < ROOM_CAMERA_BOUNDS.min.x && offset.x < -1e-5) {
+    t = Math.min(t, (ROOM_CAMERA_BOUNDS.min.x - target.x) / offset.x);
+  }
+
+  if (pos.y > ROOM_CAMERA_BOUNDS.max.y && offset.y > 1e-5) {
+    t = Math.min(t, (ROOM_CAMERA_BOUNDS.max.y - target.y) / offset.y);
+  } else if (pos.y < ROOM_CAMERA_BOUNDS.min.y && offset.y < -1e-5) {
+    t = Math.min(t, (ROOM_CAMERA_BOUNDS.min.y - target.y) / offset.y);
+  }
+
+  if (pos.z > ROOM_CAMERA_BOUNDS.max.z && offset.z > 1e-5) {
+    t = Math.min(t, (ROOM_CAMERA_BOUNDS.max.z - target.z) / offset.z);
+  }
+
+  if (t < 1.0) {
+    t = Math.max(0.0, t);
+    pos.copy(target).addScaledVector(offset, t);
+  }
+
+  pos.clamp(ROOM_CAMERA_BOUNDS.min, ROOM_CAMERA_BOUNDS.max);
+}
+
 /**
  * Upgrade a MeshStandardMaterial (or compatible material) to MeshPhysicalMaterial
  * while preserving all existing maps and scalar parameters.
@@ -130,18 +184,20 @@ export class VanitySceneManager {
     this.hdrMaps = { studio: null, warm: null };
     this._loadHdrEnvironments(pmremGenerator);
 
-    // Smooth constrained OrbitControls (keep camera safely inside enclosed 4-wall showroom)
+    // Smooth constrained OrbitControls (keep camera strictly inside enclosed 4-wall showroom)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.target.copy(CAMERA_PRESETS.threeQuarter.target);
-    this.controls.minDistance = 0.85;
-    this.controls.maxDistance = 4.6;
-    this.controls.minPolarAngle = 0.18;
-    this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
-    this.controls.minAzimuthAngle = -Math.PI * 0.44;
-    this.controls.maxAzimuthAngle = Math.PI * 0.44;
+    this.controls.minDistance = CAMERA_DISTANCE_MIN;
+    this.controls.maxDistance = CAMERA_DISTANCE_MAX;
+    this.controls.minPolarAngle = CAMERA_POLAR_MIN;
+    this.controls.maxPolarAngle = CAMERA_POLAR_MAX;
+    this.controls.minAzimuthAngle = -CAMERA_AZIMUTH_LIMIT;
+    this.controls.maxAzimuthAngle = CAMERA_AZIMUTH_LIMIT;
+    this._autoRotateDir = 1;
     this.controls.update();
+    this._clampCameraAndTarget();
 
     this.lastInteractionTime = performance.now();
     this.activeWidthId = '31';
@@ -602,11 +658,7 @@ export class VanitySceneManager {
       const basePreset = CAMERA_PRESETS.threeQuarter;
       const baseOffset = basePreset.pos.clone().sub(basePreset.target);
       const targetPos = basePreset.target.clone().add(baseOffset.multiplyScalar(factor));
-      this.cameraTween = {
-        targetPos,
-        targetLook: basePreset.target.clone(),
-        targetFov: basePreset.fov || 36,
-      };
+      this._setCameraTween(targetPos, basePreset.target, basePreset.fov || 36);
     }
 
     // 1. Cabinet & Wood Legs Finish (apply to all matching materials across body, drawers, false front, legs)
@@ -857,13 +909,32 @@ export class VanitySceneManager {
     }
   }
 
+  _clampCameraAndTarget() {
+    clampCameraPoseToShowroom(this.camera.position, this.controls.target);
+    this.camera.lookAt(this.controls.target);
+  }
+
+  _setCameraTween(targetPos, targetLook, targetFov = 36) {
+    const pos = targetPos.clone();
+    const look = targetLook.clone();
+    look.clamp(TARGET_BOUNDS.min, TARGET_BOUNDS.max);
+    const offset = pos.sub(look);
+    const dist = offset.length();
+    if (dist > 1e-5) {
+      offset.setLength(THREE.MathUtils.clamp(dist, CAMERA_DISTANCE_MIN, CAMERA_DISTANCE_MAX));
+    }
+    pos.copy(look).add(offset);
+    clampCameraPoseToShowroom(pos, look);
+    this.cameraTween = {
+      targetPos: pos,
+      targetLook: look,
+      targetFov,
+    };
+  }
+
   setCameraPreset(presetName) {
     const preset = CAMERA_PRESETS[presetName] || CAMERA_PRESETS.threeQuarter;
-    this.cameraTween = {
-      targetPos: preset.pos.clone(),
-      targetLook: preset.target.clone(),
-      targetFov: preset.fov || 36,
-    };
+    this._setCameraTween(preset.pos, preset.target, preset.fov || 36);
   }
 
   zoom(factor) {
@@ -875,11 +946,11 @@ export class VanitySceneManager {
       this.controls.maxDistance
     );
     offset.setLength(nextDist);
-    this.cameraTween = {
-      targetPos: this.controls.target.clone().add(offset),
-      targetLook: this.controls.target.clone(),
-      targetFov: this.camera.fov,
-    };
+    this._setCameraTween(
+      this.controls.target.clone().add(offset),
+      this.controls.target,
+      this.camera.fov
+    );
   }
 
   captureSnapshot() {
@@ -905,11 +976,18 @@ export class VanitySceneManager {
       return;
     }
 
-    // Desktop idle turntable auto-rotation after 6.5s inactivity
+    // Desktop idle turntable auto-rotation after 6.5s inactivity, oscillating within azimuth bounds
     const now = performance.now();
     if (now - this.lastInteractionTime > 6500 && !this.cameraTween) {
+      const azimuth = this.controls.getAzimuthalAngle();
+      const margin = 0.02;
+      if (this._autoRotateDir > 0 && azimuth <= this.controls.minAzimuthAngle + margin) {
+        this._autoRotateDir = -1;
+      } else if (this._autoRotateDir < 0 && azimuth >= this.controls.maxAzimuthAngle - margin) {
+        this._autoRotateDir = 1;
+      }
       this.controls.autoRotate = true;
-      this.controls.autoRotateSpeed = 0.55;
+      this.controls.autoRotateSpeed = 0.55 * this._autoRotateDir;
     } else {
       this.controls.autoRotate = false;
     }
@@ -934,6 +1012,7 @@ export class VanitySceneManager {
     }
 
     this.controls.update();
+    this._clampCameraAndTarget();
     this.showroomLighting.render();
   }
 
