@@ -39,11 +39,11 @@ const OPPOSITE_DRAWER_ACTIONS = {
 };
 
 const CAMERA_PRESETS = {
-  threeQuarter: { pos: new THREE.Vector3(1.38, 1.46, 2.58), target: new THREE.Vector3(0, 0.86, 0.0) },
-  front: { pos: new THREE.Vector3(0, 1.08, 2.68), target: new THREE.Vector3(0, 0.86, 0.0) },
-  top: { pos: new THREE.Vector3(0, 1.88, 0.96), target: new THREE.Vector3(0, 0.82, -0.02) },
-  drawers: { pos: new THREE.Vector3(1.05, 0.94, 1.72), target: new THREE.Vector3(0, 0.44, 0.22) },
-  showroom: { pos: new THREE.Vector3(1.85, 1.68, 3.35), target: new THREE.Vector3(0, 0.95, 0.25) },
+  threeQuarter: { pos: new THREE.Vector3(1.38, 1.46, 2.58), target: new THREE.Vector3(0, 0.86, 0.0), fov: 36 },
+  front: { pos: new THREE.Vector3(0, 1.08, 2.68), target: new THREE.Vector3(0, 0.86, 0.0), fov: 36 },
+  top: { pos: new THREE.Vector3(0, 1.88, 0.96), target: new THREE.Vector3(0, 0.82, -0.02), fov: 36 },
+  drawers: { pos: new THREE.Vector3(1.05, 0.94, 1.72), target: new THREE.Vector3(0, 0.44, 0.22), fov: 36 },
+  showroom: { pos: new THREE.Vector3(0.18, 1.52, 3.82), target: new THREE.Vector3(0.0, 0.98, 0.28), fov: 58 },
 };
 
 /**
@@ -136,7 +136,7 @@ export class VanitySceneManager {
     this.controls.dampingFactor = 0.06;
     this.controls.target.copy(CAMERA_PRESETS.threeQuarter.target);
     this.controls.minDistance = 0.85;
-    this.controls.maxDistance = 3.85;
+    this.controls.maxDistance = 4.6;
     this.controls.minPolarAngle = 0.18;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
     this.controls.minAzimuthAngle = -Math.PI * 0.44;
@@ -195,6 +195,12 @@ export class VanitySceneManager {
       countertop: null,
       sink: null,
     };
+    this.materialSlots = {
+      cabinet: [],
+      legs: [],
+      hardware: [],
+      sink: [],
+    };
 
     this.drawerState = {
       d1Open: false,
@@ -252,7 +258,12 @@ export class VanitySceneManager {
       this.showroomRoot.name = 'Showroom_Bathroom_Modern';
 
       let hasRugInShowroom = false;
+      const glbLights = [];
       this.showroomRoot.traverse((child) => {
+        if (child.isLight) {
+          glbLights.push(child);
+          return;
+        }
         if (!child.isMesh) return;
 
         const nameLower = (child.name || '').toLowerCase();
@@ -317,6 +328,7 @@ export class VanitySceneManager {
 
       this.scene.add(this.showroomRoot);
       this.roomBuilder.setShowroomLoaded(true, { hasRugInShowroom });
+      this.showroomLighting.setShowroomLights(glbLights);
       this.showroomLighting.refreshAOTransparency();
     } catch (err) {
       console.warn('Showroom GLB failed to load, using 4-wall architectural fallback:', err);
@@ -421,6 +433,28 @@ export class VanitySceneManager {
     this.materials.legs = null;
     this.materials.hardware = null;
     this.materials.sink = null;
+    this.materialSlots = {
+      cabinet: [],
+      legs: [],
+      hardware: [],
+      sink: [],
+    };
+
+    const upgradedBySrc = new Map();
+    const registerSlotMaterial = (slot, srcMat, overrides) => {
+      let upgraded = upgradedBySrc.get(srcMat);
+      if (!upgraded) {
+        upgraded = upgradeToPhysicalMaterial(srcMat, overrides);
+        upgradedBySrc.set(srcMat, upgraded);
+      }
+      if (!this.materialSlots[slot].includes(upgraded)) {
+        this.materialSlots[slot].push(upgraded);
+      }
+      if (!this.materials[slot]) {
+        this.materials[slot] = upgraded;
+      }
+      return upgraded;
+    };
 
     this.modelRoot.traverse((child) => {
       if (!child.isMesh) return;
@@ -432,34 +466,30 @@ export class VanitySceneManager {
       } else if (child.material) {
         const matName = child.material.name;
         if (matName === 'MAT_Evergreen_Fog') {
-          child.material = upgradeToPhysicalMaterial(child.material, {
+          child.material = registerSlotMaterial('cabinet', child.material, {
             clearcoat: 0.28,
             clearcoatRoughness: 0.28,
             envMapIntensity: 1.05,
           });
-          this.materials.cabinet = child.material;
         } else if (matName === 'MAT_Solid_Wood_Legs') {
-          child.material = upgradeToPhysicalMaterial(child.material, {
+          child.material = registerSlotMaterial('legs', child.material, {
             clearcoat: 0.16,
             clearcoatRoughness: 0.36,
             envMapIntensity: 1.0,
           });
-          this.materials.legs = child.material;
         } else if (matName === 'MAT_Antique_Brass') {
-          child.material = upgradeToPhysicalMaterial(child.material, {
+          child.material = registerSlotMaterial('hardware', child.material, {
             clearcoat: 0.15,
             clearcoatRoughness: 0.2,
             envMapIntensity: 1.15,
           });
-          this.materials.hardware = child.material;
         } else if (matName === 'MAT_Engineered_Stone_White') {
-          child.material = upgradeToPhysicalMaterial(child.material, {
+          child.material = registerSlotMaterial('sink', child.material, {
             clearcoat: 0.78,
             clearcoatRoughness: 0.1,
             ior: 1.52,
             envMapIntensity: 1.1,
           });
-          this.materials.sink = child.material;
         } else {
           child.material.envMapIntensity = 1.0;
         }
@@ -575,30 +605,31 @@ export class VanitySceneManager {
       this.cameraTween = {
         targetPos,
         targetLook: basePreset.target.clone(),
+        targetFov: basePreset.fov || 36,
       };
     }
 
-    // 1. Cabinet & Wood Legs Finish
+    // 1. Cabinet & Wood Legs Finish (apply to all matching materials across body, drawers, false front, legs)
     const cabFinish = CABINET_FINISHES.find((f) => f.id === config.finish) || CABINET_FINISHES[0];
-    if (this.materials.cabinet) {
-      this.materials.cabinet.color.set(cabFinish.hex);
-      this.materials.cabinet.roughness = cabFinish.roughness;
-      this.materials.cabinet.needsUpdate = true;
-    }
-    if (this.materials.legs) {
-      this.materials.legs.color.set(cabFinish.legHex || cabFinish.hex);
-      this.materials.legs.roughness = cabFinish.roughness + 0.04;
-      this.materials.legs.needsUpdate = true;
-    }
+    this.materialSlots.cabinet.forEach((mat) => {
+      mat.color.set(cabFinish.hex);
+      mat.roughness = cabFinish.roughness;
+      mat.needsUpdate = true;
+    });
+    this.materialSlots.legs.forEach((mat) => {
+      mat.color.set(cabFinish.legHex || cabFinish.hex);
+      mat.roughness = cabFinish.roughness + 0.04;
+      mat.needsUpdate = true;
+    });
 
-    // 2. Hardware Finish
+    // 2. Hardware Finish (all drawer handles & false front pulls)
     const hwFinish = HARDWARE_FINISHES.find((h) => h.id === config.hardware) || HARDWARE_FINISHES[0];
-    if (this.materials.hardware) {
-      this.materials.hardware.color.set(hwFinish.hex);
-      this.materials.hardware.metalness = hwFinish.metalness;
-      this.materials.hardware.roughness = hwFinish.roughness;
-      this.materials.hardware.needsUpdate = true;
-    }
+    this.materialSlots.hardware.forEach((mat) => {
+      mat.color.set(hwFinish.hex);
+      mat.metalness = hwFinish.metalness;
+      mat.roughness = hwFinish.roughness;
+      mat.needsUpdate = true;
+    });
 
     // 3. Countertop Finish & Backsplash Visibility
     const ctFinish = COUNTERTOP_FINISHES.find((c) => c.id === config.countertop) || COUNTERTOP_FINISHES[0];
@@ -625,7 +656,8 @@ export class VanitySceneManager {
 
     // 7. Showroom Lighting Preset & Mirror LED wash
     this.showroomLighting.updateMirrorLighting(config);
-    if (config.lighting) {
+    if (config.lighting && config.lighting !== this._lastConfigLighting) {
+      this._lastConfigLighting = config.lighting;
       this.showroomLighting.applyPreset(config.lighting);
     }
 
@@ -830,6 +862,7 @@ export class VanitySceneManager {
     this.cameraTween = {
       targetPos: preset.pos.clone(),
       targetLook: preset.target.clone(),
+      targetFov: preset.fov || 36,
     };
   }
 
@@ -845,6 +878,7 @@ export class VanitySceneManager {
     this.cameraTween = {
       targetPos: this.controls.target.clone().add(offset),
       targetLook: this.controls.target.clone(),
+      targetFov: this.camera.fov,
     };
   }
 
@@ -883,10 +917,18 @@ export class VanitySceneManager {
     if (this.cameraTween) {
       this.camera.position.lerp(this.cameraTween.targetPos, 0.08);
       this.controls.target.lerp(this.cameraTween.targetLook, 0.08);
+      const targetFov = this.cameraTween.targetFov ?? 36;
+      if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+        this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 0.08);
+        this.camera.updateProjectionMatrix();
+      }
       if (
         this.camera.position.distanceTo(this.cameraTween.targetPos) < 0.003 &&
-        this.controls.target.distanceTo(this.cameraTween.targetLook) < 0.003
+        this.controls.target.distanceTo(this.cameraTween.targetLook) < 0.003 &&
+        Math.abs(this.camera.fov - targetFov) < 0.1
       ) {
+        this.camera.fov = targetFov;
+        this.camera.updateProjectionMatrix();
         this.cameraTween = null;
       }
     }

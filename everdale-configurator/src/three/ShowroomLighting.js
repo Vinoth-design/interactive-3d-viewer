@@ -25,6 +25,7 @@ export class ShowroomLighting {
     }
 
     this.hdrMaps = { studio: null, warm: null };
+    this.showroomGlbLights = [];
     this.currentPreset = 'warm-bath';
     this.currentMode = 'day';
     this._lastMirrorType = 'rectangle';
@@ -106,9 +107,9 @@ export class ShowroomLighting {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(width, height),
-      0.26,
-      0.42,
-      0.86
+      0.16,
+      0.34,
+      0.95
     );
     this.composer.addPass(this.bloomPass);
 
@@ -118,6 +119,22 @@ export class ShowroomLighting {
 
   setRoomBuilder(roomBuilder) {
     this.roomBuilder = roomBuilder;
+  }
+
+  setShowroomLights(lights = []) {
+    this.showroomGlbLights = lights.map((light) => ({
+      light,
+      baseIntensity: light.intensity ?? 1,
+    }));
+    this._syncShowroomLights();
+  }
+
+  _syncShowroomLights() {
+    if (!this.showroomGlbLights || this.showroomGlbLights.length === 0) return;
+    const scale = this.currentMode === 'night' ? 0.35 : 1.0;
+    this.showroomGlbLights.forEach(({ light, baseIntensity }) => {
+      light.intensity = baseIntensity * scale;
+    });
   }
 
   setHdrMaps(hdrMaps) {
@@ -167,89 +184,98 @@ export class ShowroomLighting {
 
     if (preset === 'studio') {
       this.scene.background?.set?.('#d8dce0');
+      this.scene.environmentIntensity = 0.85;
       this.hemiLight.color.set('#f5f8fa');
       this.hemiLight.groundColor.set('#b4b8bd');
       this.hemiLight.intensity = 0.65;
       this.keyLight.color.set('#ffffff');
-      this.keyLight.intensity = 2.35;
+      this.keyLight.intensity = 2.25;
       this.fillLight.color.set('#d8e6f4');
-      this.fillLight.intensity = 0.72;
-      this.rimLight.intensity = 0.5;
+      this.fillLight.intensity = 0.68;
+      this.rimLight.intensity = 0.48;
       this.windowBounceLight.color.set('#f0f6ff');
-      this.windowBounceLight.intensity = 2.1;
+      this.windowBounceLight.intensity = 2.0;
       this.ceilingWashLight.color.set('#ffffff');
-      this.ceilingWashLight.intensity = 1.25;
-      this.renderer.toneMappingExposure = 1.06;
-      this.n8aoPass.configuration.intensity = 2.2;
+      this.ceilingWashLight.intensity = 1.1;
+      this.renderer.toneMappingExposure = 1.02;
+      this.n8aoPass.configuration.intensity = 2.25;
       this.n8aoPass.configuration.color.set('#0c1016');
-      this.bloomPass.strength = 0.2;
-      this.bloomPass.radius = 0.35;
-      this.roomBuilder?.setSconceLightIntensity?.(0.35);
+      this.bloomPass.strength = 0.14;
+      this.bloomPass.radius = 0.30;
+      this.bloomPass.threshold = 0.96;
+      this.roomBuilder?.setSconceLightIntensity?.(0.22);
     } else if (preset === 'daylight') {
       this.scene.background?.set?.('#e9eff4');
+      this.scene.environmentIntensity = 0.95;
       this.hemiLight.color.set('#eaf3fc');
       this.hemiLight.groundColor.set('#c9c3b8');
-      this.hemiLight.intensity = 0.82;
+      this.hemiLight.intensity = 0.78;
       this.keyLight.color.set('#fffcf2');
-      this.keyLight.intensity = 2.95;
+      this.keyLight.intensity = 2.75;
       this.fillLight.color.set('#cfe4f8');
-      this.fillLight.intensity = 0.62;
-      this.rimLight.intensity = 0.6;
+      this.fillLight.intensity = 0.58;
+      this.rimLight.intensity = 0.55;
       this.windowBounceLight.color.set('#e4f1ff');
-      this.windowBounceLight.intensity = 3.2;
+      this.windowBounceLight.intensity = 2.9;
       this.ceilingWashLight.color.set('#f7fbff');
-      this.ceilingWashLight.intensity = 1.1;
-      this.renderer.toneMappingExposure = 1.12;
-      this.n8aoPass.configuration.intensity = 2.15;
+      this.ceilingWashLight.intensity = 0.95;
+      this.renderer.toneMappingExposure = 1.06;
+      this.n8aoPass.configuration.intensity = 2.2;
       this.n8aoPass.configuration.color.set('#14171c');
-      this.bloomPass.strength = 0.24;
-      this.bloomPass.radius = 0.38;
-      this.roomBuilder?.setSconceLightIntensity?.(0.28);
+      this.bloomPass.strength = 0.16;
+      this.bloomPass.radius = 0.32;
+      this.bloomPass.threshold = 0.96;
+      this.roomBuilder?.setSconceLightIntensity?.(0.18);
     } else if (preset === 'evening') {
-      this.scene.background?.set?.('#171b22');
-      this.hemiLight.color.set('#44536a');
-      this.hemiLight.groundColor.set('#1c1814');
-      this.hemiLight.intensity = 0.4;
-      this.keyLight.color.set('#ffdbb0');
-      this.keyLight.intensity = 1.35;
-      this.fillLight.color.set('#364964');
-      this.fillLight.intensity = 0.38;
-      this.rimLight.intensity = 0.72;
-      this.windowBounceLight.color.set('#31496e');
-      this.windowBounceLight.intensity = 0.55;
-      this.ceilingWashLight.color.set('#ffd9ac');
-      this.ceilingWashLight.intensity = 1.45;
-      this.renderer.toneMappingExposure = 1.18;
-      this.n8aoPass.configuration.intensity = 2.65;
-      this.n8aoPass.configuration.color.set('#050608');
-      this.bloomPass.strength = 0.42;
-      this.bloomPass.radius = 0.58;
-      this.roomBuilder?.setSconceLightIntensity?.(1.75);
+      this.scene.background?.set?.('#0b0e14');
+      this.scene.environmentIntensity = 0.22;
+      this.hemiLight.color.set('#263248');
+      this.hemiLight.groundColor.set('#14110e');
+      this.hemiLight.intensity = 0.20;
+      this.keyLight.color.set('#8aa8d6');
+      this.keyLight.intensity = 0.42;
+      this.fillLight.color.set('#24334d');
+      this.fillLight.intensity = 0.16;
+      this.rimLight.intensity = 0.32;
+      this.windowBounceLight.color.set('#233b66');
+      this.windowBounceLight.intensity = 0.24;
+      this.ceilingWashLight.color.set('#ffcf96');
+      this.ceilingWashLight.intensity = 0.40;
+      this.renderer.toneMappingExposure = 0.86;
+      this.n8aoPass.configuration.intensity = 2.75;
+      this.n8aoPass.configuration.color.set('#020305');
+      this.bloomPass.strength = 0.26;
+      this.bloomPass.radius = 0.42;
+      this.bloomPass.threshold = 0.93;
+      this.roomBuilder?.setSconceLightIntensity?.(0.95);
     } else {
       // 'warm-bath' default — 2700K architectural residential spa lighting
       this.scene.background?.set?.('#ece8e0');
+      this.scene.environmentIntensity = 0.82;
       this.hemiLight.color.set('#fff8ec');
       this.hemiLight.groundColor.set('#cfc4b4');
-      this.hemiLight.intensity = 0.72;
+      this.hemiLight.intensity = 0.68;
       this.keyLight.color.set('#fff3df');
-      this.keyLight.intensity = 2.2;
+      this.keyLight.intensity = 2.1;
       this.fillLight.color.set('#eddcc8');
-      this.fillLight.intensity = 0.68;
-      this.rimLight.intensity = 0.55;
+      this.fillLight.intensity = 0.62;
+      this.rimLight.intensity = 0.5;
       this.windowBounceLight.color.set('#f5efe4');
-      this.windowBounceLight.intensity = 1.8;
+      this.windowBounceLight.intensity = 1.65;
       this.ceilingWashLight.color.set('#fff3de');
-      this.ceilingWashLight.intensity = 1.2;
-      this.renderer.toneMappingExposure = 1.09;
+      this.ceilingWashLight.intensity = 1.0;
+      this.renderer.toneMappingExposure = 1.04;
       this.n8aoPass.configuration.intensity = 2.35;
       this.n8aoPass.configuration.color.set('#14110e');
-      this.bloomPass.strength = 0.28;
-      this.bloomPass.radius = 0.44;
-      this.roomBuilder?.setSconceLightIntensity?.(1.0);
+      this.bloomPass.strength = 0.16;
+      this.bloomPass.radius = 0.34;
+      this.bloomPass.threshold = 0.95;
+      this.roomBuilder?.setSconceLightIntensity?.(0.55);
     }
 
     this._applyEnvironmentForPreset(preset);
     this._syncMirrorLedIntensity();
+    this._syncShowroomLights();
   }
 
   /**
@@ -273,11 +299,11 @@ export class ShowroomLighting {
     const isLedBacklit = this._lastMirrorType === 'led-backlit';
     const isNight = this.currentMode === 'night';
     if (isLedBacklit) {
-      this.mirrorLedLight.intensity = isNight ? 3.2 : 1.9;
-      this.mirrorLedLight.color.set(isNight ? '#ffdfa8' : '#fff2dc');
+      this.mirrorLedLight.intensity = isNight ? 2.4 : 1.5;
+      this.mirrorLedLight.color.set(isNight ? '#ffd59c' : '#fff2dc');
     } else {
-      this.mirrorLedLight.intensity = isNight ? 1.15 : 0.45;
-      this.mirrorLedLight.color.set('#ffe9c8');
+      this.mirrorLedLight.intensity = isNight ? 1.15 : 0.35;
+      this.mirrorLedLight.color.set('#ffe4bc');
     }
   }
 
