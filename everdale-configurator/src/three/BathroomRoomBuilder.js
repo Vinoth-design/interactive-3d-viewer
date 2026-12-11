@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getFloorTexture, getWallTexture } from '../utils/proceduralTextures';
 
 /**
@@ -392,40 +393,8 @@ export class BathroomRoomBuilder {
       this.vaseGroup.add(branch);
     });
 
-    // --- Woven Seagrass Towel Basket with Linen Sheen ---
-    const basket = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.145, 0.115, 0.27, 28),
-      new THREE.MeshStandardMaterial({ color: '#bfa17c', roughness: 0.88 })
-    );
-    basket.position.y = 0.135;
-    basket.castShadow = true;
-    basket.receiveShadow = true;
-
-    const towelMat1 = new THREE.MeshPhysicalMaterial({
-      color: '#f3f0ea',
-      roughness: 0.9,
-      sheen: 0.85,
-      sheenRoughness: 0.7,
-      sheenColor: new THREE.Color('#ffffff'),
-    });
-    const towel1 = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.22, 18), towelMat1);
-    towel1.position.set(-0.04, 0.26, -0.03);
-    towel1.rotation.z = 0.16;
-    towel1.castShadow = true;
-
-    const towelMat2 = new THREE.MeshPhysicalMaterial({
-      color: '#d8d3c8',
-      roughness: 0.92,
-      sheen: 0.8,
-      sheenRoughness: 0.72,
-      sheenColor: new THREE.Color('#efeae2'),
-    });
-    const towel2 = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.20, 18), towelMat2);
-    towel2.position.set(0.05, 0.24, 0.03);
-    towel2.rotation.z = -0.18;
-    towel2.castShadow = true;
-
-    this.basketGroup.add(basket, towel1, towel2);
+    // --- High-Detail Poly Haven Woven Rattan Basket (CC0: wicker_basket_02) ---
+    this._loadPolyHavenBasket();
 
     // --- Woven Bath Mat with Physical Fabric Sheen ---
     const bathMat = new THREE.Mesh(
@@ -443,6 +412,75 @@ export class BathroomRoomBuilder {
     bathMat.receiveShadow = true;
     bathMat.castShadow = true;
     this.bathMatGroup.add(bathMat);
+  }
+
+  _loadPolyHavenBasket() {
+    const loader = new GLTFLoader();
+    loader.load(
+      '/models/basket/wicker_basket_02_1k.gltf',
+      (gltf) => {
+        const basketScene = gltf.scene;
+        basketScene.name = 'PolyHaven_Wicker_Basket_02';
+
+        // Remove the separate leaning lid so the basket reads as a compact open
+        // woven floor basket with clean clearance beside all vanity widths (24"-61").
+        const lidNode = basketScene.getObjectByName('wicker_basket_02_lid');
+        if (lidNode && lidNode.parent) {
+          lidNode.parent.remove(lidNode);
+        }
+
+        basketScene.traverse((child) => {
+          if (!child.isMesh) return;
+          child.castShadow = true;
+          child.receiveShadow = true;
+
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((mat) => {
+            if (!mat) return;
+            // Poly Haven exports ARM (AO/Roughness/Metalness) on metallicRoughnessTexture;
+            // bind it to aoMap too so woven crevices stay crisp under HDRI + N8AOPass.
+            if (mat.roughnessMap && !mat.aoMap) {
+              mat.aoMap = mat.roughnessMap;
+              mat.aoMapIntensity = 0.8;
+            }
+            if (mat.map) mat.map.anisotropy = 8;
+            if (mat.normalMap) mat.normalMap.anisotropy = 8;
+            if (mat.roughnessMap) mat.roughnessMap.anisotropy = 8;
+            mat.envMapIntensity = 0.95;
+            mat.needsUpdate = true;
+          });
+        });
+
+        // Apply slight organic orientation before bounding-box normalization
+        basketScene.rotation.y = -0.35;
+        basketScene.updateMatrixWorld(true);
+
+        const rawBox = new THREE.Box3().setFromObject(basketScene);
+        const rawSize = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+
+        const targetHeight = 0.36;
+        const uniformScale = rawSize.y > 0 ? targetHeight / rawSize.y : 1.0;
+        basketScene.scale.setScalar(uniformScale);
+        basketScene.updateMatrixWorld(true);
+
+        const scaledBox = new THREE.Box3().setFromObject(basketScene);
+        const scaledCenter = new THREE.Vector3();
+        scaledBox.getCenter(scaledCenter);
+
+        basketScene.position.set(
+          -scaledCenter.x,
+          -scaledBox.min.y,
+          -scaledCenter.z
+        );
+
+        this.basketGroup.add(basketScene);
+      },
+      undefined,
+      (err) => {
+        console.warn('Failed to load Poly Haven basket model:', err);
+      }
+    );
   }
 
   /**
@@ -523,7 +561,7 @@ export class BathroomRoomBuilder {
       this.soapGroup.position.set(-0.275, 0, -0.115);
       this.candleGroup.position.set(-0.275, 0, 0.055);
       this.vaseGroup.position.set(0.275, 0, -0.095);
-      this.basketGroup.position.set(0.52, 0, -0.02);
+      this.basketGroup.position.set(0.57, 0, 0.01);
       if (this.contactShadow) {
         this.contactShadow.scale.set(0.85, 0.9, 1);
       }
@@ -531,7 +569,7 @@ export class BathroomRoomBuilder {
       this.soapGroup.position.set(-0.325, 0, -0.115);
       this.candleGroup.position.set(-0.318, 0, 0.055);
       this.vaseGroup.position.set(0.325, 0, -0.095);
-      this.basketGroup.position.set(0.62, 0, -0.02);
+      this.basketGroup.position.set(0.65, 0, 0.01);
       if (this.contactShadow) {
         this.contactShadow.scale.set(1.0, 1.0, 1);
       }
@@ -539,7 +577,7 @@ export class BathroomRoomBuilder {
       this.soapGroup.position.set(-0.365, 0, -0.115);
       this.candleGroup.position.set(-0.365, 0, 0.055);
       this.vaseGroup.position.set(0.365, 0, -0.095);
-      this.basketGroup.position.set(0.70, 0, -0.02);
+      this.basketGroup.position.set(0.73, 0, 0.01);
       if (this.contactShadow) {
         this.contactShadow.scale.set(1.15, 1.0, 1);
       }
@@ -547,7 +585,7 @@ export class BathroomRoomBuilder {
       this.soapGroup.position.set(-0.42, 0, -0.115);
       this.candleGroup.position.set(-0.42, 0, 0.055);
       this.vaseGroup.position.set(0.42, 0, -0.095);
-      this.basketGroup.position.set(0.84, 0, -0.02);
+      this.basketGroup.position.set(0.88, 0, 0.01);
       if (this.contactShadow) {
         this.contactShadow.scale.set(1.45, 1.0, 1);
       }
@@ -555,7 +593,7 @@ export class BathroomRoomBuilder {
       this.vaseGroup.position.set(0.0, 0, -0.095);
       this.soapGroup.position.set(-0.68, 0, -0.115);
       this.candleGroup.position.set(0.68, 0, -0.115);
-      this.basketGroup.position.set(1.00, 0, -0.02);
+      this.basketGroup.position.set(1.04, 0, 0.01);
       if (this.contactShadow) {
         this.contactShadow.scale.set(1.85, 1.0, 1);
       }
