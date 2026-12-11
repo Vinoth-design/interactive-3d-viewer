@@ -13,77 +13,14 @@ import {
 } from 'lucide-react';
 import {
   BRAND_CONFIG,
-  CABINET_FINISHES,
   CHANNELS,
-  COUNTERTOP_FINISHES,
-  FAUCET_OPTIONS,
-  HARDWARE_FINISHES,
-  MIRROR_OPTIONS,
-  PRODUCT_BASE,
   WIDTH_OPTIONS,
-  calculatePricing,
 } from '../config/productConfig';
-
-const pricingModules = import.meta.glob('../config/pricingEngine.js', { eager: true });
-const pdfModules = import.meta.glob('../utils/quotePdfGenerator.js', { eager: true });
+import { calculateQuote } from '../config/pricingEngine';
+import { generateQuotePdf } from '../utils/quotePdfGenerator';
 
 function formatMoney(value) {
   return `${BRAND_CONFIG.currencySymbol}${Number(value || 0).toFixed(2)}`;
-}
-
-function buildFallbackQuoteBom(config) {
-  const base = calculatePricing(config);
-  const widthOpt = WIDTH_OPTIONS.find((w) => w.id === config.width) || WIDTH_OPTIONS[1];
-  const finish = CABINET_FINISHES.find((f) => f.id === config.finish) || CABINET_FINISHES[0];
-  const hardware = HARDWARE_FINISHES.find((h) => h.id === config.hardware) || HARDWARE_FINISHES[0];
-  const countertop =
-    COUNTERTOP_FINISHES.find((c) => c.id === config.countertop) || COUNTERTOP_FINISHES[0];
-  const faucet = FAUCET_OPTIONS.find((f) => f.id === config.faucet) || FAUCET_OPTIONS[0];
-  const mirror = MIRROR_OPTIONS.find((m) => m.id === config.mirror) || MIRROR_OPTIONS[0];
-  const channel = CHANNELS.find((c) => c.id === config.tab) || CHANNELS[0];
-
-  const lineItems = (base.breakdown || []).map((item, idx) => ({
-    id: `line-${idx}`,
-    sku: `${widthOpt.sku}-${idx + 1}`,
-    name: item.label,
-    description: '',
-    qty: 1,
-    unitPrice: item.amount,
-    total: item.amount,
-    included: item.amount === 0,
-  }));
-
-  const isInStock = config.tab === 'in-stock';
-  const netSubtotal = base.afterRebate;
-  const estimatedShipping = netSubtotal >= 900 ? 0 : 79;
-  const estimatedTax = +(netSubtotal * 0.0825).toFixed(2);
-  const grandTotal = +(netSubtotal + estimatedShipping + estimatedTax).toFixed(2);
-  const depositToday = isInStock ? grandTotal : +(grandTotal * 0.5).toFixed(2);
-  const balanceDue = +(grandTotal - depositToday).toFixed(2);
-
-  return {
-    lineItems,
-    subtotal: base.subtotal,
-    rebateAmount: base.rebateValue,
-    afterRebate: base.afterRebate,
-    depositToday,
-    balanceDue,
-    estimatedShipping,
-    estimatedTax,
-    grandTotal,
-    leadTime: channel.leadTime,
-    skuSummary: `${widthOpt.sku}-${finish.code.replace(/\s+/g, '')}`,
-    dimensions: {
-      formattedImperial: `${widthOpt.topWidthIn}″W × ${PRODUCT_BASE.dimensions.depthIn}″D × ${PRODUCT_BASE.dimensions.heightIn}″H${
-        config.backsplash === 'included' ? ' (+4″ backsplash)' : ''
-      }`,
-    },
-    channel: {
-      id: channel.id,
-      label: channel.label,
-      depositNote: channel.depositNote,
-    },
-  };
 }
 
 export default function QuoteSummaryDrawer({
@@ -117,13 +54,7 @@ export default function QuoteSummaryDrawer({
     }
   }, [onCaptureSnapshot]);
 
-  const quoteBom = useMemo(() => {
-    const engineMod = Object.values(pricingModules)[0];
-    if (engineMod && typeof engineMod.calculateQuote === 'function') {
-      return engineMod.calculateQuote(config);
-    }
-    return buildFallbackQuoteBom(config);
-  }, [config]);
+  const quoteBom = useMemo(() => calculateQuote(config), [config]);
 
   const activeChannel = CHANNELS.find((c) => c.id === config.tab) || CHANNELS[0];
   const activeWidth = WIDTH_OPTIONS.find((w) => w.id === config.width) || WIDTH_OPTIONS[1];
@@ -168,9 +99,9 @@ export default function QuoteSummaryDrawer({
       }
 
       const data = await res.json();
-      const quoteObj = data.quote || data;
-      setSavedQuote(quoteObj);
-      onShowToast?.(`Quote ${quoteObj.id || 'saved'} created`);
+      const record = data?.id ? data : data?.quote || data;
+      setSavedQuote(record);
+      onShowToast?.(`Quote ${record.id || 'saved'} created`);
     } catch {
       onShowToast?.('Could not reach Quote API — verify server on port 3001');
     } finally {
@@ -198,16 +129,8 @@ export default function QuoteSummaryDrawer({
         setSnapshotUrl(currentSnap);
       }
 
-      const pdfMod = Object.values(pdfModules)[0];
-      const generatorFn = pdfMod?.generateQuotePdf || pdfMod?.default;
-
-      if (typeof generatorFn !== 'function') {
-        onShowToast?.('PDF generator module is not loaded yet');
-        return;
-      }
-
-      generatorFn({
-        quoteId: savedQuote?.id || `EVD-2026-DRAFT`,
+      generateQuotePdf({
+        quoteId: savedQuote?.id || 'EVD-2026-DRAFT',
         createdAt: savedQuote?.createdAt || new Date().toISOString(),
         config,
         quote: quoteBom,

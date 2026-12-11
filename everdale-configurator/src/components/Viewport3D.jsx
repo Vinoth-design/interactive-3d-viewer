@@ -28,6 +28,7 @@ const CAMERA_VIEWS = [
   { id: 'front', label: 'Front' },
   { id: 'top', label: 'Basin' },
   { id: 'drawers', label: 'Drawers' },
+  { id: 'showroom', label: 'Showroom' },
 ];
 
 const Viewport3D = forwardRef(function Viewport3D(
@@ -54,6 +55,7 @@ const Viewport3D = forwardRef(function Viewport3D(
   const [activePreset, setActivePreset] = useState('threeQuarter');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [vrSupported, setVrSupported] = useState(false);
+  const [isVRPresenting, setIsVRPresenting] = useState(false);
 
   // Check WebXR immersive-vr availability
   useEffect(() => {
@@ -114,6 +116,9 @@ const Viewport3D = forwardRef(function Viewport3D(
         setLoading(false);
         setLoadError('Unable to load 3D vanity model.');
       },
+      onVRSessionChange: (presenting) => {
+        setIsVRPresenting(Boolean(presenting));
+      },
     });
 
     managerRef.current = manager;
@@ -132,13 +137,6 @@ const Viewport3D = forwardRef(function Viewport3D(
       managerRef.current.applyConfig(config);
     }
   }, [config]);
-
-  // Push Day/Night mode updates if manager supports setDayNightMode
-  useEffect(() => {
-    if (managerRef.current?.setDayNightMode) {
-      managerRef.current.setDayNightMode(dayNightMode);
-    }
-  }, [dayNightMode]);
 
   // Listen to fullscreen state changes
   useEffect(() => {
@@ -174,6 +172,11 @@ const Viewport3D = forwardRef(function Viewport3D(
   };
 
   const handleEnterVR = async () => {
+    if (isVRPresenting) {
+      await managerRef.current?.exitVR?.();
+      return;
+    }
+
     const hasNativeXR =
       typeof navigator !== 'undefined' &&
       Boolean(navigator.xr) &&
@@ -187,19 +190,20 @@ const Viewport3D = forwardRef(function Viewport3D(
     }
 
     try {
-      if (managerRef.current?.enterVR) {
-        await managerRef.current.enterVR();
-      } else {
-        onShowToast?.('VR controller is initializing — please try again shortly.');
+      const started = await managerRef.current?.enterVR?.();
+      if (!started) {
+        onShowToast?.('Could not start WebXR VR session on this device.');
       }
     } catch {
       onShowToast?.('Could not start WebXR VR session on this device.');
     }
   };
 
-  const vrTooltip = vrSupported
-    ? 'Enter 1:1 WebXR VR Showroom'
-    : 'WebXR VR unavailable in this browser (requires WebXR headset/browser over HTTPS)';
+  const vrTooltip = isVRPresenting
+    ? 'Exit WebXR VR Showroom'
+    : vrSupported
+      ? 'Enter 1:1 WebXR VR Showroom'
+      : 'WebXR VR unavailable in this browser (requires WebXR headset/browser over HTTPS)';
 
   return (
     <section
@@ -295,13 +299,13 @@ const Viewport3D = forwardRef(function Viewport3D(
           {/* Enter VR Button with WebXR capability tooltip */}
           <button
             type="button"
-            className={`glass-pill-btn ${!vrSupported ? 'vr-unsupported' : ''}`}
+            className={`glass-pill-btn ${!vrSupported ? 'vr-unsupported' : ''} ${isVRPresenting ? 'ai-accent' : ''}`}
             onClick={handleEnterVR}
             title={vrTooltip}
-            aria-label="Enter VR Showroom"
+            aria-label={isVRPresenting ? 'Exit VR Showroom' : 'Enter VR Showroom'}
           >
             <Glasses size={14} />
-            <span>Enter VR</span>
+            <span>{isVRPresenting ? 'Exit VR' : 'Enter VR'}</span>
           </button>
         </div>
       </div>
