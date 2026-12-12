@@ -44,6 +44,7 @@ export default function ConfigPanel({
   onUpdateConfig,
   onResetStandard,
   onPrimaryAction,
+  onOpenQuote,
   onToggleSave,
   onOpenShare,
   onOpenSceneSettings,
@@ -306,6 +307,18 @@ export default function ConfigPanel({
           <div className="unsaved-note" role="status">
             You have unsaved changes.
           </div>
+        )}
+
+        {onOpenQuote && (
+          <button
+            type="button"
+            className="header-outline-btn"
+            style={{ width: '100%', justifyContent: 'center', padding: '9px 14px' }}
+            onClick={onOpenQuote}
+          >
+            <FileText size={14} />
+            <span>View Itemized BOM Quote &amp; Export PDF</span>
+          </button>
         )}
       </div>
 

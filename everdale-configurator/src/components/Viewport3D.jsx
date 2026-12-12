@@ -1,37 +1,25 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
   Eye,
   EyeOff,
   FolderOpen,
+  Glasses,
   Maximize2,
   Minimize2,
-  MoreHorizontal,
+  Moon,
   Move,
   RotateCcw,
   RotateCw,
   Ruler,
-  Share2,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   X,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { VanitySceneManager } from '../three/VanitySceneManager';
 import { getVariantById, WIDTH_OPTIONS } from '../catalog/index';
 import PartOptionsEditor, { getHotspotMeta } from './PartOptionsEditor';
-
-const CAMERA_VIEWS = [
-  { id: 'threeQuarter', label: 'Angled view' },
-  { id: 'front', label: 'Front' },
-  { id: 'side', label: 'Side' },
-  { id: 'top', label: 'Top' },
-  { id: 'detail', label: 'Detail' },
-];
 
 const HOTSPOT_DEFS = [
   { id: 'finish', label: 'Cabinet' },
@@ -48,12 +36,13 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     isInStock = true,
     isActive = true,
     activeHotspot = null,
+    dayNightMode = 'day',
+    onChangeDayNight,
     onSelectHotspot,
     onUpdateConfig,
     onToggleDimensions,
     onOpenSceneSettings,
-    onOpenShare,
-    onOpenAR,
+    onOpenAssistant,
     onSwitchToPhotos,
     onShowToast,
     fullscreenTargetRef,
@@ -71,11 +60,8 @@ const Viewport3D = React.forwardRef(function Viewport3D(
   const [switchingVariant, setSwitchingVariant] = useState(false);
   const [loadPct, setLoadPct] = useState(0);
   const [loadError, setLoadError] = useState(null);
-  const [activePreset, setActivePreset] = useState('threeQuarter');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showHotspots, setShowHotspots] = useState(true);
-  const [showCameraPresets, setShowCameraPresets] = useState(true);
-  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showStorageMenu, setShowStorageMenu] = useState(false);
   const [storageControls, setStorageControls] = useState([]);
   const [arHotspot, setArHotspot] = useState(null);
@@ -87,16 +73,15 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     drawersOpen: false,
     showHotspots: true,
   });
+  const [vrSupported, setVrSupported] = useState(false);
+  const [isVRPresenting, setIsVRPresenting] = useState(false);
 
-  const isSeries = config?.purchaseMode === 'series';
   const isRoslin = config?.product === 'roslin-series';
-  const isProductView = false;
-  const activeCameraViews = CAMERA_VIEWS;
+  const isProductView = config?.sceneMode === 'product';
   const variant =
     activeVariant ||
     getVariantById(config?.width, config?.product) ||
     WIDTH_OPTIONS[1];
-  const isDouble = variant?.basinCount === 2;
   const hasDoors = (variant?.doorCount || 0) > 0;
 
   const isTouch =
@@ -109,6 +94,29 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       setStorageControls(managerRef.current.getStorageControls());
     }
   };
+
+  useEffect(() => {
+    let mounted = true;
+    const checkXR = async () => {
+      try {
+        if (managerRef.current?.isVRSupported) {
+          const supported = await managerRef.current.isVRSupported();
+          if (mounted) setVrSupported(Boolean(supported));
+          return;
+        }
+        if (typeof navigator !== 'undefined' && navigator.xr?.isSessionSupported) {
+          const supported = await navigator.xr.isSessionSupported('immersive-vr');
+          if (mounted) setVrSupported(Boolean(supported));
+        }
+      } catch {
+        if (mounted) setVrSupported(false);
+      }
+    };
+    checkXR();
+    return () => {
+      mounted = false;
+    };
+  }, [loading]);
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -135,6 +143,9 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       onError: () => {
         setLoading(false);
         setLoadError("We couldn't load the 3D view. Your selections are still available.");
+      },
+      onVRSessionChange: (presenting) => {
+        setIsVRPresenting(Boolean(presenting));
       },
     });
 
@@ -166,7 +177,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (showMoreMenu) setShowMoreMenu(false);
         if (showStorageMenu) setShowStorageMenu(false);
         if (activeHotspot && onSelectHotspot) onSelectHotspot(null);
       }
@@ -177,12 +187,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       document.removeEventListener('fullscreenchange', onFsChange);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [activeHotspot, onSelectHotspot, showMoreMenu, showStorageMenu]);
-
-  const handleCameraPreset = (presetId) => {
-    setActivePreset(presetId);
-    managerRef.current?.setCameraPreset(presetId);
-  };
+  }, [activeHotspot, onSelectHotspot, showStorageMenu]);
 
   const handleRetry3D = () => {
     setLoadError(null);
@@ -192,69 +197,57 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     managerRef.current?.loadModel(widthOpt.modelFile || '/models/Everdale_31_Vanity_Interactive.glb', config);
   };
 
-  useImperativeHandle(ref, () => ({
-    focusPreset: (presetId, openDrawer = false) => {
-      setActivePreset(presetId || 'threeQuarter');
-      managerRef.current?.setCameraPreset(presetId || 'threeQuarter');
-      if (openDrawer) {
-        managerRef.current?.openLowerDrawerForInspection();
-      }
-    },
-    resetCamera: () => {
-      setActivePreset('threeQuarter');
-      managerRef.current?.resetCamera();
-    },
-    startAR: async (options = {}) => {
-      if (!managerRef.current) {
-        throw new Error('3D view is not ready yet.');
-      }
-      const includeMirror = Boolean(options.includeMirror);
-      setArState((prev) => ({ ...prev, includeMirror }));
-      await managerRef.current.startARSession(arOverlayRef.current, {
-        includeMirror,
-        onSessionStateChange: (next) => {
-          setArState((prev) => ({
-            ...prev,
-            active: Boolean(next.active),
-            placed: Boolean(next.placed),
-            floorDetected: Boolean(next.floorDetected),
-          }));
-        },
-      });
-    },
-    exportAR: async (format = 'glb', options = {}) => {
-      if (!managerRef.current) {
-        throw new Error('3D view is not ready yet.');
-      }
-      return managerRef.current.exportARModel(format, options);
-    },
-  }));
-
-  const handleResetCamera = () => {
-    setActivePreset('threeQuarter');
-    managerRef.current?.resetCamera();
-  };
-
-  const handleSnapshot = () => {
-    if (!managerRef.current) {
-      onShowToast?.("We couldn't prepare the image. Please try again.");
-      return;
-    }
-    try {
-      onShowToast?.('Preparing your image…');
-      const dataUrl = managerRef.current.captureSnapshot();
-      const link = document.createElement('a');
-      link.download = `${isRoslin ? 'Roslin' : 'Everdale'}-${config.width}-${config.finish}.png`;
-      link.href = dataUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      onShowToast?.('Image ready to download.');
-      setShowMoreMenu(false);
-    } catch {
-      onShowToast?.("We couldn't prepare the image. Please try again.");
-    }
-  };
+  useImperativeHandle(
+    ref,
+    () => ({
+      captureSnapshot: () => managerRef.current?.captureSnapshot?.() || null,
+      setCameraPreset: (presetId) => {
+        managerRef.current?.setCameraPreset?.(presetId);
+      },
+      setDrawerState: (target, open) => {
+        managerRef.current?.setDrawerState?.(target, open);
+      },
+      setDayNightMode: (mode) => {
+        managerRef.current?.setDayNightMode?.(mode);
+      },
+      enterVR: () => managerRef.current?.enterVR?.(),
+      isVRSupported: () => vrSupported,
+      focusPreset: (presetId, openDrawer = false) => {
+        managerRef.current?.setCameraPreset(presetId || 'threeQuarter');
+        if (openDrawer) {
+          managerRef.current?.openLowerDrawerForInspection();
+        }
+      },
+      resetCamera: () => {
+        managerRef.current?.resetCamera();
+      },
+      startAR: async (options = {}) => {
+        if (!managerRef.current) {
+          throw new Error('3D view is not ready yet.');
+        }
+        const includeMirror = Boolean(options.includeMirror);
+        setArState((prev) => ({ ...prev, includeMirror }));
+        await managerRef.current.startARSession(arOverlayRef.current, {
+          includeMirror,
+          onSessionStateChange: (next) => {
+            setArState((prev) => ({
+              ...prev,
+              active: Boolean(next.active),
+              placed: Boolean(next.placed),
+              floorDetected: Boolean(next.floorDetected),
+            }));
+          },
+        });
+      },
+      exportAR: async (format = 'glb', options = {}) => {
+        if (!managerRef.current) {
+          throw new Error('3D view is not ready yet.');
+        }
+        return managerRef.current.exportARModel(format, options);
+      },
+    }),
+    [vrSupported]
+  );
 
   const handleToggleFullscreen = () => {
     const targetEl = fullscreenTargetRef?.current || localContainerRef.current;
@@ -264,8 +257,41 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     } else {
       document.exitFullscreen?.();
     }
-    setShowMoreMenu(false);
   };
+
+  const handleEnterVR = async () => {
+    if (isVRPresenting) {
+      await managerRef.current?.exitVR?.();
+      return;
+    }
+
+    const hasNativeXR =
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.xr) &&
+      typeof navigator.xr.isSessionSupported === 'function';
+
+    if (!hasNativeXR || !vrSupported) {
+      onShowToast?.(
+        'WebXR VR requires a WebXR-capable browser or headset over HTTPS. Use AR or 3D orbit on desktop.'
+      );
+      return;
+    }
+
+    try {
+      const started = await managerRef.current?.enterVR?.();
+      if (!started) {
+        onShowToast?.('Could not start WebXR VR session on this device.');
+      }
+    } catch {
+      onShowToast?.('Could not start WebXR VR session on this device.');
+    }
+  };
+
+  const vrTooltip = isVRPresenting
+    ? 'Exit WebXR VR Showroom'
+    : vrSupported
+      ? 'Enter 1:1 WebXR VR Showroom'
+      : 'WebXR VR unavailable in this browser (requires WebXR headset/browser over HTTPS)';
 
   const handleHotspotClick = (hotspotId) => {
     if (!onSelectHotspot) return;
@@ -358,74 +384,67 @@ const Viewport3D = React.forwardRef(function Viewport3D(
         })}
       </div>
 
-      {/* Top-Left: Camera Presets Bar (Room view active always) */}
-      <div className="viewer-top-left-stack">
-        <div
-          className={`camera-presets-bar ${showCameraPresets ? 'expanded' : 'collapsed'}`}
-          role="toolbar"
-          aria-label="View angles"
-        >
-          {(showCameraPresets
-            ? activeCameraViews
-            : [activeCameraViews.find((view) => view.id === activePreset) || activeCameraViews[0]]
-          ).map((view) => (
-            <button
-              key={view.id}
-              type="button"
-              className={`preset-pill ${activePreset === view.id ? 'active' : ''}`}
-              onClick={() => handleCameraPreset(view.id)}
-            >
-              {view.label}
-            </button>
-          ))}
-
-          {showCameraPresets && (
+      {/* Top HUD: Day/Night Lighting Toggle + Enter VR */}
+      <div className="viewport-top-hud">
+        <div className="viewport-top-actions">
+          <div
+            className={`day-night-pill ${dayNightMode === 'night' ? 'is-night' : ''}`}
+            role="group"
+            aria-label="Showroom Day or Night Lighting"
+          >
             <button
               type="button"
-              className="preset-pill preset-reset"
-              onClick={handleResetCamera}
-              title="Reset view"
-              aria-label="Reset view"
+              className={`day-night-option ${dayNightMode === 'day' ? 'active-day' : ''}`}
+              onClick={() => onChangeDayNight?.('day')}
+              aria-pressed={dayNightMode === 'day'}
+              title="Daylight Showroom Mode"
             >
-              <RotateCcw size={13} />
+              <Sun size={13} />
+              <span>Day</span>
             </button>
-          )}
+            <button
+              type="button"
+              className={`day-night-option ${dayNightMode === 'night' ? 'active-night' : ''}`}
+              onClick={() => onChangeDayNight?.('night')}
+              aria-pressed={dayNightMode === 'night'}
+              title="Night Ambience Mode"
+            >
+              <Moon size={13} />
+              <span>Night</span>
+            </button>
+          </div>
 
           <button
             type="button"
-            className="preset-pill preset-chevron-toggle"
-            onClick={() => setShowCameraPresets((prev) => !prev)}
-            title={showCameraPresets ? 'Hide view options' : 'Show view options'}
-            aria-label={showCameraPresets ? 'Hide view options' : 'Show view options'}
-            aria-expanded={showCameraPresets}
+            className={`glass-pill-btn ${!vrSupported ? 'vr-unsupported' : ''} ${isVRPresenting ? 'ai-accent' : ''}`}
+            onClick={handleEnterVR}
+            title={vrTooltip}
+            aria-label={isVRPresenting ? 'Exit VR Showroom' : 'Enter VR Showroom'}
           >
-            {showCameraPresets ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+            <Glasses size={14} />
+            <span>{isVRPresenting ? 'Exit VR' : 'Enter VR'}</span>
           </button>
         </div>
       </div>
 
-      {/* Right Compact Toolbar (Primary Tools + Keyboard Storage Menu + More Menu) */}
+      {/* Right Compact Toolbar */}
       <div className="floating-toolbar" aria-label="Viewer controls">
-        <div className="toolbar-group">
-          <button
-            type="button"
-            className="tool-icon-btn"
-            title="Zoom in"
-            aria-label="Zoom in"
-            onClick={() => managerRef.current?.zoom(0.8)}
-          >
-            <ZoomIn size={17} />
-          </button>
-          <button
-            type="button"
-            className="tool-icon-btn"
-            title="Zoom out"
-            aria-label="Zoom out"
-            onClick={() => managerRef.current?.zoom(1.25)}
-          >
-            <ZoomOut size={17} />
-          </button>
-        </div>
+        {onOpenAssistant && (
+          <div className="toolbar-group">
+            <motion.button
+              type="button"
+              className="tool-icon-btn"
+              title="AI Design Concierge"
+              aria-label="Open AI Design Concierge"
+              onClick={onOpenAssistant}
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.92 }}
+              style={{ color: 'var(--brand)' }}
+            >
+              <Sparkles size={18} />
+            </motion.button>
+          </div>
+        )}
 
         <div className="toolbar-group">
           <button
@@ -459,7 +478,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
             onClick={() => {
               syncStorageState();
               setShowStorageMenu((v) => !v);
-              setShowMoreMenu(false);
             }}
           >
             <FolderOpen size={17} />
@@ -477,20 +495,20 @@ const Viewport3D = React.forwardRef(function Viewport3D(
           >
             <SlidersHorizontal size={17} />
           </button>
+        </div>
 
-          <button
+        <div className="toolbar-group">
+          <motion.button
             type="button"
-            className={`tool-icon-btn ${showMoreMenu ? 'active' : ''}`}
-            title="More options"
-            aria-label="More options"
-            aria-expanded={showMoreMenu}
-            onClick={() => {
-              setShowMoreMenu((v) => !v);
-              setShowStorageMenu(false);
-            }}
+            className="tool-icon-btn"
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            onClick={handleToggleFullscreen}
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.92 }}
           >
-            <MoreHorizontal size={17} />
-          </button>
+            {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          </motion.button>
         </div>
 
         {/* Keyboard-accessible Storage Popover */}
@@ -529,42 +547,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
                 </button>
               ))}
             </div>
-          </div>
-        )}
-
-        {/* Secondary More Menu (Download image, Share design, Fullscreen) */}
-        {showMoreMenu && (
-          <div className="viewer-popover-menu" role="menu" aria-label="More viewer actions">
-            <button
-              type="button"
-              role="menuitem"
-              className="viewer-menu-item"
-              onClick={handleSnapshot}
-            >
-              <Download size={14} />
-              <span>Download image</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="viewer-menu-item"
-              onClick={() => {
-                setShowMoreMenu(false);
-                onOpenShare?.();
-              }}
-            >
-              <Share2 size={14} />
-              <span>Share design</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="viewer-menu-item"
-              onClick={handleToggleFullscreen}
-            >
-              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              <span>{isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}</span>
-            </button>
           </div>
         )}
       </div>

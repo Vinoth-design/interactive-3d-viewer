@@ -31,7 +31,7 @@ import {
   calculatePricing,
   PRODUCTS,
   getVariantHighlights,
-} from '../catalog/index';
+} from '../catalog/index.js';
 
 export const PRODUCT_BASE = {
   id: 'everdale-vanity',

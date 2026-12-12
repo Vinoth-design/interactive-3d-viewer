@@ -35,12 +35,15 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
     activeVariant,
     isInStock = true,
     activeHotspot,
+    dayNightMode = 'day',
+    onChangeDayNight,
     onSelectHotspot,
     onUpdateConfig,
     onToggleDimensions,
     onOpenSceneSettings,
     onOpenShare,
     onOpenAR,
+    onOpenAssistant,
     onShowToast,
   },
   ref
@@ -65,6 +68,23 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
     exportAR: async (format, options) => {
       setMode('3d');
       return viewportRef.current?.exportAR(format, options);
+    },
+    captureSnapshot: () => viewportRef.current?.captureSnapshot?.() || null,
+    setCameraPreset: (preset) => {
+      setMode('3d');
+      viewportRef.current?.setCameraPreset?.(preset);
+    },
+    setDrawerState: (target, open) => viewportRef.current?.setDrawerState?.(target, open),
+    setDayNightMode: (nextMode) => viewportRef.current?.setDayNightMode?.(nextMode),
+    enterVR: () => viewportRef.current?.enterVR?.(),
+    isVRSupported: () => viewportRef.current?.isVRSupported?.() || false,
+    focusPreset: (preset, openDrawer) => {
+      setMode('3d');
+      viewportRef.current?.focusPreset?.(preset, openDrawer);
+    },
+    resetCamera: () => {
+      setMode('3d');
+      viewportRef.current?.resetCamera?.();
     },
   }));
 
@@ -134,12 +154,15 @@ const ShowroomStage = React.forwardRef(function ShowroomStage(
           isInStock={isInStock}
           isActive={mode === '3d'}
           activeHotspot={activeHotspot}
+          dayNightMode={dayNightMode}
+          onChangeDayNight={onChangeDayNight}
           onSelectHotspot={onSelectHotspot}
           onUpdateConfig={onUpdateConfig}
           onToggleDimensions={onToggleDimensions}
           onOpenSceneSettings={onOpenSceneSettings}
           onOpenShare={onOpenShare}
           onOpenAR={onOpenAR}
+          onOpenAssistant={onOpenAssistant}
           onSwitchToPhotos={() => setMode('gallery')}
           onShowToast={onShowToast}
           fullscreenTargetRef={stageContainerRef}

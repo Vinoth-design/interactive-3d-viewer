@@ -11,6 +11,7 @@ import {
   DEFAULT_CONFIG,
   FAUCET_OPTIONS,
   HARDWARE_FINISHES,
+  MIRROR_OPTIONS,
   PricingService,
   VANITY_VARIANTS,
   validateConfiguration,
@@ -29,11 +30,12 @@ import ShowroomStage from './components/ShowroomStage';
 import ConfigPanel from './components/ConfigPanel';
 import ProductDetailsSections from './components/ProductDetailsSections';
 import ErrorBoundary from './components/ErrorBoundary';
+import AIAssistantDrawer from './components/AIAssistantDrawer';
+import QuoteSummaryDrawer from './components/QuoteSummaryDrawer';
 import {
   ARModal,
   CartDrawer,
   HelpModal,
-  QuoteSpecModal,
   SavedDesignsDrawer,
   ScanTagModal,
   SceneSettingsModal,
@@ -50,6 +52,9 @@ export default function App() {
     ...readConfigFromUrl(),
     sceneMode: 'room',
   }));
+  const [dayNightMode, setDayNightMode] = useState(() =>
+    readConfigFromUrl().lighting === 'evening' ? 'night' : 'day'
+  );
 
   const [cartItems, setCartItems] = useState(() => {
     try {
@@ -77,7 +82,7 @@ export default function App() {
       return 'ar';
     }
     return null;
-  }); // 'scene' | 'share' | 'ar' | 'help' | 'scan' | 'cart' | 'quote' | 'saved' | 'support'
+  }); // 'scene' | 'share' | 'ar' | 'help' | 'scan' | 'cart' | 'quote' | 'saved' | 'support' | 'assistant'
   const [supportTab, setSupportTab] = useState('support');
   const [activeHotspot, setActiveHotspot] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
@@ -94,6 +99,30 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toastMsg]);
 
+  // If URL includes ?quoteId=EVD-..., fetch saved quote config
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const quoteId = params.get('quoteId') || params.get('quote');
+    if (!quoteId) return;
+
+    fetch(`/api/quotes/${encodeURIComponent(quoteId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const loadedConfig = data?.quote?.config || data?.config;
+        if (loadedConfig && typeof loadedConfig === 'object') {
+          const validated = validateConfiguration({ ...DEFAULT_CONFIG, ...loadedConfig, sceneMode: 'room' });
+          setConfig({ ...validated.config, sceneMode: 'room' });
+          setDayNightMode(validated.config.lighting === 'evening' ? 'night' : 'day');
+          setActiveView('pdp');
+          showToast(`Loaded quote ${quoteId}`);
+        }
+      })
+      .catch(() => {
+        // Ignore when offline
+      });
+  }, [showToast]);
+
+  // Keep browser URL query parameters synced with active selections
   useEffect(() => {
     syncConfigToUrl(config, activeView);
   }, [config, activeView]);
@@ -184,6 +213,9 @@ export default function App() {
 
   const updateConfig = useCallback(
     (patch) => {
+      if (patch?.lighting) {
+        setDayNightMode(patch.lighting === 'evening' ? 'night' : 'day');
+      }
       setConfig((prev) => {
         const merged = { ...prev, ...patch, sceneMode: 'room' };
         const validated = validateConfiguration(merged);
@@ -223,6 +255,148 @@ export default function App() {
       });
     },
     []
+  );
+
+  const handleChangeDayNight = useCallback((mode) => {
+    const normalized = mode === 'night' ? 'night' : 'day';
+    setDayNightMode(normalized);
+    showroomRef.current?.setDayNightMode?.(normalized);
+    setConfig((prev) => ({
+      ...prev,
+      lighting: normalized === 'night' ? 'evening' : 'daylight',
+    }));
+  }, []);
+
+  // Execute tool calls returned by POST /api/assistant
+  const handleApplyToolCalls = useCallback(
+    (toolCalls = [], suggestedConfig = null) => {
+      const badges = [];
+      let appliedConfigUpdate = false;
+
+      const recordConfigBadges = (patch) => {
+        if (patch.width) badges.push(`Width → ${patch.width}″`);
+        if (patch.finish) {
+          const fin = CABINET_FINISHES.find((f) => f.id === patch.finish);
+          badges.push(`Finish → ${fin?.name || patch.finish}`);
+        }
+        if (patch.hardware) {
+          const hw = HARDWARE_FINISHES.find((h) => h.id === patch.hardware);
+          badges.push(`Hardware → ${hw?.name || patch.hardware}`);
+        }
+        if (patch.countertop) {
+          const ct = COUNTERTOP_FINISHES.find((c) => c.id === patch.countertop);
+          badges.push(`Top → ${ct?.name || patch.countertop}`);
+        }
+        if (patch.mirror) {
+          const mir = MIRROR_OPTIONS.find((m) => m.id === patch.mirror);
+          badges.push(`Mirror → ${mir?.name || patch.mirror}`);
+        }
+        if (patch.faucet) {
+          const fau = FAUCET_OPTIONS.find((f) => f.id === patch.faucet);
+          badges.push(`Faucet → ${fau?.name || patch.faucet}`);
+        }
+        if (patch.lighting) {
+          badges.push(`Lighting → ${patch.lighting}`);
+        }
+      };
+
+      const allowedKeys = [
+        'tab',
+        'width',
+        'depth',
+        'finish',
+        'hardware',
+        'countertop',
+        'backsplash',
+        'faucet',
+        'faucetFinish',
+        'mirror',
+        'frame',
+        'showDimensions',
+        'showTrays',
+        'wall',
+        'floor',
+        'lighting',
+        'showProps',
+      ];
+
+      for (const call of toolCalls) {
+        const name = call.name || call.tool || call.type;
+        const args = call.arguments || call.args || call.input || call.payload || {};
+
+        if (name === 'update_configuration' || name === 'updateConfig') {
+          const patch = args.config || args.patch || args;
+          const cleanPatch = {};
+          for (const key of allowedKeys) {
+            if (patch[key] !== undefined && patch[key] !== null) {
+              cleanPatch[key] = patch[key];
+            }
+          }
+          if (Object.keys(cleanPatch).length > 0) {
+            updateConfig(cleanPatch);
+            appliedConfigUpdate = true;
+            recordConfigBadges(cleanPatch);
+          }
+        } else if (name === 'recommend_within_budget') {
+          if (suggestedConfig && typeof suggestedConfig === 'object') {
+            const cleanPatch = {};
+            for (const key of allowedKeys) {
+              if (suggestedConfig[key] !== undefined && suggestedConfig[key] !== null) {
+                cleanPatch[key] = suggestedConfig[key];
+              }
+            }
+            if (Object.keys(cleanPatch).length > 0) {
+              updateConfig(cleanPatch);
+              appliedConfigUpdate = true;
+            }
+          }
+          if (args.maxBudget) {
+            badges.push(`Budget ≤ $${args.maxBudget}`);
+          }
+        } else if (name === 'set_camera_preset' || name === 'setCameraPreset') {
+          const preset = args.preset || args.cameraPreset || args.view;
+          if (preset) {
+            showroomRef.current?.setCameraPreset?.(preset);
+            badges.push(`Camera → ${preset}`);
+          }
+        } else if (name === 'toggle_drawer' || name === 'setDrawerState') {
+          const target = args.target || args.drawer || 'd1';
+          const open = typeof args.open === 'boolean' ? args.open : undefined;
+          showroomRef.current?.setDrawerState?.(target, open);
+          badges.push(
+            `Drawer (${target}) → ${open === undefined ? 'Toggled' : open ? 'Open' : 'Closed'}`
+          );
+        } else if (name === 'set_lighting_mode' || name === 'setDayNightMode') {
+          const mode = args.mode || args.lightingMode || 'day';
+          if (mode === 'day' || mode === 'night') {
+            setDayNightMode(mode);
+            showroomRef.current?.setDayNightMode?.(mode);
+            const targetPreset = args.preset || (mode === 'night' ? 'evening' : 'daylight');
+            updateConfig({ lighting: targetPreset });
+            badges.push(`Mood → ${mode === 'night' ? 'Night' : 'Day'}`);
+          } else {
+            updateConfig({ lighting: mode });
+            badges.push(`Lighting → ${mode}`);
+          }
+        }
+      }
+
+      if (!appliedConfigUpdate && suggestedConfig && typeof suggestedConfig === 'object') {
+        const diffPatch = {};
+        for (const key of allowedKeys) {
+          if (suggestedConfig[key] !== undefined && suggestedConfig[key] !== config[key]) {
+            diffPatch[key] = suggestedConfig[key];
+          }
+        }
+        if (Object.keys(diffPatch).length > 0) {
+          updateConfig(diffPatch);
+          recordConfigBadges(diffPatch);
+        }
+      }
+
+      return badges;
+    },
+    [config, updateConfig]
   );
 
   const handleResetStandard = useCallback(() => {
@@ -509,6 +683,7 @@ export default function App() {
         }}
         onOpenCart={() => setActiveModal('cart')}
         onOpenSaved={() => setActiveModal('saved')}
+        onOpenAssistant={() => setActiveModal('assistant')}
         onOpenHelp={() => setActiveModal('help')}
         onOpenScan={() => setActiveModal('scan')}
       />
@@ -540,12 +715,15 @@ export default function App() {
                 activeVariant={activeVariant}
                 isInStock={isInStock}
                 activeHotspot={activeHotspot}
+                dayNightMode={dayNightMode}
+                onChangeDayNight={handleChangeDayNight}
                 onSelectHotspot={setActiveHotspot}
                 onUpdateConfig={updateConfig}
                 onToggleDimensions={() => updateConfig({ showDimensions: !config.showDimensions })}
                 onOpenSceneSettings={() => setActiveModal('scene')}
                 onOpenShare={() => setActiveModal('share')}
                 onOpenAR={() => setActiveModal('ar')}
+                onOpenAssistant={() => setActiveModal('assistant')}
                 onShowToast={showToast}
               />
 
@@ -562,6 +740,7 @@ export default function App() {
                 onUpdateConfig={updateConfig}
                 onResetStandard={handleResetStandard}
                 onPrimaryAction={handlePrimaryAction}
+                onOpenQuote={() => setActiveModal('quote')}
                 onToggleSave={handleToggleSave}
                 onOpenShare={() => setActiveModal('share')}
                 onOpenSceneSettings={() => setActiveModal('scene')}
@@ -751,17 +930,25 @@ export default function App() {
             />
           )}
 
-          {activeModal === 'quote' && (
-            <QuoteSpecModal
-              key="quote"
-              product={product}
-              activeVariant={activeVariant}
+          {activeModal === 'assistant' && (
+            <AIAssistantDrawer
+              key="assistant"
               config={config}
-              pricing={pricing}
-              eligibility={eligibility}
-              summaryText={activeSummaryText}
-              onDownloadSpecSheet={handleDownloadSpecSheet}
-              onExportSpecJson={handleExportSpecJson}
+              onApplyToolCalls={handleApplyToolCalls}
+              onClose={() => setActiveModal(null)}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeModal === 'quote' && (
+            <QuoteSummaryDrawer
+              key="quote"
+              config={config}
+              shareUrl={shareUrl}
+              cartItems={cartItems}
+              onRemoveCartItem={(id) => setCartItems((prev) => prev.filter((i) => i.id !== id))}
+              onClearCart={() => setCartItems([])}
+              onCaptureSnapshot={() => showroomRef.current?.captureSnapshot?.() || null}
               onClose={() => setActiveModal(null)}
               onShowToast={showToast}
             />

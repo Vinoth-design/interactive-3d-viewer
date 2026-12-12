@@ -5,6 +5,7 @@ import {
   HelpCircle,
   QrCode,
   ShoppingBag,
+  Sparkles,
 } from 'lucide-react';
 import { BRAND_CONFIG, CatalogService } from '../catalog/index';
 
@@ -17,6 +18,7 @@ export default function Header({
   onOpenCollection,
   onOpenCart,
   onOpenSaved,
+  onOpenAssistant,
   onOpenHelp,
   onOpenScan,
 }) {
@@ -138,6 +140,18 @@ export default function Header({
           >
             <Bookmark size={14} />
             <span className="cart-badge-pill">{savedCount}</span>
+          </button>
+        )}
+
+        {onOpenAssistant && (
+          <button
+            type="button"
+            className="header-ai-btn"
+            onClick={onOpenAssistant}
+            aria-label="Open AI Design Concierge"
+          >
+            <Sparkles size={14} />
+            <span>AI Concierge</span>
           </button>
         )}
 

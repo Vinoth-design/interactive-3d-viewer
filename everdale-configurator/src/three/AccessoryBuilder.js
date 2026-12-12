@@ -26,28 +26,32 @@ export class AccessoryBuilder {
 
     const brushedNormal = getBrushedMetalNormal();
 
-    this.faucetMetalMat = new THREE.MeshStandardMaterial({
+    this.faucetMetalMat = new THREE.MeshPhysicalMaterial({
       color: '#b08b4f',
       metalness: 0.88,
-      roughness: 0.30,
+      roughness: 0.28,
       normalMap: brushedNormal,
       normalScale: new THREE.Vector2(0.35, 0.35),
+      clearcoat: 0.15,
+      clearcoatRoughness: 0.2,
       envMapIntensity: 1.15,
     });
 
     this.mirrorGlassMat = new THREE.MeshPhysicalMaterial({
-      color: '#dfe8ec',
+      color: '#eef3f6',
       metalness: 0.96,
-      roughness: 0.025,
+      roughness: 0.03,
       clearcoat: 1.0,
       clearcoatRoughness: 0.02,
-      envMapIntensity: 0.92,
+      envMapIntensity: 1.45,
     });
 
-    this.mirrorFrameMat = new THREE.MeshStandardMaterial({
+    this.mirrorFrameMat = new THREE.MeshPhysicalMaterial({
       color: '#899281',
       metalness: 0.05,
       roughness: 0.42,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.3,
     });
 
     this.mirrorBackingMat = new THREE.MeshStandardMaterial({

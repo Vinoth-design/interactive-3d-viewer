@@ -3,17 +3,16 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   getBathMatPBR,
   getBrushedMetalNormal,
-  getFabricPBR,
   getFloorPBR,
   getTerryClothPBR,
   getWallPBR,
-  getWoodTextures,
 } from '../utils/proceduralTextures';
 
 /**
- * Builds the photorealistic architectural bathroom room staging (PBR wall, baseboard, PBR floor,
- * contact shadow) and loads real Poly Haven CC0 & Blender-modeled 3D styling props
- * positioned adaptively across 24", 31", 37", 49", and 61" vanities.
+ * Builds the architectural 4-wall bathroom showroom fallback (PBR floor, walls, baseboard,
+ * ceiling with recessed downlights, left black-steel framed window + courtyard exterior,
+ * and contact shadow) and loads real Poly Haven CC0 & Blender-modeled 3D styling props
+ * (including wicker_basket_02_1k) positioned adaptively across 24"–61" and Roslin vanities.
  */
 export class BathroomRoomBuilder {
   constructor() {
@@ -22,17 +21,27 @@ export class BathroomRoomBuilder {
     this.isDisposed = false;
     this.gltfLoader = new GLTFLoader();
 
-    this.wallMat = new THREE.MeshStandardMaterial({
+    this.wallMat = new THREE.MeshPhysicalMaterial({
       color: '#ded9d0',
-      roughness: 0.82,
+      roughness: 0.84,
       metalness: 0.0,
+      clearcoat: 0.04,
+      clearcoatRoughness: 0.6,
       envMapIntensity: 0.45,
     });
 
-    this.floorMat = new THREE.MeshStandardMaterial({
-      color: '#f4f2ee',
-      roughness: 0.44,
+    this.sideWallMat = new THREE.MeshPhysicalMaterial({
+      color: '#e5e1da',
+      roughness: 0.86,
       metalness: 0.02,
+    });
+
+    this.floorMat = new THREE.MeshPhysicalMaterial({
+      color: '#f4f2ee',
+      roughness: 0.46,
+      metalness: 0.02,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.35,
       envMapIntensity: 0.65,
     });
 
@@ -56,6 +65,15 @@ export class BathroomRoomBuilder {
       clearcoat: 0.35,
       clearcoatRoughness: 0.15,
     });
+
+    this.courtyardSkyMat = new THREE.MeshBasicMaterial({
+      color: '#dce9f4',
+    });
+
+    // Shell group can be toggled off cleanly when Showroom_Bathroom_Modern.glb is loaded
+    this.shellGroup = new THREE.Group();
+    this.shellGroup.name = 'Fallback_Showroom_Shell';
+    this.root.add(this.shellGroup);
 
     this.propsGroup = new THREE.Group();
     this.propsGroup.name = 'Bathroom_Styling_Props';
@@ -108,6 +126,9 @@ export class BathroomRoomBuilder {
     this.contactShadow = null;
     this.sconcePointLights = [];
     this._loadedProps = [];
+    this.recessedTrimMats = [];
+    this._showroomLoaded = false;
+    this._hasRugInShowroom = false;
 
     this._lastWidth = null;
     this._lastMirror = null;
@@ -123,38 +144,182 @@ export class BathroomRoomBuilder {
   }
 
   _buildRoomShell() {
+    const roomW = 5.2;
+    const roomD = 4.6;
+    const roomH = 3.0;
+    const backZ = -0.244;
+    const frontZ = backZ + roomD; // +4.356
+    const centerZ = backZ + roomD / 2; // +2.056
+
     // 1. Floor plane at Y = 0
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10.0, 8.0), this.floorMat);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), this.floorMat);
     floor.name = 'Room_Floor';
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0, 2.4);
+    floor.position.set(0, 0, centerZ);
     floor.receiveShadow = true;
     this.floorMesh = floor;
-    this.root.add(floor);
+    this.shellGroup.add(floor);
 
     // 2. Back wall cleanly behind vanity/backsplash (Z = -0.244 m)
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(10.0, 4.4), this.wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), this.wallMat);
     backWall.name = 'Room_Back_Wall';
-    backWall.position.set(0, 2.2, -0.244);
+    backWall.position.set(0, roomH / 2, backZ);
     backWall.receiveShadow = true;
     this.wallMesh = backWall;
-    this.root.add(backWall);
+    this.shellGroup.add(backWall);
 
-    // 3. Baseboard trim along back wall
+    // 3. Right enclosed wall (X = +2.6 m)
+    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(roomD, roomH), this.sideWallMat);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.position.set(roomW / 2, roomH / 2, centerZ);
+    rightWall.receiveShadow = true;
+    this.shellGroup.add(rightWall);
+
+    // 4. Rear enclosed wall (Z = +4.356 m, inward-facing only so desktop orbit never clips)
+    const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), this.sideWallMat);
+    frontWall.rotation.y = Math.PI;
+    frontWall.position.set(0, roomH / 2, frontZ);
+    frontWall.receiveShadow = true;
+    this.shellGroup.add(frontWall);
+
+    // 5. Left wall with architectural black-steel window opening (X = -2.6 m)
+    const leftX = -roomW / 2;
+    const leftWallGroup = new THREE.Group();
+    leftWallGroup.position.set(leftX, 0, 0);
+
+    // Wall segments around window (window Z in [-0.05, 1.75], Y in [0.35, 2.55])
+    const leftFrontSeg = new THREE.Mesh(new THREE.PlaneGeometry(roomD - 1.994, roomH), this.sideWallMat);
+    leftFrontSeg.rotation.y = Math.PI / 2;
+    leftFrontSeg.position.set(0, roomH / 2, 1.75 + (roomD - 1.994) / 2);
+    leftFrontSeg.receiveShadow = true;
+
+    const leftBackSeg = new THREE.Mesh(new THREE.PlaneGeometry(0.194, roomH), this.sideWallMat);
+    leftBackSeg.rotation.y = Math.PI / 2;
+    leftBackSeg.position.set(0, roomH / 2, backZ + 0.194 / 2);
+    leftBackSeg.receiveShadow = true;
+
+    const leftBottomSeg = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.35), this.sideWallMat);
+    leftBottomSeg.rotation.y = Math.PI / 2;
+    leftBottomSeg.position.set(0, 0.175, 0.85);
+    leftBottomSeg.receiveShadow = true;
+
+    const leftTopSeg = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), this.sideWallMat);
+    leftTopSeg.rotation.y = Math.PI / 2;
+    leftTopSeg.position.set(0, 2.775, 0.85);
+    leftTopSeg.receiveShadow = true;
+
+    leftWallGroup.add(leftFrontSeg, leftBackSeg, leftBottomSeg, leftTopSeg);
+
+    // Black-steel window frame & mullions
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: '#202226',
+      metalness: 0.72,
+      roughness: 0.36,
+    });
+    const frameW = 1.8;
+    const frameH = 2.2;
+    const frameCenterZ = 0.85;
+    const frameCenterY = 1.45;
+    const barThick = 0.036;
+
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, barThick, frameW), steelMat);
+    topBar.position.set(0.01, frameCenterY + frameH / 2 - barThick / 2, frameCenterZ);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, barThick, frameW), steelMat);
+    botBar.position.set(0.01, frameCenterY - frameH / 2 + barThick / 2, frameCenterZ);
+    const mullionV1 = new THREE.Mesh(new THREE.BoxGeometry(0.04, frameH, barThick), steelMat);
+    mullionV1.position.set(0.01, frameCenterY, frameCenterZ - frameW / 2 + barThick / 2);
+    const mullionV2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, frameH, barThick), steelMat);
+    mullionV2.position.set(0.01, frameCenterY, frameCenterZ + frameW / 2 - barThick / 2);
+    const mullionMid = new THREE.Mesh(new THREE.BoxGeometry(0.032, frameH, 0.024), steelMat);
+    mullionMid.position.set(0.01, frameCenterY, frameCenterZ);
+    const mullionHoriz = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, frameW), steelMat);
+    mullionHoriz.position.set(0.01, frameCenterY + 0.18, frameCenterZ);
+    leftWallGroup.add(topBar, botBar, mullionV1, mullionV2, mullionMid, mullionHoriz);
+
+    // Subtle glass pane
+    const glassPane = new THREE.Mesh(
+      new THREE.PlaneGeometry(frameW - 0.06, frameH - 0.06),
+      new THREE.MeshPhysicalMaterial({
+        color: '#eef6fc',
+        roughness: 0.06,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.16,
+      })
+    );
+    glassPane.rotation.y = Math.PI / 2;
+    glassPane.position.set(0.01, frameCenterY, frameCenterZ);
+    leftWallGroup.add(glassPane);
+
+    // Courtyard exterior backdrop & planter greenery outside the window
+    const skyBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 3.0), this.courtyardSkyMat);
+    skyBackdrop.rotation.y = Math.PI / 2;
+    skyBackdrop.position.set(-0.75, 1.5, frameCenterZ);
+    leftWallGroup.add(skyBackdrop);
+
+    const extWall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.15, 1.1, 2.5),
+      new THREE.MeshStandardMaterial({ color: '#c4bdb2', roughness: 0.9 })
+    );
+    extWall.position.set(-0.55, 0.55, frameCenterZ);
+    leftWallGroup.add(extWall);
+
+    this.shellGroup.add(leftWallGroup);
+
+    // 6. Ceiling with recessed architectural downlight bezels
+    const ceilingMat = new THREE.MeshStandardMaterial({
+      color: '#f2f0ec',
+      roughness: 0.9,
+      metalness: 0.0,
+    });
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), ceilingMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, roomH, centerZ);
+    ceiling.receiveShadow = true;
+    this.shellGroup.add(ceiling);
+
+    const bezelMat = new THREE.MeshStandardMaterial({ color: '#2b2d30', roughness: 0.45, metalness: 0.4 });
+    const downlightCoords = [
+      [-1.1, 0.75],
+      [1.1, 0.75],
+      [-1.1, 2.35],
+      [1.1, 2.35],
+    ];
+    downlightCoords.forEach(([dx, dz]) => {
+      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.012, 24), bezelMat);
+      bezel.position.set(dx, roomH - 0.006, dz);
+      const lensMat = new THREE.MeshStandardMaterial({
+        color: '#fffbf2',
+        emissive: '#ffe9c4',
+        emissiveIntensity: 0.7,
+        roughness: 0.25,
+      });
+      this.recessedTrimMats.push(lensMat);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.014, 24), lensMat);
+      lens.position.set(dx, roomH - 0.008, dz);
+      this.shellGroup.add(bezel, lens);
+    });
+
+    // 7. Baseboard trim along back & side walls
     const baseboardMat = new THREE.MeshStandardMaterial({
       color: '#eae7e0',
       roughness: 0.48,
       metalness: 0.0,
       envMapIntensity: 0.45,
     });
-    const baseboard = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.102, 0.014), baseboardMat);
-    baseboard.name = 'Room_Baseboard';
-    baseboard.position.set(0, 0.051, -0.247);
-    baseboard.receiveShadow = true;
-    this.baseboardMesh = baseboard;
-    this.root.add(baseboard);
+    const backBaseboard = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.102, 0.016), baseboardMat);
+    backBaseboard.name = 'Room_Baseboard';
+    backBaseboard.position.set(0, 0.051, backZ + 0.008);
+    backBaseboard.receiveShadow = true;
+    this.baseboardMesh = backBaseboard;
 
-    // 3b. Neutral ShadowCatcher floor disc for calm studio Product view
+    const rightBaseboard = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.102, roomD), baseboardMat);
+    rightBaseboard.position.set(roomW / 2 - 0.008, 0.051, centerZ);
+    rightBaseboard.receiveShadow = true;
+
+    this.shellGroup.add(backBaseboard, rightBaseboard);
+
+    // 7b. Neutral ShadowCatcher floor disc for calm studio Product view
     const studioFloorMat = new THREE.ShadowMaterial({ opacity: 0.14 });
     const studioFloor = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48), studioFloorMat);
     studioFloor.rotation.x = -Math.PI / 2;
@@ -164,7 +329,7 @@ export class BathroomRoomBuilder {
     this.studioShadowPlane = studioFloor;
     this.root.add(studioFloor);
 
-    // 4. Soft grounded contact shadow beneath cabinet legs
+    // 8. Contact shadow under vanity (stays active even with GLB showroom)
     const shadowCanvas = document.createElement('canvas');
     shadowCanvas.width = 512;
     shadowCanvas.height = 256;
@@ -241,8 +406,6 @@ export class BathroomRoomBuilder {
 
   _loadPhotorealisticProps() {
     const deckY = 0.8636;
-    const oakPBR = getWoodTextures('natural-oak');
-    const fabricPBR = getFabricPBR(3.5, 2.5);
 
     // 1. Sculpted Soap Dispenser with Brushed Brass Pump (from architectural scene)
     this._loadPropAsset('/models/props/arch/arch_soap.glb', this.soapGroup, 0.145, deckY, null, (child) => {
@@ -262,42 +425,8 @@ export class BathroomRoomBuilder {
       deckY
     );
 
-    // 3. Sculpted Oak Bathroom Stool w/ Rolled Plush Towels + Poly Haven Wicker Basket
-    this._loadPropAsset(
-      '/models/props/arch/arch_stool.glb',
-      this.basketGroup,
-      0.41,
-      0,
-      null,
-      (child) => {
-        if (!child.material) return;
-        if (child.name.startsWith('Stool_')) {
-          child.material.map = oakPBR.map;
-          child.material.normalMap = oakPBR.normalMap;
-          child.material.roughnessMap = oakPBR.roughnessMap;
-          child.material.color.set('#cfb088');
-          child.material.roughness = 0.58;
-          child.material.needsUpdate = true;
-        } else if (child.name.startsWith('Rolled_Towel')) {
-          child.material.map = fabricPBR.map;
-          child.material.normalMap = fabricPBR.normalMap;
-          child.material.roughnessMap = fabricPBR.roughnessMap;
-          child.material.color.set('#f4f1ea');
-          child.material.roughness = 0.92;
-          child.material.needsUpdate = true;
-        }
-      }
-    );
-
-    this._loadPropAsset(
-      '/models/props/wicker_basket_01/wicker_basket_01.gltf',
-      this.basketGroup,
-      0.115,
-      0.41,
-      (mounted) => {
-        mounted.rotation.y = 0.12;
-      }
-    );
+    // 3. Real Poly Haven CC0 Woven Floor Basket (wicker_basket_02_1k)
+    this._loadPolyHavenBasket();
 
     // 5. High-detail Sculpted Cotton Bath Mat (Poly Haven waffle_pique_cotton 1K PBR + bump/disp/AO)
     this._buildPhotorealisticBathMat();
@@ -367,10 +496,83 @@ export class BathroomRoomBuilder {
     );
   }
 
+  _loadPolyHavenBasket() {
+    this.gltfLoader.load(
+      '/models/basket/wicker_basket_02_1k.gltf',
+      (gltf) => {
+        if (this.isDisposed) return;
+        const basketScene = gltf.scene;
+        basketScene.name = 'PolyHaven_Wicker_Basket_02';
+
+        const lidNode = basketScene.getObjectByName('wicker_basket_02_lid');
+        if (lidNode && lidNode.parent) {
+          lidNode.parent.remove(lidNode);
+        }
+
+        basketScene.traverse((child) => {
+          if (!child.isMesh) return;
+          child.castShadow = true;
+          child.receiveShadow = true;
+
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((mat) => {
+            if (!mat) return;
+            if (mat.roughnessMap && !mat.aoMap) {
+              mat.aoMap = mat.roughnessMap;
+              mat.aoMapIntensity = 0.8;
+            }
+            if (mat.map) mat.map.anisotropy = 8;
+            if (mat.normalMap) mat.normalMap.anisotropy = 8;
+            if (mat.roughnessMap) mat.roughnessMap.anisotropy = 8;
+            mat.envMapIntensity = 0.95;
+            mat.needsUpdate = true;
+          });
+        });
+
+        basketScene.rotation.y = -0.35;
+        basketScene.updateMatrixWorld(true);
+
+        const rawBox = new THREE.Box3().setFromObject(basketScene);
+        const rawSize = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+
+        const targetHeight = 0.36;
+        const uniformScale = rawSize.y > 0 ? targetHeight / rawSize.y : 1.0;
+        basketScene.scale.setScalar(uniformScale);
+        basketScene.updateMatrixWorld(true);
+
+        const scaledBox = new THREE.Box3().setFromObject(basketScene);
+        const scaledCenter = new THREE.Vector3();
+        scaledBox.getCenter(scaledCenter);
+
+        basketScene.position.set(
+          -scaledCenter.x,
+          -scaledBox.min.y,
+          -scaledCenter.z
+        );
+
+        this.basketGroup.add(basketScene);
+      },
+      undefined,
+      (err) => {
+        console.warn('Failed to load Poly Haven basket model:', err);
+      }
+    );
+  }
+
+  setShowroomLoaded(loaded, { hasRugInShowroom = false } = {}) {
+    this._showroomLoaded = Boolean(loaded);
+    this._hasRugInShowroom = Boolean(hasRugInShowroom);
+    if (this.shellGroup) {
+      this.shellGroup.visible = !this._showroomLoaded;
+    }
+    if (this.bathMatGroup && this._hasRugInShowroom) {
+      this.bathMatGroup.visible = false;
+    }
+  }
+
   /**
-   * Builds a dense subdivided rounded-rectangle bath mat with rolled border hem,
-   * Poly Haven waffle_pique_cotton PBR (diffuse, normal, bump + displacement, AO, roughness),
-   * and soft perimeter contact shadow for realistic floor grounding.
+   * Builds a dense subdivided rounded-rectangle bath mat with rolled border hem.
    */
   _buildPhotorealisticBathMat() {
     while (this.bathMatGroup.children.length > 0) {
@@ -568,8 +770,8 @@ export class BathroomRoomBuilder {
       globe.position.set(xPos, 1.608, wallZ + 0.094);
       globe.castShadow = true;
 
-      const light = new THREE.PointLight('#ffe8c6', 0.45, 2.4, 2.0);
-      light.position.set(xPos, 1.608, wallZ + 0.15);
+      const light = new THREE.PointLight('#ffe8c6', 0.85, 2.8, 1.8);
+      light.position.set(xPos, 1.605, wallZ + 0.12);
       light.castShadow = false;
       this.sconcePointLights.push(light);
 
@@ -579,7 +781,6 @@ export class BathroomRoomBuilder {
 
     if (isRoslin) {
       const halfBaseW = widthId === '48' ? 0.61 : widthId === '36' ? 0.457 : 0.381;
-      // Wide clearances prevent plant foliage or hamper/lid from ever touching vanity sides
       const vaseX = widthId === '48' ? 0.46 : halfBaseW - 0.12;
       this.roslinVaseGroup.position.set(vaseX, 0, -0.105);
       this.roslinPlantGroup.position.set(-halfBaseW - 0.44, 0, 0.08);
@@ -597,35 +798,34 @@ export class BathroomRoomBuilder {
     this.bathMatGroup.position.set(0, 0.0018, 0.58);
     if (this.contactShadow) this.contactShadow.position.z = 0.0;
 
-    // 2. Adaptive Positioning per Vanity Width (no clipping with basins, legs, or faucets)
     if (widthId === '24') {
       this.soapGroup.position.set(-0.26, 0, -0.105);
       this.vaseGroup.position.set(0.255, 0, -0.075);
-      this.basketGroup.position.set(0.62, 0, -0.04);
+      this.basketGroup.position.set(0.57, 0, 0.01);
       this.bathMatGroup.scale.set(0.88, 1, 1);
       if (this.contactShadow) this.contactShadow.scale.set(0.85, 0.9, 1);
     } else if (widthId === '31') {
       this.soapGroup.position.set(-0.315, 0, -0.105);
       this.vaseGroup.position.set(0.31, 0, -0.075);
-      this.basketGroup.position.set(0.68, 0, -0.04);
+      this.basketGroup.position.set(0.65, 0, 0.01);
       this.bathMatGroup.scale.set(1.0, 1, 1);
       if (this.contactShadow) this.contactShadow.scale.set(1.0, 1.0, 1);
     } else if (widthId === '37') {
       this.soapGroup.position.set(-0.36, 0, -0.105);
       this.vaseGroup.position.set(0.36, 0, -0.075);
-      this.basketGroup.position.set(0.76, 0, -0.04);
+      this.basketGroup.position.set(0.73, 0, 0.01);
       this.bathMatGroup.scale.set(1.12, 1, 1);
       if (this.contactShadow) this.contactShadow.scale.set(1.16, 1.0, 1);
     } else if (widthId === '49') {
       this.soapGroup.position.set(-0.42, 0, -0.105);
       this.vaseGroup.position.set(0.42, 0, -0.075);
-      this.basketGroup.position.set(0.92, 0, -0.04);
+      this.basketGroup.position.set(0.88, 0, 0.01);
       this.bathMatGroup.scale.set(1.35, 1, 1);
       if (this.contactShadow) this.contactShadow.scale.set(1.48, 1.0, 1);
     } else if (widthId === '61') {
       this.vaseGroup.position.set(0.0, 0, -0.075);
       this.soapGroup.position.set(-0.67, 0, -0.105);
-      this.basketGroup.position.set(1.10, 0, -0.04);
+      this.basketGroup.position.set(1.04, 0, 0.01);
       this.bathMatGroup.scale.set(1.58, 1, 1);
       if (this.contactShadow) this.contactShadow.scale.set(1.88, 1.0, 1);
     }
@@ -667,9 +867,9 @@ export class BathroomRoomBuilder {
     }
 
     const isProductView = config.sceneMode === 'product';
-    if (this.floorMesh) this.floorMesh.visible = !isProductView;
-    if (this.wallMesh) this.wallMesh.visible = !isProductView;
-    if (this.baseboardMesh) this.baseboardMesh.visible = !isProductView;
+    if (this.shellGroup) {
+      this.shellGroup.visible = !this._showroomLoaded && !isProductView;
+    }
     if (this.studioShadowPlane) this.studioShadowPlane.visible = isProductView;
 
     const showProps = Boolean(config.showProps) && !isProductView;
@@ -678,7 +878,7 @@ export class BathroomRoomBuilder {
     if (isRoslin) {
       this.roslinVaseGroup.visible = config.countertop !== 'none';
     }
-    this.bathMatGroup.visible = showProps;
+    this.bathMatGroup.visible = showProps && !this._hasRugInShowroom;
     this.sconcePointLights.forEach((light) => {
       light.visible = showProps;
     });
@@ -688,7 +888,12 @@ export class BathroomRoomBuilder {
     this.sconcePointLights.forEach((light) => {
       light.intensity = intensity;
     });
-    this.globeMat.emissiveIntensity = Math.min(intensity * 0.9, 1.05);
+    this.globeMat.emissiveIntensity = Math.min(intensity * 1.1, 2.0);
+    const isNight = intensity >= 1.4;
+    this.courtyardSkyMat.color.set(isNight ? '#111a28' : '#dce9f4');
+    this.recessedTrimMats.forEach((mat) => {
+      mat.emissiveIntensity = isNight ? 1.4 : 0.55;
+    });
   }
 
   dispose() {
