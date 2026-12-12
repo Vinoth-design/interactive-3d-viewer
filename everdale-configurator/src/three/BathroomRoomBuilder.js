@@ -560,14 +560,18 @@ export class BathroomRoomBuilder {
     );
   }
 
-  setShowroomLoaded(loaded, { hasRugInShowroom = false } = {}) {
+  setShowroomLoaded(loaded, { hasRugInShowroom = false, hasWallTowelInShowroom = false } = {}) {
     this._showroomLoaded = Boolean(loaded);
     this._hasRugInShowroom = Boolean(hasRugInShowroom);
+    this._hasWallTowelInShowroom = Boolean(hasWallTowelInShowroom);
     if (this.shellGroup) {
       this.shellGroup.visible = !this._showroomLoaded;
     }
     if (this.bathMatGroup && this._hasRugInShowroom) {
       this.bathMatGroup.visible = false;
+    }
+    if (this.roslinTowelGroup && this._hasWallTowelInShowroom) {
+      this.roslinTowelGroup.visible = false;
     }
   }
 
@@ -877,6 +881,9 @@ export class BathroomRoomBuilder {
     this.roslinPropsGroup.visible = showProps && isRoslin;
     if (isRoslin) {
       this.roslinVaseGroup.visible = config.countertop !== 'none';
+      if (this.roslinTowelGroup) {
+        this.roslinTowelGroup.visible = showProps && !this._hasWallTowelInShowroom;
+      }
     }
     this.bathMatGroup.visible = showProps && !this._hasRugInShowroom;
     this.sconcePointLights.forEach((light) => {

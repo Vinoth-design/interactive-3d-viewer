@@ -258,7 +258,8 @@ button {
 .stage-mode-toggle {
   position: absolute;
   top: 14px;
-  right: 14px;
+  left: 14px;
+  right: auto;
   z-index: 16;
   display: inline-flex;
   background: rgba(255, 255, 255, 0.88);
@@ -1374,24 +1375,60 @@ button {
 }
 
 .app-header.is-pdp {
-  padding: 0 24px;
+  padding: 0 20px;
 }
 
 .header-pdp-left {
   min-width: 0;
-  flex: 1 1 auto;
-  gap: 12px;
+  flex: 1 1 0;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.header-pdp-left .header-nav-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .header-pdp-meta {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
+}
+
+.header-sku-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.pdp-page-everdale .showroom-hero-stage {
+  background: #e5e1d8;
+}
+
+.pdp-page-roslin {
+  --brand: #1c2c3f;
+  --brand-hover: #132030;
+  --brand-soft: rgba(28, 44, 63, 0.08);
+  --accent-green: #1e4260;
+}
+
+.pdp-page-roslin .showroom-hero-stage {
+  background: #eef1f5;
+}
+
+.app-root.is-roslin-pdp .header-ai-btn {
+  background: linear-gradient(135deg, #1c2c3f 0%, #2a3e57 100%);
 }
 
 .header-pdp-title {
-  max-width: 340px;
+  max-width: 240px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .header-pdp-right {
@@ -2714,6 +2751,7 @@ button {
 
 /* Quote Summary & BOM Styles */
 .quote-snapshot-card {
+  flex-shrink: 0;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -2739,6 +2777,7 @@ button {
 }
 
 .quote-bom-card {
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -2838,6 +2877,13 @@ button {
     top: 10px;
     left: 12px;
     right: auto;
+  }
+
+  .viewport-top-hud {
+    top: 52px;
+    left: 12px;
+    right: 12px;
+    justify-content: flex-start;
   }
 
   .viewer-top-left-stack {
@@ -2942,15 +2988,23 @@ button {
     right: auto;
   }
 
+  .viewport-top-hud {
+    top: 52px;
+    left: 12px;
+    right: 12px;
+    justify-content: flex-start;
+  }
+
   .gallery-stage-overlay-top {
     top: 52px;
     right: 12px;
   }
 
   .viewport-top-hud {
-    top: 10px;
+    top: 52px;
     left: 10px;
     right: 10px;
+    justify-content: flex-start;
     gap: 6px;
   }
 

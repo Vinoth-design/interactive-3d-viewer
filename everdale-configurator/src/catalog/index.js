@@ -152,3 +152,21 @@ export {
 };
 
 export const calculatePricing = (config, options) => PricingService.calculatePrice(config, options);
+
+const ROSLIN_SKU_FINISH_SUFFIX = {
+  'deep-blue': 'DB',
+  'matte-white': 'WH',
+  'pearl-gray': 'PG',
+};
+
+export function formatVariantSku(product, variant, finishId = null) {
+  const baseSku = variant?.sku || product?.masterSku || '';
+  if (!baseSku) return '';
+  if ((product?.id || variant?.productId) === 'roslin-series' && finishId) {
+    const suffix = ROSLIN_SKU_FINISH_SUFFIX[finishId];
+    if (suffix && !baseSku.endsWith(`-${suffix}`)) {
+      return `${baseSku}-${suffix}`;
+    }
+  }
+  return baseSku;
+}

@@ -147,4 +147,35 @@ describe('pricingEngine', () => {
       }
     }
   });
+
+  it('prices Roslin Cabinet-Only SKUs (30/36/48) accurately with preview-only top/faucet/mirror at $0', () => {
+    const r30 = calculateQuote({
+      product: 'roslin-series',
+      width: '30',
+      finish: 'deep-blue',
+      countertop: 'carrara-marble',
+      faucet: 'centerset-4',
+      mirror: 'round',
+    });
+    expect(r30.isSeries).toBe(true);
+    expect(r30.isRoslin).toBe(true);
+    expect(r30.subtotal).toBe(369);
+    expect(r30.skuSummary).toBe('MNW063730P1-DB');
+    expect(r30.dimensions.widthIn).toBe(30);
+    expect(r30.dimensions.depthIn).toBe(21.73);
+
+    const previewRows = r30.lineItems.filter((item) => item.previewOnly);
+    expect(previewRows.length).toBeGreaterThanOrEqual(2);
+    expect(previewRows.every((item) => item.total === 0)).toBe(true);
+
+    const r48 = calculateQuote({
+      product: 'roslin-series',
+      width: '48',
+      finish: 'pearl-gray',
+    });
+    expect(r48.subtotal).toBe(549);
+    expect(r48.skuSummary).toBe('MNW063748P1-PG');
+    expect(r48.dimensions.doorCount).toBe(2);
+    expect(r48.dimensions.drawerCount).toBe(4);
+  });
 });

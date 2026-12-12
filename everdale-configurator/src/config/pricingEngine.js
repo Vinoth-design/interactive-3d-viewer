@@ -9,6 +9,7 @@ import {
   CABINET_FINISHES,
   CHANNELS,
   COUNTERTOP_FINISHES,
+  CatalogService,
   DEFAULT_CONFIG,
   FAUCET_OPTIONS,
   HARDWARE_FINISHES,
@@ -16,7 +17,9 @@ import {
   MIRROR_FRAMES_WOOD,
   MIRROR_OPTIONS,
   PRODUCT_BASE,
+  ROSLIN_VARIANTS,
   WIDTH_OPTIONS,
+  getVariantById,
 } from './productConfig.js';
 
 export const ESTIMATED_TAX_RATE = 0.0825;
@@ -45,18 +48,45 @@ function resolveMirrorFrame(mirror, frameId, hardware) {
   );
 }
 
+const ROSLIN_FINISH_SUFFIX = {
+  'deep-blue': 'DB',
+  'matte-white': 'WH',
+  'pearl-gray': 'PG',
+};
+
 /**
  * Normalize a partial or raw configurator object against valid catalog options.
  */
 export function normalizeConfig(rawConfig = {}) {
   const merged = { ...DEFAULT_CONFIG, ...(rawConfig || {}) };
+  const product =
+    CatalogService.getProduct(merged.product || 'everdale-vanity') ||
+    CatalogService.getProduct('everdale-vanity');
+  const isSeries = product?.sellingCategory === 'series' || merged.purchaseMode === 'series';
+  const isRoslin = product?.id === 'roslin-series';
 
   const channel = resolveOption(CHANNELS, merged.tab, 0);
-  const widthOpt = resolveOption(WIDTH_OPTIONS, merged.width, 1);
-  const finish = resolveOption(CABINET_FINISHES, merged.finish, 0);
-  const hardware = resolveOption(HARDWARE_FINISHES, merged.hardware, 0);
-  const countertop = resolveOption(COUNTERTOP_FINISHES, merged.countertop, 0);
-  const backsplash = resolveOption(BACKSPLASH_OPTIONS, merged.backsplash, 0);
+  const widthOpt =
+    getVariantById(merged.width, product?.id) ||
+    (isRoslin ? ROSLIN_VARIANTS[0] : resolveOption(WIDTH_OPTIONS, merged.width, 1));
+  const defaultFinishId = product?.defaultFinish || DEFAULT_CONFIG.finish;
+  const finish =
+    CABINET_FINISHES.find((f) => f.id === merged.finish) ||
+    CABINET_FINISHES.find((f) => f.id === defaultFinishId) ||
+    CABINET_FINISHES[0];
+  const defaultHwId = product?.defaultHardware || DEFAULT_CONFIG.hardware;
+  const hardware =
+    HARDWARE_FINISHES.find((h) => h.id === merged.hardware) ||
+    HARDWARE_FINISHES.find((h) => h.id === defaultHwId) ||
+    HARDWARE_FINISHES[0];
+  const countertop =
+    COUNTERTOP_FINISHES.find((c) => c.id === merged.countertop) || COUNTERTOP_FINISHES[0];
+  const resolvedCountertop =
+    !isSeries && countertop.id === 'none' ? COUNTERTOP_FINISHES[0] : countertop;
+  const backsplash =
+    resolvedCountertop.id === 'none'
+      ? resolveOption(BACKSPLASH_OPTIONS, 'none', 1)
+      : resolveOption(BACKSPLASH_OPTIONS, merged.backsplash, 0);
   const faucet = resolveOption(FAUCET_OPTIONS, merged.faucet, 0);
   const faucetFinish =
     HARDWARE_FINISHES.find((h) => h.id === merged.faucetFinish) || hardware;
@@ -65,12 +95,14 @@ export function normalizeConfig(rawConfig = {}) {
 
   return {
     ...merged,
+    product: product?.id || 'everdale-vanity',
+    purchaseMode: isSeries ? 'series' : 'combo',
     tab: channel.id,
     width: widthOpt.id,
-    depth: '19',
+    depth: product?.defaultDepth || (isRoslin ? '22' : '19'),
     finish: finish.id,
     hardware: hardware.id,
-    countertop: countertop.id,
+    countertop: resolvedCountertop.id,
     backsplash: backsplash.id,
     faucet: faucet.id,
     faucetFinish: faucetFinish.id,
@@ -81,13 +113,21 @@ export function normalizeConfig(rawConfig = {}) {
 
 /**
  * Compute full deterministic BOM, pricing, shipping, tax, deposit, and dimensions.
+ * Supports both Everdale (Vanity with Top) and St. Paul® Roslin (Cabinet Only Series).
  * @param {object} rawConfig
  */
 export function calculateQuote(rawConfig = {}) {
   const config = normalizeConfig(rawConfig);
+  const product =
+    CatalogService.getProduct(config.product || 'everdale-vanity') ||
+    CatalogService.getProduct('everdale-vanity');
+  const isSeries = product?.sellingCategory === 'series' || config.purchaseMode === 'series';
+  const isRoslin = product?.id === 'roslin-series';
 
   const channel = resolveOption(CHANNELS, config.tab, 0);
-  const widthOpt = resolveOption(WIDTH_OPTIONS, config.width, 1);
+  const widthOpt =
+    getVariantById(config.width, product?.id) ||
+    (isRoslin ? ROSLIN_VARIANTS[0] : resolveOption(WIDTH_OPTIONS, config.width, 1));
   const finish = resolveOption(CABINET_FINISHES, config.finish, 0);
   const hardware = resolveOption(HARDWARE_FINISHES, config.hardware, 0);
   const countertop = resolveOption(COUNTERTOP_FINISHES, config.countertop, 0);
@@ -101,125 +141,190 @@ export function calculateQuote(rawConfig = {}) {
   const basinCount = widthOpt.basinCount || 1;
   const basinMultiplier = basinCount === 2 ? 2 : 1;
   const finishCodeClean = finish.code.replace(/\s+/g, '');
+  const roslinSuffix = isRoslin ? ROSLIN_FINISH_SUFFIX[finish.id] : null;
+  const variantSku =
+    isRoslin && roslinSuffix ? `${widthOpt.sku}-${roslinSuffix}` : widthOpt.sku;
 
   const lineItems = [];
 
-  // 1. Base Vanity & Integrated Basin Top
-  const baseUnitPrice = roundCurrency(widthOpt.basePrice || PRODUCT_BASE.basePrice);
+  // 1. Base Vanity / Cabinet
+  const baseUnitPrice = roundCurrency(
+    isSeries
+      ? widthOpt.cabinetOnlyBasePrice ?? widthOpt.basePrice ?? 369.0
+      : widthOpt.basePrice ?? PRODUCT_BASE.basePrice
+  );
   lineItems.push({
     id: 'vanity-base',
-    category: 'Vanity Cabinet & Basin Top',
-    sku: widthOpt.sku,
-    name: `Everdale ${widthOpt.label} ${basinCount === 2 ? 'Double' : 'Single'} Vanity`,
-    description: `${widthOpt.note} · Pre-drilled 4″ centerset`,
+    category: isSeries ? 'Vanity Cabinet Only' : 'Vanity Cabinet & Basin Top',
+    sku: variantSku,
+    name: widthOpt.name || `Everdale ${widthOpt.label} ${basinCount === 2 ? 'Double' : 'Single'} Vanity`,
+    description: isSeries
+      ? `${widthOpt.note} · Top & faucet sold separately`
+      : `${widthOpt.note} · Pre-drilled 4″ centerset`,
     qty: 1,
     unitPrice: baseUnitPrice,
     total: baseUnitPrice,
     included: false,
+    previewOnly: false,
   });
 
   // 2. Cabinet Finish
-  const finishDelta = roundCurrency(finish.priceDelta || 0);
+  const isStandardProductFinish =
+    isRoslin && Array.isArray(product?.standardFinishes) && product.standardFinishes.includes(finish.id);
+  const finishDelta = isStandardProductFinish ? 0 : roundCurrency(finish.priceDelta || 0);
   lineItems.push({
     id: 'cabinet-finish',
     category: 'Cabinet Finish',
-    sku: `${widthOpt.sku}-${finishCodeClean}`,
+    sku: isRoslin ? variantSku : `${widthOpt.sku}-${finishCodeClean}`,
     name: `Finish: ${finish.name}`,
-    description: `${finish.code}${finishDelta === 0 ? ' (Included)' : ' (Specialty lacquer upgrade)'}`,
+    description: `${finish.code}${finishDelta === 0 ? ' (Included)' : ' (Specialty lacquer/veneer upgrade)'}`,
     qty: 1,
     unitPrice: finishDelta,
     total: finishDelta,
     included: finishDelta === 0,
+    previewOnly: false,
   });
 
-  // 3. Countertop Surface
-  const countertopDelta = roundCurrency(countertop.priceDelta || 0);
+  const hwCode = hardware.id.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
   const countertopCode =
     countertop.id === 'white-engineered-stone'
       ? 'ES'
       : countertop.id === 'carrara-marble'
         ? 'CM'
-        : 'QZ';
-  lineItems.push({
-    id: 'countertop',
-    category: 'Countertop',
-    sku: `TOP-${widthOpt.id}-${countertopCode}`,
-    name: countertop.name,
-    description: countertop.subtitle,
-    qty: 1,
-    unitPrice: countertopDelta,
-    total: countertopDelta,
-    included: countertopDelta === 0,
-  });
+        : countertop.id === 'light-gray-quartz'
+          ? 'QZ'
+          : countertop.id === 'black-granite'
+            ? 'BG'
+            : 'NONE';
 
-  // 4. Backsplash
-  if (backsplash.id === 'included') {
-    const backsplashDelta = roundCurrency(backsplash.priceDelta || 0);
+  if (isSeries) {
+    // Roslin Cabinet-Only Hardware & Slides Included
     lineItems.push({
-      id: 'backsplash',
-      category: 'Backsplash',
-      sku: `BS-${widthOpt.id}-${countertopCode}`,
-      name: backsplash.name,
-      description: `4″ matching ${countertop.name} rear splash`,
+      id: 'hardware',
+      category: 'Hardware & Slides',
+      sku: `${variantSku}-HW`,
+      name: isRoslin ? '128 mm Matte Black Bar Pulls & Euro Hinges' : 'Factory Cabinet Hardware Set',
+      description: 'Included factory-fitted pulls, soft-close door hinges & ball-bearing drawer glides',
       qty: 1,
-      unitPrice: backsplashDelta,
-      total: backsplashDelta,
-      included: backsplashDelta === 0,
+      unitPrice: 0,
+      total: 0,
+      included: true,
+      previewOnly: false,
     });
-  }
 
-  // 5. Cabinet Hardware
-  const hardwareDelta = roundCurrency(hardware.priceDelta || 0);
-  const hwCode = hardware.id.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
-  lineItems.push({
-    id: 'hardware',
-    category: 'Hardware Pulls',
-    sku: `HW-${hwCode}-${widthOpt.id}`,
-    name: `${hardware.name} Hardware Set`,
-    description: hardwareDelta === 0 ? 'Included brushed solid pulls' : 'Upgraded architectural pulls',
-    qty: 1,
-    unitPrice: hardwareDelta,
-    total: hardwareDelta,
-    included: hardwareDelta === 0,
-  });
+    if (countertop.id !== 'none') {
+      lineItems.push({
+        id: 'countertop',
+        category: '3D Preview Only',
+        sku: `PREVIEW-TOP-${widthOpt.id}`,
+        name: `Preview Top: ${countertop.name}`,
+        description: `Visual preview only (Not included · Fits ${widthOpt.compatibleTopLabel || `${widthOpt.topWidthIn}″ × 22″`})`,
+        qty: 1,
+        unitPrice: 0,
+        total: 0,
+        included: true,
+        previewOnly: true,
+      });
+    }
 
-  // 6. Faucet & Pop-Up Drain (if selected)
-  if (faucet.id !== 'none') {
-    const faucetUnit = roundCurrency(faucet.priceDelta || 0);
-    const faucetTotal = roundCurrency(faucetUnit * basinMultiplier);
-    const fauFinishCode = faucetFinish.id.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
+    if (faucet.id !== 'none' && countertop.id !== 'none') {
+      lineItems.push({
+        id: 'faucet',
+        category: '3D Preview Only',
+        sku: `PREVIEW-FAU`,
+        name: `Preview Faucet: ${faucet.name}`,
+        description: `Visual preview only (${faucetFinish.name} trim — Not included in cabinet price)`,
+        qty: basinMultiplier,
+        unitPrice: 0,
+        total: 0,
+        included: true,
+        previewOnly: true,
+      });
+    }
+  } else {
+    // 3. Countertop Surface (Combo)
+    const countertopDelta = roundCurrency(countertop.priceDelta || 0);
     lineItems.push({
-      id: 'faucet',
-      category: 'Faucet & Drain',
-      sku: `FAU-CS4-${fauFinishCode}`,
-      name: `${faucet.name}`,
-      description: `${faucetFinish.name} trim${basinCount === 2 ? ' (Dual basin pair)' : ''}`,
-      qty: basinMultiplier,
-      unitPrice: faucetUnit,
-      total: faucetTotal,
-      included: faucetTotal === 0,
+      id: 'countertop',
+      category: 'Countertop',
+      sku: `TOP-${widthOpt.id}-${countertopCode}`,
+      name: countertop.name,
+      description: countertop.subtitle,
+      qty: 1,
+      unitPrice: countertopDelta,
+      total: countertopDelta,
+      included: countertopDelta === 0,
+      previewOnly: false,
     });
+
+    // 4. Backsplash (Combo)
+    if (backsplash.id === 'included') {
+      const backsplashDelta = roundCurrency(backsplash.priceDelta || 0);
+      lineItems.push({
+        id: 'backsplash',
+        category: 'Backsplash',
+        sku: `BS-${widthOpt.id}-${countertopCode}`,
+        name: backsplash.name,
+        description: `4″ matching ${countertop.name} rear splash`,
+        qty: 1,
+        unitPrice: backsplashDelta,
+        total: backsplashDelta,
+        included: backsplashDelta === 0,
+        previewOnly: false,
+      });
+    }
+
+    // 5. Cabinet Hardware (Combo)
+    const hardwareDelta = roundCurrency(hardware.priceDelta || 0);
+    lineItems.push({
+      id: 'hardware',
+      category: 'Hardware Pulls',
+      sku: `HW-${hwCode}-${widthOpt.id}`,
+      name: `${hardware.name} Hardware Set`,
+      description: hardwareDelta === 0 ? 'Included brushed solid pulls' : 'Upgraded architectural pulls',
+      qty: 1,
+      unitPrice: hardwareDelta,
+      total: hardwareDelta,
+      included: hardwareDelta === 0,
+      previewOnly: false,
+    });
+
+    // 6. Faucet & Pop-Up Drain (Combo)
+    if (faucet.id !== 'none') {
+      const faucetUnit = roundCurrency(faucet.priceDelta || 0);
+      const faucetTotal = roundCurrency(faucetUnit * basinMultiplier);
+      const fauFinishCode = faucetFinish.id.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
+      lineItems.push({
+        id: 'faucet',
+        category: 'Faucet & Drain',
+        sku: `FAU-CS4-${fauFinishCode}`,
+        name: `${faucet.name}`,
+        description: `${faucetFinish.name} trim${basinCount === 2 ? ' (Dual basin pair)' : ''}`,
+        qty: basinMultiplier,
+        unitPrice: faucetUnit,
+        total: faucetTotal,
+        included: faucetTotal === 0,
+        previewOnly: false,
+      });
+    }
   }
 
-  // 7. Mirror (if selected)
+  // 7. Mirror (3D Preview Only — $0 in catalog)
   if (mirror.id !== 'none') {
-    const mirrorBase = roundCurrency(mirror.priceDelta || 0);
-    const mirrorUnit = roundCurrency(
-      basinCount === 2 ? mirrorBase * DOUBLE_BASIN_MIRROR_MULTIPLIER : mirrorBase
-    );
     const mirCode = mirror.id.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase();
     const frameDesc = mirrorFrame ? ` · Frame: ${mirrorFrame.name}` : '';
-    const dualDesc = basinCount === 2 ? ' · Paired 61″ dual-basin mirror set' : '';
+    const dualDesc = basinCount === 2 ? ' · Paired dual-basin mirror set' : '';
     lineItems.push({
       id: 'mirror',
-      category: 'Mirror',
+      category: '3D Preview Only',
       sku: `MIR-${mirCode}-${widthOpt.id}`,
-      name: `${mirror.name} Mirror`,
-      description: `${mirror.subtitle}${frameDesc}${dualDesc}`,
+      name: /mirror/i.test(mirror.name) ? mirror.name : `${mirror.name} Mirror`,
+      description: `Preview only (${mirror.subtitle}${frameDesc}${dualDesc} — Not included)`,
       qty: 1,
-      unitPrice: mirrorUnit,
-      total: mirrorUnit,
-      included: mirrorUnit === 0,
+      unitPrice: 0,
+      total: 0,
+      included: true,
+      previewOnly: true,
     });
   }
 
@@ -240,31 +345,49 @@ export function calculateQuote(rawConfig = {}) {
     : roundCurrency(grandTotal * CUSTOM_DEPOSIT_RATE);
   const balanceDue = roundCurrency(grandTotal - depositToday);
 
-  const backsplashIn =
-    backsplash.id === 'included' ? PRODUCT_BASE.dimensions.backsplashIn : 0;
-  const backsplashMm =
-    backsplash.id === 'included' ? PRODUCT_BASE.dimensions.backsplashMm : 0;
+  const hasBacksplash = !isSeries && countertop.id !== 'none' && backsplash.id === 'included';
+  const backsplashIn = hasBacksplash ? (widthOpt.backsplashIn ?? PRODUCT_BASE.dimensions.backsplashIn) : 0;
+  const backsplashMm = hasBacksplash ? (widthOpt.backsplashMm ?? PRODUCT_BASE.dimensions.backsplashMm) : 0;
+
+  const actualWidthIn = isSeries ? widthOpt.baseWidthIn : widthOpt.topWidthIn;
+  const actualDepthIn = isSeries ? (widthOpt.bodyDepthIn ?? widthOpt.depthIn) : widthOpt.depthIn;
+  const actualHeightIn = widthOpt.heightIn ?? PRODUCT_BASE.dimensions.heightIn;
+  const actualWidthMm = isSeries ? widthOpt.baseWidthMm : widthOpt.topWidthMm;
+  const actualDepthMm = isSeries ? (widthOpt.bodyDepthMm ?? widthOpt.depthMm) : widthOpt.depthMm;
+  const actualHeightMm = isSeries ? (widthOpt.carcassHeightMm ?? widthOpt.heightMm) : widthOpt.heightMm;
 
   const dimensions = {
-    widthIn: widthOpt.topWidthIn,
+    widthIn: actualWidthIn,
     baseWidthIn: widthOpt.baseWidthIn,
-    depthIn: PRODUCT_BASE.dimensions.depthIn,
-    heightIn: PRODUCT_BASE.dimensions.heightIn,
+    depthIn: actualDepthIn,
+    heightIn: actualHeightIn,
     backsplashIn,
-    totalHeightIn: PRODUCT_BASE.dimensions.heightIn + backsplashIn,
-    widthMm: widthOpt.topWidthMm,
+    totalHeightIn: roundCurrency(actualHeightIn + backsplashIn),
+    widthMm: actualWidthMm,
     baseWidthMm: widthOpt.baseWidthMm,
-    depthMm: PRODUCT_BASE.dimensions.depthMm,
-    heightMm: PRODUCT_BASE.dimensions.heightMm,
+    depthMm: actualDepthMm,
+    heightMm: actualHeightMm,
     backsplashMm,
     basinCount,
-    formattedImperial: `${widthOpt.topWidthIn}″W × ${PRODUCT_BASE.dimensions.depthIn}″D × ${PRODUCT_BASE.dimensions.heightIn}″H${backsplashIn > 0 ? ' (+4″ backsplash)' : ''}`,
-    formattedMetric: `${Math.round(widthOpt.topWidthMm)} × ${Math.round(PRODUCT_BASE.dimensions.depthMm)} × ${Math.round(PRODUCT_BASE.dimensions.heightMm)} mm`,
+    doorCount: widthOpt.doorCount || 0,
+    drawerCount: widthOpt.drawerCount || 2,
+    compatibleTopLabel: widthOpt.compatibleTopLabel || null,
+    formattedImperial: isSeries
+      ? `${widthOpt.baseWidthIn}″W × ${actualDepthIn}″D × ${actualHeightIn}″H (Cabinet Only)`
+      : `${actualWidthIn}″W × ${actualDepthIn}″D × ${actualHeightIn}″H${backsplashIn > 0 ? ' (+4″ backsplash)' : ''}`,
+    formattedMetric: `${Math.round(actualWidthMm)} × ${Math.round(actualDepthMm)} × ${Math.round(actualHeightMm)} mm`,
   };
 
-  const skuSummary = `${widthOpt.sku}-${finishCodeClean}-${hwCode}-${countertopCode}`;
+  const skuSummary = isRoslin
+    ? variantSku
+    : `${widthOpt.sku}-${finishCodeClean}-${hwCode}-${countertopCode}`;
 
   return {
+    productId: product?.id || 'everdale-vanity',
+    productName: product?.name || 'Everdale Vanity with Top',
+    brandName: product?.brand || BRAND_CONFIG.brandName,
+    isSeries,
+    isRoslin,
     lineItems,
     subtotal,
     rebateAmount,
@@ -285,14 +408,23 @@ export function calculateQuote(rawConfig = {}) {
     selections: {
       width: widthOpt.label,
       finish: `${finish.name} (${finish.code})`,
-      hardware: hardware.name,
-      countertop: countertop.name,
-      backsplash: backsplash.name,
-      faucet: faucet.id === 'none' ? faucet.name : `${faucet.name} (${faucetFinish.name})`,
+      hardware: isSeries ? 'Matte Black 128 mm Bar Pulls (Included)' : hardware.name,
+      countertop: isSeries
+        ? countertop.id === 'none'
+          ? 'None (Cabinet Only)'
+          : `${countertop.name} (Preview Only)`
+        : countertop.name,
+      backsplash: isSeries ? 'Not included (Cabinet Only)' : backsplash.name,
+      faucet:
+        faucet.id === 'none'
+          ? faucet.name
+          : isSeries
+            ? `${faucet.name} (Preview Only)`
+            : `${faucet.name} (${faucetFinish.name})`,
       mirror:
         mirror.id === 'none'
           ? mirror.name
-          : `${mirror.name}${mirrorFrame ? ` (${mirrorFrame.name})` : ''}`,
+          : `${mirror.name}${mirrorFrame ? ` (${mirrorFrame.name})` : ''} (Preview Only)`,
     },
   };
 }

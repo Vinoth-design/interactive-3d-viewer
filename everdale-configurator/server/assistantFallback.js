@@ -11,6 +11,7 @@ import {
   DEFAULT_CONFIG,
   HARDWARE_FINISHES,
   MIRROR_OPTIONS,
+  ROSLIN_VARIANTS,
   WIDTH_OPTIONS,
 } from '../src/config/productConfig.js';
 import { calculateQuote, normalizeConfig } from '../src/config/pricingEngine.js';
@@ -42,7 +43,26 @@ function parseBudget(text) {
   return null;
 }
 
-function parseWidth(text) {
+function parseProductTarget(text, baseProduct) {
+  if (/\b(?:roslin|st\.?\s*paul)\b/i.test(text)) {
+    return 'roslin-series';
+  }
+  if (/\beverdale\b/i.test(text)) {
+    return 'everdale-vanity';
+  }
+  return baseProduct === 'roslin-series' ? 'roslin-series' : 'everdale-vanity';
+}
+
+function parseWidth(text, targetProduct = 'everdale-vanity') {
+  if (targetProduct === 'roslin-series') {
+    const roslinMatch = text.match(/\b(30|36|48)\s*(?:["″']|\s*-?\s*inch(?:es)?|\s*in\b)?/i);
+    if (roslinMatch) return roslinMatch[1];
+    if (/\b(?:49\s*(?:["″]|inch)|large)\b/i.test(text)) return '48';
+    if (/\b(?:37\s*(?:["″]|inch)|medium)\b/i.test(text)) return '36';
+    if (/\b(?:31\s*(?:["″]|inch)|compact|small|petite)\b/i.test(text)) return '30';
+    return null;
+  }
+
   const explicitMatch = text.match(/\b(24|31|37|49|61)\s*(?:["″']|\s*-?\s*inch(?:es)?|\s*in\b)?/i);
   if (explicitMatch) {
     return explicitMatch[1];
@@ -59,7 +79,24 @@ function parseWidth(text) {
   return null;
 }
 
-function parseFinish(text) {
+function parseFinish(text, targetProduct = 'everdale-vanity') {
+  if (targetProduct === 'roslin-series') {
+    if (/\b(?:deep\s+blue|navy|midnight(?:\s+blue)?|blue)\b/i.test(text)) {
+      return 'deep-blue';
+    }
+    if (/\b(?:pearl\s+gray|pearl|dove\s+gray|light\s+gray|gray|grey)\b/i.test(text)) {
+      return 'pearl-gray';
+    }
+    if (/\b(?:matte\s+white|pure\s+white|crisp\s+white|white\s+(?:cabinet|vanity|finish|roslin))\b/i.test(text)) {
+      return 'matte-white';
+    }
+  }
+  if (/\b(?:deep\s+blue)\b/i.test(text)) {
+    return 'deep-blue';
+  }
+  if (/\b(?:pearl\s+gray|pearl)\b/i.test(text)) {
+    return 'pearl-gray';
+  }
   if (/\b(?:navy|midnight(?:\s+blue)?|dark\s+blue|blue)\b/i.test(text)) {
     return 'midnight-blue';
   }
@@ -198,22 +235,33 @@ function parseCameraPreset(text) {
   return null;
 }
 
-function parseDrawerAction(text, activeWidth) {
-  const mentionsDrawer = /\bdrawers?\b/i.test(text);
-  if (!mentionsDrawer) return null;
+function parseDrawerAction(text, activeWidth, targetProduct = 'everdale-vanity') {
+  const mentionsStorage = /\b(?:drawers?|doors?|cabinet\s+storage)\b/i.test(text);
+  if (!mentionsStorage) return null;
 
   const isViewOnly = /\b(?:drawer\s*view|drawers\s*view|camera)\b/i.test(text) &&
     !/\b(?:open|close|shut|toggle|pull|slide|hide)\b/i.test(text);
   if (isViewOnly) return null;
 
   let open;
-  if (/\b(?:open|pull|extend|show)\b/i.test(text)) open = true;
+  if (/\b(?:open|pull|extend|show|swing)\b/i.test(text)) open = true;
   else if (/\b(?:close|shut|retract|hide)\b/i.test(text)) open = false;
 
   if (open === undefined && !/\btoggle\b/i.test(text)) return null;
 
+  const mentionsDoor = /\bdoors?\b/i.test(text);
+  const mentionsDrawer = /\bdrawers?\b/i.test(text);
+
   let target = 'd1';
-  if (/\ball\s+drawers\b/i.test(text) || (/\bdrawers\b/i.test(text) && !/\b(?:top|bottom|upper|lower|left|right)\b/i.test(text))) {
+  if (
+    /\ball\b/i.test(text) ||
+    (mentionsDoor && mentionsDrawer) ||
+    (targetProduct === 'roslin-series' && /\bdoors\b/i.test(text))
+  ) {
+    target = 'all';
+  } else if (mentionsDoor) {
+    target = /\bright\b/i.test(text) ? 'doorR' : 'doorL';
+  } else if (/\ball\s+drawers\b/i.test(text) || (/\bdrawers\b/i.test(text) && !/\b(?:top|bottom|upper|lower|left|right)\b/i.test(text))) {
     target = 'all';
   } else if (activeWidth === '61') {
     const isRight = /\bright\b/i.test(text);
@@ -243,11 +291,48 @@ export function solveWithinBudget({
   preferredFaucet = null,
 }) {
   const base = normalizeConfig(baseConfig);
+  const isRoslin = base.product === 'roslin-series';
   const startWidth = preferredWidth || base.width;
   const finish = preferredFinish || base.finish;
   const hardware = preferredHardware || base.hardware;
 
-  // Try widths from requested down to 24"
+  // Roslin Cabinet-Only Budget Solver (30", 36", 48")
+  if (isRoslin) {
+    const roslinWidths = ROSLIN_VARIANTS.map((w) => w.id);
+    const startIdx = roslinWidths.indexOf(startWidth);
+    const candidateWidths =
+      startIdx >= 0
+        ? [startWidth, ...roslinWidths.slice(0, startIdx).reverse()]
+        : ['48', '36', '30'];
+
+    for (const w of candidateWidths) {
+      const candidate = normalizeConfig({
+        ...base,
+        product: 'roslin-series',
+        width: w,
+        finish,
+      });
+      const quote = calculateQuote(candidate);
+      if (quote.subtotal <= maxBudget) {
+        return { config: candidate, quote, basis: 'subtotal', steppedDownWidth: w !== startWidth };
+      }
+    }
+
+    const minRoslin = normalizeConfig({
+      ...base,
+      product: 'roslin-series',
+      width: '30',
+      finish,
+    });
+    return {
+      config: minRoslin,
+      quote: calculateQuote(minRoslin),
+      basis: 'exceeded',
+      steppedDownWidth: true,
+    };
+  }
+
+  // Try Everdale widths from requested down to 24"
   const widthOrder = WIDTH_OPTIONS.map((w) => w.id);
   const startIdx = widthOrder.indexOf(startWidth);
   const candidateWidths =
@@ -362,13 +447,20 @@ export function solveWithinBudget({
  */
 export function runAssistantFallback({ messages = [], currentConfig = {} } = {}) {
   const text = getLatestUserText(messages);
-  const baseConfig = normalizeConfig(currentConfig);
+  const initialConfig = normalizeConfig(currentConfig);
+  const targetProduct = parseProductTarget(text, initialConfig.product);
+  const isRoslin = targetProduct === 'roslin-series';
+  const baseConfig =
+    targetProduct !== initialConfig.product
+      ? normalizeConfig({ ...initialConfig, product: targetProduct })
+      : initialConfig;
+
   const rawToolCalls = [];
   const summaryNotes = [];
 
   const maxBudget = parseBudget(text);
-  const width = parseWidth(text);
-  const finish = parseFinish(text);
+  const width = parseWidth(text, targetProduct);
+  const finish = parseFinish(text, targetProduct);
   const hardware = parseHardware(text);
   const countertop = parseCountertop(text);
   const mirror = parseMirror(text);
@@ -408,10 +500,13 @@ export function runAssistantFallback({ messages = [], currentConfig = {} } = {})
 
     if (solved.basis === 'exceeded') {
       summaryNotes.push(
-        `The most compact Everdale 24" Vanity starts at $${solved.quote.subtotal.toFixed(2)} ($${solved.quote.afterRebate.toFixed(2)} after 11% savings), which is above a $${maxBudget.toLocaleString()} budget.`
+        isRoslin
+          ? `The St. Paul® Roslin 30" Cabinet starts at $${solved.quote.subtotal.toFixed(2)}, which is above a $${maxBudget.toLocaleString()} budget.`
+          : `The most compact Everdale 24" Vanity starts at $${solved.quote.subtotal.toFixed(2)}, which is above a $${maxBudget.toLocaleString()} budget.`
       );
     } else {
       const patch = {};
+      if (isRoslin) patch.product = 'roslin-series';
       for (const key of [
         'width',
         'finish',
@@ -441,11 +536,14 @@ export function runAssistantFallback({ messages = [], currentConfig = {} } = {})
       const hwObj = HARDWARE_FINISHES.find((h) => h.id === workingConfig.hardware);
       const mirObj = MIRROR_OPTIONS.find((m) => m.id === workingConfig.mirror);
       summaryNotes.push(
-        `Configured a ${workingConfig.width}" ${finishObj?.name} vanity with ${hwObj?.name} hardware${mirObj && mirObj.id !== 'none' ? ` and ${mirObj.name} mirror` : ''} for $${solved.quote.subtotal.toFixed(2)} ($${solved.quote.afterRebate.toFixed(2)} after 11% savings), staying within your $${maxBudget.toLocaleString()} budget.`
+        isRoslin
+          ? `Configured the St. Paul® Roslin ${workingConfig.width}" Cabinet Only in ${finishObj?.name} for $${solved.quote.subtotal.toFixed(2)}, staying within your $${maxBudget.toLocaleString()} budget.`
+          : `Configured a ${workingConfig.width}" ${finishObj?.name} vanity with ${hwObj?.name} hardware${mirObj && mirObj.id !== 'none' ? ` and ${mirObj.name} mirror` : ''} for $${solved.quote.subtotal.toFixed(2)}, staying within your $${maxBudget.toLocaleString()} budget.`
       );
     }
   } else {
     const patch = {};
+    if (targetProduct !== initialConfig.product) patch.product = targetProduct;
     if (width) patch.width = width;
     if (finish) patch.finish = finish;
     if (hardware) {
@@ -467,12 +565,12 @@ export function runAssistantFallback({ messages = [], currentConfig = {} } = {})
 
     // Curated spa styling if user asks for spa look without explicit finish/countertop/mirror
     if (isSpaStyle) {
-      if (!patch.finish) patch.finish = 'evergreen-fog';
+      if (!patch.finish) patch.finish = isRoslin ? 'pearl-gray' : 'evergreen-fog';
       if (!patch.countertop) patch.countertop = 'carrara-marble';
       if (!patch.mirror) patch.mirror = 'led-backlit';
       if (!patch.hardware) {
-        patch.hardware = 'antique-brass';
-        patch.faucetFinish = 'antique-brass';
+        patch.hardware = isRoslin ? 'matte-black' : 'antique-brass';
+        patch.faucetFinish = patch.hardware;
       }
       if (!patch.wall) patch.wall = 'stone';
       if (!patch.floor) patch.floor = 'limestone';
@@ -493,7 +591,9 @@ export function runAssistantFallback({ messages = [], currentConfig = {} } = {})
       const hwObj = HARDWARE_FINISHES.find((h) => h.id === workingConfig.hardware);
       const ctObj = COUNTERTOP_FINISHES.find((c) => c.id === workingConfig.countertop);
       summaryNotes.push(
-        `Updated your specification to the ${workingConfig.width}" ${finishObj?.name} vanity with ${hwObj?.name} hardware and ${ctObj?.name} countertop.`
+        isRoslin
+          ? `Updated your St. Paul® Roslin ${workingConfig.width}" Cabinet Only specification in ${finishObj?.name} (styled with ${ctObj?.name} preview top).`
+          : `Updated your specification to the ${workingConfig.width}" ${finishObj?.name} vanity with ${hwObj?.name} hardware and ${ctObj?.name} countertop.`
       );
     }
   }
@@ -517,7 +617,7 @@ export function runAssistantFallback({ messages = [], currentConfig = {} } = {})
     summaryNotes.push(`Moved camera to the ${cameraPreset} view.`);
   }
 
-  const drawerAction = parseDrawerAction(text, workingConfig.width);
+  const drawerAction = parseDrawerAction(text, workingConfig.width, targetProduct);
   if (drawerAction) {
     rawToolCalls.push({
       name: 'toggle_drawer',
@@ -529,9 +629,15 @@ export function runAssistantFallback({ messages = [], currentConfig = {} } = {})
         : drawerAction.open === false
           ? 'Closed'
           : 'Toggled';
-    summaryNotes.push(
-      `${verb} ${drawerAction.target === 'all' ? 'all vanity drawers' : `drawer ${drawerAction.target}`}.`
-    );
+    const targetLabel =
+      drawerAction.target === 'all'
+        ? isRoslin
+          ? 'all Roslin doors & drawers'
+          : 'all vanity drawers'
+        : drawerAction.target.startsWith('door')
+          ? `door ${drawerAction.target}`
+          : `drawer ${drawerAction.target}`;
+    summaryNotes.push(`${verb} ${targetLabel}.`);
   }
 
   const { valid: toolCalls } = validateToolCalls(rawToolCalls);
@@ -539,7 +645,9 @@ export function runAssistantFallback({ messages = [], currentConfig = {} } = {})
 
   if (summaryNotes.length === 0) {
     summaryNotes.push(
-      `Your current ${workingConfig.width}" ${workingConfig.finish} configuration totals $${quote.subtotal.toFixed(2)} ($${quote.afterRebate.toFixed(2)} after 11% savings). Ask me to adjust width (24"–61"), finishes, hardware, mirrors, lighting, drawers, or recommend a setup within a target budget.`
+      isRoslin
+        ? `Your St. Paul® Roslin ${workingConfig.width}" Cabinet (${workingConfig.finish}) totals $${quote.subtotal.toFixed(2)}. Ask me to change size (30"/36"/48"), finish (Deep Blue, Matte White, Pearl Gray), preview tops/mirrors, Day/Night lighting, or open doors & drawers.`
+        : `Your current ${workingConfig.width}" ${workingConfig.finish} configuration totals $${quote.subtotal.toFixed(2)}. Ask me to adjust width (24"–61"), finishes, hardware, mirrors, lighting, drawers, or recommend a setup within a target budget.`
     );
   }
 

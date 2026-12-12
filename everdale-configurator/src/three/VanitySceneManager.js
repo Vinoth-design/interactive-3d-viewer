@@ -22,7 +22,12 @@ import { exportConfiguredGLB, exportConfiguredUSDZ } from './arExporter';
 import { ShowroomLighting } from './ShowroomLighting';
 import { WebXRController } from './WebXRController';
 
-const SHOWROOM_GLB_URL = '/models/Showroom_Bathroom_Modern.glb';
+const SHOWROOM_GLB_EVERDALE = '/models/Showroom_Bathroom_Modern.glb';
+const SHOWROOM_GLB_ROSLIN = '/models/Showroom_Bathroom_Roslin.glb';
+
+function getShowroomUrlForProduct(productId = 'everdale-vanity') {
+  return productId === 'roslin-series' ? SHOWROOM_GLB_ROSLIN : SHOWROOM_GLB_EVERDALE;
+}
 
 // Exact closed rest positions in glTF local millimeter coordinates
 const D1_CLOSED_POS = new THREE.Vector3(0, 523.5, 238.075);
@@ -233,10 +238,13 @@ export class VanitySceneManager {
     this._clampCameraAndTarget();
 
     this.lastInteractionTime = performance.now();
+    this.activeProductId = 'everdale-vanity';
     this.activeWidthId = '31';
     this.activePreset = 'threeQuarter';
     this._loadGeneration = 0;
     this._loadingUrl = null;
+    this.currentShowroomUrl = null;
+    this._showroomLoadGen = 0;
     this.isDisposed = false;
 
     this.roomBuilder = new BathroomRoomBuilder();
@@ -320,8 +328,8 @@ export class VanitySceneManager {
 
     this.clock = new THREE.Clock();
 
-    // Load Option A Blender showroom GLB if available (falls back seamlessly to 4-wall BathroomRoomBuilder)
-    this._loadShowroomEnvironment();
+    // Load bespoke Blender showroom GLB for initial product (deferred until first applyConfig)
+    this._loadShowroomEnvironment(SHOWROOM_GLB_EVERDALE);
 
     // Use WebXR-compatible animation loop
     this.renderer.setAnimationLoop(() => this._renderFrame());
@@ -342,18 +350,41 @@ export class VanitySceneManager {
     }
   }
 
-  async _loadShowroomEnvironment() {
-    const exists = await this.assetLoaders.assetExists(SHOWROOM_GLB_URL);
-    if (!exists || this.isDisposed) return;
+  _disposeObjectGroup(group) {
+    if (!group) return;
+    if (group.parent) group.parent.remove(group);
+    group.traverse((child) => {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((m) => m.dispose());
+      }
+    });
+  }
+
+  async _loadShowroomEnvironment(url = SHOWROOM_GLB_EVERDALE) {
+    if (this.currentShowroomUrl === url && this.showroomRoot) return;
+    this.currentShowroomUrl = url;
+    const gen = ++this._showroomLoadGen;
+
+    const exists = await this.assetLoaders.assetExists(url);
+    if (!exists || this.isDisposed || gen !== this._showroomLoadGen) return;
 
     try {
-      const gltf = await this.assetLoaders.loadGLTF(SHOWROOM_GLB_URL);
-      if (this.isDisposed) return;
+      const gltf = await this.assetLoaders.loadGLTF(url);
+      if (this.isDisposed || gen !== this._showroomLoadGen) return;
+
+      if (this.showroomRoot) {
+        this._disposeObjectGroup(this.showroomRoot);
+        this.showroomRoot = null;
+      }
 
       this.showroomRoot = gltf.scene;
-      this.showroomRoot.name = 'Showroom_Bathroom_Modern';
+      this.showroomRoot.name =
+        url === SHOWROOM_GLB_ROSLIN ? 'Showroom_Bathroom_Roslin' : 'Showroom_Bathroom_Modern';
 
       let hasRugInShowroom = false;
+      let hasWallTowelInShowroom = false;
       const glbLights = [];
       this.showroomRoot.traverse((child) => {
         if (child.isLight) {
@@ -369,6 +400,9 @@ export class VanitySceneManager {
 
         if (nameLower.includes('rug') || nameLower.includes('mat')) {
           hasRugInShowroom = true;
+        }
+        if (nameLower.includes('towelring') || nameLower.includes('handtowel')) {
+          hasWallTowelInShowroom = true;
         }
 
         child.castShadow = !isGlass;
@@ -423,7 +457,7 @@ export class VanitySceneManager {
 
       this.showroomRoot.visible = this.sceneMode !== 'product';
       this.scene.add(this.showroomRoot);
-      this.roomBuilder.setShowroomLoaded(true, { hasRugInShowroom });
+      this.roomBuilder.setShowroomLoaded(true, { hasRugInShowroom, hasWallTowelInShowroom });
       this.showroomLighting.setShowroomLights(glbLights);
       this.showroomLighting.refreshAOTransparency();
     } catch (err) {
@@ -767,6 +801,12 @@ export class VanitySceneManager {
   applyConfig(config) {
     if (!config) return;
     this.activeProductId = config.product || 'everdale-vanity';
+    const desiredShowroomUrl = getShowroomUrlForProduct(this.activeProductId);
+    if (desiredShowroomUrl !== this.currentShowroomUrl) {
+      this._loadShowroomEnvironment(desiredShowroomUrl);
+    }
+    this.showroomLighting?.setProductProfile?.(this.activeProductId);
+
     const widthOpt = getVariantById(config.width, this.activeProductId) || WIDTH_OPTIONS[1];
     if (
       widthOpt.modelFile &&

@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import {
+  ALL_VARIANTS,
   BACKSPLASH_OPTIONS,
   CABINET_FINISHES,
   CHANNELS,
@@ -15,6 +16,7 @@ import {
   MIRROR_FRAMES_METAL,
   MIRROR_FRAMES_WOOD,
   MIRROR_OPTIONS,
+  PRODUCTS,
   SCENE_FLOOR_PRESETS,
   SCENE_LIGHTING_PRESETS,
   SCENE_WALL_PRESETS,
@@ -23,8 +25,14 @@ import {
 
 const toTuple = (arr) => /** @type {[string, ...string[]]} */ (arr);
 
+export const PRODUCT_IDS = toTuple(
+  PRODUCTS.filter((p) => p.status === 'published').map((p) => p.id)
+);
 export const CHANNEL_IDS = toTuple(CHANNELS.map((c) => c.id));
 export const WIDTH_IDS = toTuple(WIDTH_OPTIONS.filter((w) => !w.disabled).map((w) => w.id));
+export const ALL_WIDTH_IDS = toTuple(
+  Array.from(new Set(ALL_VARIANTS.filter((w) => !w.disabled).map((w) => w.id)))
+);
 export const DEPTH_IDS = toTuple(DEPTH_OPTIONS.filter((d) => !d.disabled).map((d) => d.id));
 export const FINISH_IDS = toTuple(CABINET_FINISHES.map((f) => f.id));
 export const HARDWARE_IDS = toTuple(HARDWARE_FINISHES.map((h) => h.id));
@@ -58,6 +66,8 @@ export const DRAWER_TARGET_IDS = /** @type {const} */ ([
   'L2',
   'R1',
   'R2',
+  'doorL',
+  'doorR',
   'all',
 ]);
 
@@ -65,8 +75,9 @@ export const LIGHTING_MODE_IDS = /** @type {const} */ (['day', 'night']);
 
 export const UpdateConfigurationArgsSchema = z
   .object({
+    product: z.enum(PRODUCT_IDS).optional(),
     tab: z.enum(CHANNEL_IDS).optional(),
-    width: z.enum(WIDTH_IDS).optional(),
+    width: z.enum(ALL_WIDTH_IDS).optional(),
     depth: z.enum(DEPTH_IDS).optional(),
     finish: z.enum(FINISH_IDS).optional(),
     hardware: z.enum(HARDWARE_IDS).optional(),
@@ -111,7 +122,7 @@ export const SetLightingModeArgsSchema = z
 export const RecommendWithinBudgetArgsSchema = z
   .object({
     maxBudget: z.number().positive(),
-    preferredWidth: z.enum(WIDTH_IDS).optional(),
+    preferredWidth: z.enum(ALL_WIDTH_IDS).optional(),
     preferredFinish: z.enum(FINISH_IDS).optional(),
     preferredHardware: z.enum(HARDWARE_IDS).optional(),
     includeMirror: z.boolean().optional(),
@@ -189,12 +200,13 @@ export const ASSISTANT_TOOL_DEFINITIONS = [
   {
     name: 'update_configuration',
     description:
-      'Update one or more vanity configuration options (width, finish, hardware, countertop, backsplash, faucet, mirror, frame, room wall/floor, lighting preset, or dimension/tray/prop toggles).',
+      'Update one or more vanity configuration options (product, width, finish, hardware, countertop, backsplash, faucet, mirror, frame, room wall/floor, lighting preset, or dimension/tray/prop toggles).',
     parameters: {
       type: 'object',
       properties: {
+        product: { type: 'string', enum: [...PRODUCT_IDS] },
         tab: { type: 'string', enum: [...CHANNEL_IDS] },
-        width: { type: 'string', enum: [...WIDTH_IDS] },
+        width: { type: 'string', enum: [...ALL_WIDTH_IDS] },
         depth: { type: 'string', enum: [...DEPTH_IDS] },
         finish: { type: 'string', enum: [...FINISH_IDS] },
         hardware: { type: 'string', enum: [...HARDWARE_IDS] },
@@ -229,7 +241,7 @@ export const ASSISTANT_TOOL_DEFINITIONS = [
   {
     name: 'toggle_drawer',
     description:
-      'Open, close, or toggle vanity drawers (d1/d2 for 24-49 inch, L1/L2/R1/R2 for 61 inch, or all).',
+      'Open, close, or toggle vanity drawers or Roslin cabinet doors (d1/d2, L1/L2/R1/R2, doorL/doorR, or all).',
     parameters: {
       type: 'object',
       properties: {
@@ -262,7 +274,7 @@ export const ASSISTANT_TOOL_DEFINITIONS = [
       type: 'object',
       properties: {
         maxBudget: { type: 'number', description: 'Maximum budget in USD' },
-        preferredWidth: { type: 'string', enum: [...WIDTH_IDS] },
+        preferredWidth: { type: 'string', enum: [...ALL_WIDTH_IDS] },
         preferredFinish: { type: 'string', enum: [...FINISH_IDS] },
         preferredHardware: { type: 'string', enum: [...HARDWARE_IDS] },
         includeMirror: { type: 'boolean' },

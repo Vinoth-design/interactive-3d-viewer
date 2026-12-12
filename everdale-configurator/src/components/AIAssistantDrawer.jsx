@@ -11,25 +11,29 @@ import {
   X,
 } from 'lucide-react';
 
-const STARTER_CHIPS = [
-  'Style a 49″ navy vanity with brass hardware under $1,400',
-  'Switch to night mood & open top drawer',
-  'Recommend a compact 24″ spa setup',
-  'Pair Carrara marble with an arched gold mirror',
-];
+import { getPdpTemplate } from '../config/pdpTemplates';
 
 export default function AIAssistantDrawer({
   config,
+  product = null,
+  activeVariant = null,
   onClose,
   onApplyToolCalls,
   onShowToast,
 }) {
+  const productId = product?.id || config?.product || 'everdale-vanity';
+  const isRoslin = productId === 'roslin-series';
+  const templateSpec = getPdpTemplate(productId);
+  const starterChips = templateSpec.aiStarterPrompts;
+  const brandLabel = isRoslin ? 'St. Paul® Roslin AI Concierge' : 'Everdale AI Concierge';
+
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
       role: 'assistant',
-      content:
-        'Welcome to Everdale AI Concierge. Describe your bathroom layout, style, lighting mood, or target budget and I will configure the 3D showroom live.',
+      content: isRoslin
+        ? 'Welcome to St. Paul® Roslin AI Concierge. Ask me to configure cabinet size (30″/36″/48″), finish, preview tops/mirrors, Day/Night lighting, or open doors & drawers live.'
+        : 'Welcome to Everdale AI Concierge. Describe your bathroom layout, style, lighting mood, or target budget and I will configure the 3D showroom live.',
       badges: [],
     },
   ]);
@@ -161,7 +165,7 @@ export default function AIAssistantDrawer({
               <span>AI Design Concierge</span>
             </div>
             <div className="drawer-subtitle">
-              Live 3D styling, camera &amp; budget recommendations
+              {brandLabel} · {activeVariant?.shortWidthLabel || `${config?.width}″`} Live 3D Styling
             </div>
           </div>
 
@@ -203,7 +207,7 @@ export default function AIAssistantDrawer({
                 <span>Try a Design Prompt</span>
               </div>
               <div className="ai-chip-list">
-                {STARTER_CHIPS.map((chip) => (
+                {starterChips.map((chip) => (
                   <button
                     key={chip}
                     type="button"

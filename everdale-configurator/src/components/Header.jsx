@@ -7,7 +7,7 @@ import {
   ShoppingBag,
   Sparkles,
 } from 'lucide-react';
-import { BRAND_CONFIG, CatalogService } from '../catalog/index';
+import { BRAND_CONFIG, CatalogService, formatVariantSku } from '../catalog/index';
 
 export default function Header({
   activeView = 'collection',
@@ -94,6 +94,7 @@ export default function Header({
   }
 
   const dynamicTitle = variant?.name || product?.name || 'Everdale Vanity with Top';
+  const displaySku = formatVariantSku(product, variant, config?.finish);
 
   return (
     <header className="app-header is-pdp">
@@ -113,7 +114,7 @@ export default function Header({
 
         <div className="header-pdp-meta">
           <span className="header-title header-pdp-title">{dynamicTitle}</span>
-          {variant && <span className="header-sku-pill">SKU {variant.sku}</span>}
+          {displaySku && <span className="header-sku-pill">SKU {displaySku}</span>}
         </div>
       </div>
 

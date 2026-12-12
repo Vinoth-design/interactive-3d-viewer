@@ -28,6 +28,7 @@ export class ShowroomLighting {
     this.showroomGlbLights = [];
     this.currentPreset = 'warm-bath';
     this.currentMode = 'day';
+    this.productProfile = 'everdale-vanity';
     this._lastMirrorType = 'rectangle';
     this._lastWidthId = '31';
 
@@ -142,7 +143,22 @@ export class ShowroomLighting {
     this._applyEnvironmentForPreset(this.currentPreset);
   }
 
+  setProductProfile(productId = 'everdale-vanity') {
+    const normalized = productId === 'roslin-series' ? 'roslin-series' : 'everdale-vanity';
+    if (this.productProfile === normalized) return;
+    this.productProfile = normalized;
+    this.applyPreset(this.currentPreset);
+  }
+
   _applyEnvironmentForPreset(preset) {
+    if (
+      this.productProfile === 'roslin-series' &&
+      preset !== 'evening' &&
+      this.hdrMaps?.studio
+    ) {
+      this.scene.environment = this.hdrMaps.studio;
+      return;
+    }
     if (preset === 'studio' || preset === 'daylight' || preset === 'day') {
       if (this.hdrMaps?.studio) {
         this.scene.environment = this.hdrMaps.studio;
@@ -249,24 +265,25 @@ export class ShowroomLighting {
       this.bloomPass.threshold = 0.93;
       this.roomBuilder?.setSconceLightIntensity?.(0.95);
     } else {
-      // 'warm-bath' default — 2700K architectural residential spa lighting
-      this.scene.background?.set?.('#ece8e0');
-      this.scene.environmentIntensity = 0.82;
-      this.hemiLight.color.set('#fff8ec');
-      this.hemiLight.groundColor.set('#cfc4b4');
-      this.hemiLight.intensity = 0.68;
-      this.keyLight.color.set('#fff3df');
-      this.keyLight.intensity = 2.1;
-      this.fillLight.color.set('#eddcc8');
-      this.fillLight.intensity = 0.62;
-      this.rimLight.intensity = 0.5;
-      this.windowBounceLight.color.set('#f5efe4');
-      this.windowBounceLight.intensity = 1.65;
-      this.ceilingWashLight.color.set('#fff3de');
-      this.ceilingWashLight.intensity = 1.0;
-      this.renderer.toneMappingExposure = 1.04;
-      this.n8aoPass.configuration.intensity = 2.35;
-      this.n8aoPass.configuration.color.set('#14110e');
+      // 'warm-bath' / showroom default lighting
+      const isRoslin = this.productProfile === 'roslin-series';
+      this.scene.background?.set?.(isRoslin ? '#f1f3f6' : '#ece8e0');
+      this.scene.environmentIntensity = isRoslin ? 0.92 : 0.82;
+      this.hemiLight.color.set(isRoslin ? '#f7faff' : '#fff8ec');
+      this.hemiLight.groundColor.set(isRoslin ? '#d8dde4' : '#cfc4b4');
+      this.hemiLight.intensity = isRoslin ? 0.82 : 0.68;
+      this.keyLight.color.set(isRoslin ? '#fcfdff' : '#fff3df');
+      this.keyLight.intensity = isRoslin ? 2.38 : 2.1;
+      this.fillLight.color.set(isRoslin ? '#e2ecfa' : '#eddcc8');
+      this.fillLight.intensity = isRoslin ? 0.78 : 0.62;
+      this.rimLight.intensity = isRoslin ? 0.54 : 0.5;
+      this.windowBounceLight.color.set(isRoslin ? '#edf4ff' : '#f5efe4');
+      this.windowBounceLight.intensity = isRoslin ? 2.4 : 1.65;
+      this.ceilingWashLight.color.set(isRoslin ? '#fafcff' : '#fff3de');
+      this.ceilingWashLight.intensity = isRoslin ? 1.12 : 1.0;
+      this.renderer.toneMappingExposure = isRoslin ? 1.06 : 1.04;
+      this.n8aoPass.configuration.intensity = isRoslin ? 2.1 : 2.35;
+      this.n8aoPass.configuration.color.set(isRoslin ? '#11161f' : '#14110e');
       this.bloomPass.strength = 0.16;
       this.bloomPass.radius = 0.34;
       this.bloomPass.threshold = 0.95;

@@ -26,9 +26,10 @@ import {
   solveWithinBudget,
 } from './assistantFallback.js';
 
-const SYSTEM_PROMPT = `You are the Everdale Bath Studio AI Design & Specification Concierge.
-Help users configure the Everdale Bathroom Vanity (widths 24", 31", 37", 49", 61"), cabinet finishes (evergreen-fog, matte-white, light-gray, midnight-blue, warm-beige), hardware (antique-brass, matte-black, brushed-nickel, brushed-gold), countertops (white-engineered-stone, carrara-marble, light-gray-quartz), faucets (none, centerset-4), mirrors (none, rectangle, arched, round, led-backlit), showroom day/night lighting, camera presets, and drawers.
-Always invoke structured tools when changing configuration, lighting, camera, drawers, or recommending within a budget, and keep your text reply concise and helpful.`;
+const SYSTEM_PROMPT = `You are the Bath Studio AI Design & Specification Concierge supporting two flagship PDP lines:
+1) Everdale Vanity with Top (product="everdale-vanity", widths 24", 31", 37", 49", 61"; 19" depth; cabinet finishes evergreen-fog, matte-white, light-gray, midnight-blue, warm-beige; hardware antique-brass, matte-black, brushed-nickel, brushed-gold; countertops white-engineered-stone, carrara-marble, light-gray-quartz; faucets none, centerset-4; mirrors none, rectangle, arched, round, led-backlit; drawers d1/d2 or L1/L2/R1/R2).
+2) St. Paul® Roslin Vanity Cabinet (product="roslin-series", cabinet-only series; widths 30", 36", 48"; 22" depth; finishes deep-blue, matte-white, pearl-gray; includes matte black bar pulls, soft-close doors doorL/doorR and drawers d1/d2 or L1/R1; styled top/faucet/mirror are visual previews only).
+Always invoke structured tools when changing configuration, lighting, camera, doors/drawers, or recommending within a budget, and keep your text reply concise and helpful.`;
 
 function applyToolCallsToConfig(baseConfig, toolCalls) {
   let next = normalizeConfig(baseConfig);

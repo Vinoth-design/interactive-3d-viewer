@@ -24,6 +24,7 @@ import {
   MIRROR_OPTIONS,
   PricingService,
   VANITY_VARIANTS,
+  formatVariantSku,
 } from '../catalog/index';
 import { formatDimensionFromMm } from '../utils/dimensions';
 
@@ -75,13 +76,9 @@ export default function ConfigPanel({
         ? 'Pre-drilled Only'
         : 'No faucet';
 
-  const productOptions = isSeries
-    ? [{ id: 'finish', label: 'Cabinet finish', value: activeFinish.name }]
-    : isInStockTab
-      ? [
-          { id: 'finish', label: 'Cabinet finish', value: activeFinish.name },
-          { id: 'faucet', label: 'Faucet & Trim', value: activeFaucetFinish.name },
-        ]
+  const productOptions =
+    isSeries || isInStockTab
+      ? [{ id: 'finish', label: 'Cabinet finish', value: activeFinish.name }]
       : [
           { id: 'finish', label: 'Cabinet finish', value: activeFinish.name },
           { id: 'hardware', label: 'Hardware finish', value: activeHardware.name },
@@ -134,7 +131,7 @@ export default function ConfigPanel({
         )}
 
         <div className="product-sku-line">
-          <span>SKU {variant.sku}</span>
+          <span>SKU {formatVariantSku(product, variant, config?.finish)}</span>
           <span>·</span>
           <span>
             {isInStockTab

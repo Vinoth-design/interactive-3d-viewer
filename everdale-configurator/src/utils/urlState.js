@@ -22,6 +22,7 @@ import {
   PRODUCTS,
 } from '../config/productConfig';
 import { validateConfiguration } from '../catalog/compatibility';
+import { getPdpTemplate, resolveProductIdFromPathname } from '../config/pdpTemplates';
 
 const VALID_OPTIONS = {
   product: new Set(PRODUCTS.map((p) => p.id).concat(PRODUCTS.map((p) => p.slug))),
@@ -71,7 +72,9 @@ export function readInitialViewFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const explicitView = params.get('view');
   if (explicitView === 'collection') return 'collection';
+  const pathProductId = resolveProductIdFromPathname(window.location.pathname);
   if (
+    pathProductId ||
     explicitView === 'pdp' ||
     params.get('product') ||
     params.get('sku') ||
@@ -85,7 +88,9 @@ export function readInitialViewFromUrl() {
 
 export function readConfigFromUrl() {
   const params = new URLSearchParams(window.location.search);
-  const next = { ...DEFAULT_CONFIG, product: 'everdale-vanity' };
+  const pathProductId =
+    typeof window !== 'undefined' ? resolveProductIdFromPathname(window.location.pathname) : null;
+  const next = { ...DEFAULT_CONFIG, product: pathProductId || 'everdale-vanity' };
 
   const skuParam = params.get('sku');
   if (skuParam) {
@@ -143,10 +148,13 @@ export function buildShareUrl(config, view = 'pdp') {
   const params = new URLSearchParams();
 
   if (view === 'collection') {
-    params.set('view', 'collection');
-    url.search = params.toString();
+    url.pathname = '/';
+    url.search = '';
     return url.toString();
   }
+
+  const tpl = getPdpTemplate(config?.product || 'everdale-vanity');
+  url.pathname = tpl.routePath;
 
   for (const key of SYNC_KEYS) {
     if (config[key] !== undefined && config[key] !== null) {
@@ -160,10 +168,14 @@ export function buildShareUrl(config, view = 'pdp') {
   return url.toString();
 }
 
-export function syncConfigToUrl(config, view = 'pdp') {
+export function syncConfigToUrl(config, view = 'pdp', { push = false } = {}) {
   try {
     const nextUrl = buildShareUrl(config, view);
-    window.history.replaceState(null, '', nextUrl);
+    if (push) {
+      window.history.pushState(null, '', nextUrl);
+    } else {
+      window.history.replaceState(null, '', nextUrl);
+    }
   } catch {
     // Ignore history restrictions in sandboxed/file contexts
   }

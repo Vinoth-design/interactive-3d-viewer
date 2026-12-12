@@ -152,4 +152,27 @@ describe('aiToolSchema', () => {
     expect(geminiTools).toHaveLength(1);
     expect(geminiTools[0].functionDeclarations).toHaveLength(5);
   });
+
+  it('supports Roslin widths (30/36/48), product enum, and cabinet door targets (doorL/doorR)', () => {
+    const res = validateToolCalls([
+      {
+        name: 'update_configuration',
+        arguments: {
+          product: 'roslin-series',
+          width: '36',
+          finish: 'deep-blue',
+        },
+      },
+      {
+        name: 'toggle_drawer',
+        arguments: { target: 'doorL', open: true },
+      },
+      {
+        name: 'toggle_drawer',
+        arguments: { target: 'doorR', open: true },
+      },
+    ]);
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toHaveLength(3);
+  });
 });

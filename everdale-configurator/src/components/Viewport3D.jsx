@@ -4,17 +4,14 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
-  Glasses,
   Maximize2,
   Minimize2,
-  Moon,
   Move,
   RotateCcw,
   RotateCw,
   Ruler,
   SlidersHorizontal,
   Sparkles,
-  Sun,
   X,
 } from 'lucide-react';
 import { VanitySceneManager } from '../three/VanitySceneManager';
@@ -36,8 +33,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     isInStock = true,
     isActive = true,
     activeHotspot = null,
-    dayNightMode = 'day',
-    onChangeDayNight,
     onSelectHotspot,
     onUpdateConfig,
     onToggleDimensions,
@@ -73,8 +68,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
     drawersOpen: false,
     showHotspots: true,
   });
-  const [vrSupported, setVrSupported] = useState(false);
-  const [isVRPresenting, setIsVRPresenting] = useState(false);
 
   const isRoslin = config?.product === 'roslin-series';
   const isProductView = config?.sceneMode === 'product';
@@ -94,29 +87,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       setStorageControls(managerRef.current.getStorageControls());
     }
   };
-
-  useEffect(() => {
-    let mounted = true;
-    const checkXR = async () => {
-      try {
-        if (managerRef.current?.isVRSupported) {
-          const supported = await managerRef.current.isVRSupported();
-          if (mounted) setVrSupported(Boolean(supported));
-          return;
-        }
-        if (typeof navigator !== 'undefined' && navigator.xr?.isSessionSupported) {
-          const supported = await navigator.xr.isSessionSupported('immersive-vr');
-          if (mounted) setVrSupported(Boolean(supported));
-        }
-      } catch {
-        if (mounted) setVrSupported(false);
-      }
-    };
-    checkXR();
-    return () => {
-      mounted = false;
-    };
-  }, [loading]);
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -143,9 +113,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       onError: () => {
         setLoading(false);
         setLoadError("We couldn't load the 3D view. Your selections are still available.");
-      },
-      onVRSessionChange: (presenting) => {
-        setIsVRPresenting(Boolean(presenting));
       },
     });
 
@@ -246,7 +213,7 @@ const Viewport3D = React.forwardRef(function Viewport3D(
         return managerRef.current.exportARModel(format, options);
       },
     }),
-    [vrSupported]
+    []
   );
 
   const handleToggleFullscreen = () => {
@@ -258,40 +225,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
       document.exitFullscreen?.();
     }
   };
-
-  const handleEnterVR = async () => {
-    if (isVRPresenting) {
-      await managerRef.current?.exitVR?.();
-      return;
-    }
-
-    const hasNativeXR =
-      typeof navigator !== 'undefined' &&
-      Boolean(navigator.xr) &&
-      typeof navigator.xr.isSessionSupported === 'function';
-
-    if (!hasNativeXR || !vrSupported) {
-      onShowToast?.(
-        'WebXR VR requires a WebXR-capable browser or headset over HTTPS. Use AR or 3D orbit on desktop.'
-      );
-      return;
-    }
-
-    try {
-      const started = await managerRef.current?.enterVR?.();
-      if (!started) {
-        onShowToast?.('Could not start WebXR VR session on this device.');
-      }
-    } catch {
-      onShowToast?.('Could not start WebXR VR session on this device.');
-    }
-  };
-
-  const vrTooltip = isVRPresenting
-    ? 'Exit WebXR VR Showroom'
-    : vrSupported
-      ? 'Enter 1:1 WebXR VR Showroom'
-      : 'WebXR VR unavailable in this browser (requires WebXR headset/browser over HTTPS)';
 
   const handleHotspotClick = (hotspotId) => {
     if (!onSelectHotspot) return;
@@ -363,7 +296,9 @@ const Viewport3D = React.forwardRef(function Viewport3D(
         className={`hotspot-pins-layer ${showHotspots && !loading && isActive ? 'visible' : 'hidden'}`}
         aria-label="Direct 3D product options"
       >
-        {HOTSPOT_DEFS.filter((hs) => !(isProductView && hs.id === 'mirror')).map((hs) => {
+        {HOTSPOT_DEFS.filter(
+          (hs) => !(isProductView && hs.id === 'mirror') && (!isInStock || hs.id === 'finish')
+        ).map((hs) => {
           const isSelected = activeHotspot === hs.id;
           return (
             <button
@@ -382,49 +317,6 @@ const Viewport3D = React.forwardRef(function Viewport3D(
             </button>
           );
         })}
-      </div>
-
-      {/* Top HUD: Day/Night Lighting Toggle + Enter VR */}
-      <div className="viewport-top-hud">
-        <div className="viewport-top-actions">
-          <div
-            className={`day-night-pill ${dayNightMode === 'night' ? 'is-night' : ''}`}
-            role="group"
-            aria-label="Showroom Day or Night Lighting"
-          >
-            <button
-              type="button"
-              className={`day-night-option ${dayNightMode === 'day' ? 'active-day' : ''}`}
-              onClick={() => onChangeDayNight?.('day')}
-              aria-pressed={dayNightMode === 'day'}
-              title="Daylight Showroom Mode"
-            >
-              <Sun size={13} />
-              <span>Day</span>
-            </button>
-            <button
-              type="button"
-              className={`day-night-option ${dayNightMode === 'night' ? 'active-night' : ''}`}
-              onClick={() => onChangeDayNight?.('night')}
-              aria-pressed={dayNightMode === 'night'}
-              title="Night Ambience Mode"
-            >
-              <Moon size={13} />
-              <span>Night</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className={`glass-pill-btn ${!vrSupported ? 'vr-unsupported' : ''} ${isVRPresenting ? 'ai-accent' : ''}`}
-            onClick={handleEnterVR}
-            title={vrTooltip}
-            aria-label={isVRPresenting ? 'Exit VR Showroom' : 'Enter VR Showroom'}
-          >
-            <Glasses size={14} />
-            <span>{isVRPresenting ? 'Exit VR' : 'Enter VR'}</span>
-          </button>
-        </div>
       </div>
 
       {/* Right Compact Toolbar */}

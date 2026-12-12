@@ -14,6 +14,7 @@ import {
 import {
   BRAND_CONFIG,
   CHANNELS,
+  CatalogService,
   WIDTH_OPTIONS,
 } from '../config/productConfig';
 import { calculateQuote } from '../config/pricingEngine';
@@ -25,6 +26,8 @@ function formatMoney(value) {
 
 export default function QuoteSummaryDrawer({
   config,
+  product: productProp = null,
+  activeVariant: variantProp = null,
   shareUrl,
   cartItems = [],
   onRemoveCartItem,
@@ -56,8 +59,22 @@ export default function QuoteSummaryDrawer({
 
   const quoteBom = useMemo(() => calculateQuote(config), [config]);
 
+  const resolvedProduct = useMemo(
+    () =>
+      productProp ||
+      CatalogService.getProduct(config?.product || 'everdale-vanity') ||
+      CatalogService.getProduct('everdale-vanity'),
+    [productProp, config?.product]
+  );
+  const resolvedVariant = useMemo(
+    () =>
+      variantProp ||
+      CatalogService.getVariant(config?.width, resolvedProduct?.id) ||
+      WIDTH_OPTIONS.find((w) => w.id === config?.width) ||
+      WIDTH_OPTIONS[1],
+    [variantProp, config?.width, resolvedProduct]
+  );
   const activeChannel = CHANNELS.find((c) => c.id === config.tab) || CHANNELS[0];
-  const activeWidth = WIDTH_OPTIONS.find((w) => w.id === config.width) || WIDTH_OPTIONS[1];
 
   const quoteShareUrl = useMemo(() => {
     if (savedQuote?.shareUrl) return savedQuote.shareUrl;
@@ -176,7 +193,7 @@ export default function QuoteSummaryDrawer({
               <span>Live Quote &amp; Specification</span>
             </div>
             <div className="drawer-subtitle">
-              Everdale {activeWidth.label} · {activeChannel.label} · SKU {activeWidth.sku}
+              {resolvedVariant?.name || resolvedProduct?.name} · {activeChannel.label} · SKU {quoteBom.skuSummary}
             </div>
           </div>
 
@@ -196,7 +213,7 @@ export default function QuoteSummaryDrawer({
             {snapshotUrl ? (
               <img
                 src={snapshotUrl}
-                alt="Live 3D Everdale Vanity Snapshot"
+                alt={`Live 3D ${resolvedVariant?.name || 'Vanity'} Snapshot`}
                 className="quote-snapshot-img"
               />
             ) : (
@@ -215,10 +232,10 @@ export default function QuoteSummaryDrawer({
             )}
             <div className="quote-snapshot-caption">
               <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                {quoteBom.dimensions?.formattedImperial || `${activeWidth.topWidthIn}″W × 19″D`}
+                {quoteBom.dimensions?.formattedImperial}
               </span>
               <span className="combo-badge" style={{ padding: '3px 9px', fontSize: 10 }}>
-                {activeChannel.label}
+                {quoteBom.isSeries ? 'Cabinet Only' : activeChannel.label}
               </span>
             </div>
           </div>
@@ -249,11 +266,20 @@ export default function QuoteSummaryDrawer({
                     </div>
                     <strong
                       style={{
-                        color: item.included ? 'var(--accent-green)' : 'var(--text-primary)',
+                        color: item.previewOnly
+                          ? 'var(--text-secondary)'
+                          : item.included
+                            ? 'var(--accent-green)'
+                            : 'var(--text-primary)',
+                        fontSize: item.previewOnly ? 11.5 : undefined,
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {item.included ? 'Included' : formatMoney(lineAmount)}
+                      {item.previewOnly
+                        ? 'Preview Only ($0)'
+                        : item.included
+                          ? 'Included'
+                          : formatMoney(lineAmount)}
                     </strong>
                   </div>
                 );

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, FileText, ShoppingBag, X } from 'lucide-react';
-import PartOptionsEditor, { getHotspotMeta } from './components/PartOptionsEditor';
+import { CheckCircle2 } from 'lucide-react';
+import { getHotspotMeta } from './components/PartOptionsEditor';
 import {
   BRAND_CONFIG,
   CABINET_FINISHES,
@@ -26,9 +26,8 @@ import {
 import Header from './components/Header';
 import Footer from './components/Footer';
 import CollectionPage from './components/CollectionPage';
-import ShowroomStage from './components/ShowroomStage';
-import ConfigPanel from './components/ConfigPanel';
-import ProductDetailsSections from './components/ProductDetailsSections';
+import EverdalePdpPage from './components/EverdalePdpPage';
+import RoslinPdpPage from './components/RoslinPdpPage';
 import ErrorBoundary from './components/ErrorBoundary';
 import AIAssistantDrawer from './components/AIAssistantDrawer';
 import QuoteSummaryDrawer from './components/QuoteSummaryDrawer';
@@ -77,6 +76,7 @@ export default function App() {
   const [openedSavedBaseSignature, setOpenedSavedBaseSignature] = useState(null);
 
   const showroomRef = useRef(null);
+  const shouldPushHistoryRef = useRef(false);
   const [activeModal, setActiveModal] = useState(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('openAR') === '1') {
       return 'ar';
@@ -122,10 +122,26 @@ export default function App() {
       });
   }, [showToast]);
 
-  // Keep browser URL query parameters synced with active selections
+  // Keep browser URL pathname + query parameters synced with active selections
   useEffect(() => {
-    syncConfigToUrl(config, activeView);
+    const shouldPush = shouldPushHistoryRef.current;
+    shouldPushHistoryRef.current = false;
+    syncConfigToUrl(config, activeView, { push: shouldPush });
   }, [config, activeView]);
+
+  // Support browser back/forward navigation across Collection, Everdale PDP, and Roslin PDP
+  useEffect(() => {
+    const onPopState = () => {
+      const nextView = readInitialViewFromUrl();
+      const nextCfg = { ...readConfigFromUrl(), sceneMode: 'room' };
+      setConfig(nextCfg);
+      setDayNightMode(nextCfg.lighting === 'evening' ? 'night' : 'day');
+      setActiveHotspot(null);
+      setActiveView(nextView);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     try {
@@ -161,9 +177,10 @@ export default function App() {
     if (activeView === 'collection') {
       document.title = `Bathroom vanities — ${BRAND_CONFIG.brandName}`;
     } else if (activeVariant) {
-      document.title = `${activeVariant.name} (SKU ${activeVariant.sku}) — ${BRAND_CONFIG.brandName}`;
+      const brandLabel = product?.brand || BRAND_CONFIG.brandName;
+      document.title = `${activeVariant.name} (SKU ${activeVariant.sku}) — ${brandLabel}`;
     }
-  }, [activeView, activeVariant]);
+  }, [activeView, activeVariant, product]);
 
   const eligibility = useMemo(
     () => CatalogService.evaluateEligibility(product, activeVariant, config),
@@ -204,7 +221,9 @@ export default function App() {
       tab: 'in-stock',
     };
     const validated = validateConfiguration({ ...DEFAULT_CONFIG, ...nextPatch });
+    shouldPushHistoryRef.current = true;
     setConfig(validated.config);
+    setDayNightMode(validated.config.lighting === 'evening' ? 'night' : 'day');
     setOpenedSavedBaseSignature(null);
     setActiveHotspot(null);
     setActiveView('pdp');
@@ -301,6 +320,8 @@ export default function App() {
       };
 
       const allowedKeys = [
+        'product',
+        'purchaseMode',
         'tab',
         'width',
         'depth',
@@ -363,8 +384,9 @@ export default function App() {
           const target = args.target || args.drawer || 'd1';
           const open = typeof args.open === 'boolean' ? args.open : undefined;
           showroomRef.current?.setDrawerState?.(target, open);
+          const itemWord = target.startsWith('door') ? 'Door' : target === 'all' ? 'Storage' : 'Drawer';
           badges.push(
-            `Drawer (${target}) → ${open === undefined ? 'Toggled' : open ? 'Open' : 'Closed'}`
+            `${itemWord} (${target}) → ${open === undefined ? 'Toggled' : open ? 'Open' : 'Closed'}`
           );
         } else if (name === 'set_lighting_mode' || name === 'setDayNightMode') {
           const mode = args.mode || args.lightingMode || 'day';
@@ -664,8 +686,11 @@ export default function App() {
     return 'Preview only · Not included in price';
   }, [activeHotspot, config, isSeriesMode, activeVariant]);
 
+  const isRoslinProduct = product?.id === 'roslin-series';
+  const PdpPageComponent = isRoslinProduct ? RoslinPdpPage : EverdalePdpPage;
+
   return (
-    <div className="app-root">
+    <div className={`app-root ${activeView === 'pdp' && isRoslinProduct ? 'is-roslin-pdp' : ''}`}>
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
@@ -678,6 +703,7 @@ export default function App() {
         savedCount={savedDesigns.length}
         onOpenCollection={() => {
           setActiveHotspot(null);
+          shouldPushHistoryRef.current = true;
           setActiveView('collection');
           window.scrollTo({ top: 0, behavior: 'instant' });
         }}
@@ -707,160 +733,44 @@ export default function App() {
             />
           </>
         ) : (
-          <>
-            <main className="pdp-hero-layout">
-              <ShowroomStage
-                ref={showroomRef}
-                config={config}
-                activeVariant={activeVariant}
-                isInStock={isInStock}
-                activeHotspot={activeHotspot}
-                dayNightMode={dayNightMode}
-                onChangeDayNight={handleChangeDayNight}
-                onSelectHotspot={setActiveHotspot}
-                onUpdateConfig={updateConfig}
-                onToggleDimensions={() => updateConfig({ showDimensions: !config.showDimensions })}
-                onOpenSceneSettings={() => setActiveModal('scene')}
-                onOpenShare={() => setActiveModal('share')}
-                onOpenAR={() => setActiveModal('ar')}
-                onOpenAssistant={() => setActiveModal('assistant')}
-                onShowToast={showToast}
-              />
-
-              <ConfigPanel
-                product={product}
-                activeVariant={activeVariant}
-                config={config}
-                pricing={pricing}
-                eligibility={eligibility}
-                isSaved={isSaved}
-                hasUnsavedChanges={hasUnsavedChanges}
-                activeHotspot={activeHotspot}
-                onSelectHotspot={setActiveHotspot}
-                onUpdateConfig={updateConfig}
-                onResetStandard={handleResetStandard}
-                onPrimaryAction={handlePrimaryAction}
-                onOpenQuote={() => setActiveModal('quote')}
-                onToggleSave={handleToggleSave}
-                onOpenShare={() => setActiveModal('share')}
-                onOpenSceneSettings={() => setActiveModal('scene')}
-              />
-            </main>
-
-            <ProductDetailsSections
-              product={product}
-              activeVariant={activeVariant}
-              config={config}
-              pricing={pricing}
-              eligibility={eligibility}
-              isSaved={isSaved}
-              onPrimaryAction={handlePrimaryAction}
-              onToggleSave={handleToggleSave}
-              onOpenShare={() => setActiveModal('share')}
-              onDownloadSpecSheet={handleDownloadSpecSheet}
-              onDownloadInstallationManual={handleDownloadInstallationManual}
-              onExportSpecJson={handleExportSpecJson}
-            />
-
-            <Footer
-              activeView="pdp"
-              onOpenSupport={(tab) => {
-                setSupportTab(tab);
-                setActiveModal('support');
-              }}
-            />
-
-            {/* Mobile & Tablet Sticky Bottom Action Bar (hidden while bottom sheet is open so Done stays clear) */}
-            {!activeHotspot && (
-              <div className="mobile-sticky-bar">
-                <div>
-                  <div className="mobile-sticky-meta">
-                    {isSeriesMode ? `${activeVariant.baseWidthIn}″ cabinet only` : activeVariant.shortWidthLabel || activeVariant.label}{' '}
-                    · {isInStock ? 'In Stock' : `Custom · ${eligibility?.leadTimeWeeks || '3–5 wks'}`}
-                  </div>
-                  <div className="mobile-sticky-price">
-                    {PricingService.formatCurrency(pricing.total, BRAND_CONFIG.currencySymbol)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn-primary-cta"
-                  style={{ padding: '11px 18px', fontSize: 13.5 }}
-                  onClick={handlePrimaryAction}
-                >
-                  {isInStock && eligibility?.purchaseEligible ? (
-                    <ShoppingBag size={15} />
-                  ) : (
-                    <FileText size={15} />
-                  )}
-                  <span>
-                    {isInStock && eligibility?.purchaseEligible
-                      ? 'Add to Cart'
-                      : eligibility?.ctaLabel || activeChannel.ctaLabel}
-                  </span>
-                </button>
-              </div>
-            )}
-          </>
+          <PdpPageComponent
+            showroomRef={showroomRef}
+            product={product}
+            activeVariant={activeVariant}
+            config={config}
+            pricing={pricing}
+            eligibility={eligibility}
+            activeChannel={activeChannel}
+            isInStock={isInStock}
+            isSeriesMode={isSeriesMode}
+            isSaved={isSaved}
+            hasUnsavedChanges={hasUnsavedChanges}
+            dayNightMode={dayNightMode}
+            activeHotspot={activeHotspot}
+            activeHotspotMeta={activeHotspotMeta}
+            mobileSheetOptionSummary={mobileSheetOptionSummary}
+            onSelectHotspot={setActiveHotspot}
+            onChangeDayNight={handleChangeDayNight}
+            onUpdateConfig={updateConfig}
+            onResetStandard={handleResetStandard}
+            onPrimaryAction={handlePrimaryAction}
+            onOpenQuote={() => setActiveModal('quote')}
+            onToggleSave={handleToggleSave}
+            onOpenShare={() => setActiveModal('share')}
+            onOpenAR={() => setActiveModal('ar')}
+            onOpenSceneSettings={() => setActiveModal('scene')}
+            onOpenAssistant={() => setActiveModal('assistant')}
+            onOpenSupport={(tab) => {
+              setSupportTab(tab);
+              setActiveModal('support');
+            }}
+            onDownloadSpecSheet={handleDownloadSpecSheet}
+            onDownloadInstallationManual={handleDownloadInstallationManual}
+            onExportSpecJson={handleExportSpecJson}
+            onShowToast={showToast}
+          />
         )}
       </ErrorBoundary>
-
-      {/* Mobile Bottom Slide-In Option Drawer (<= 1023px) */}
-      <AnimatePresence>
-        {activeHotspot && activeHotspotMeta && (
-          <>
-            <motion.div
-              key="mobile-sheet-backdrop"
-              className="mobile-sheet-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              onClick={() => setActiveHotspot(null)}
-            />
-            <motion.div
-              key={activeHotspot}
-              className="hotspot-popover"
-              role="dialog"
-              aria-modal="true"
-              aria-label={activeHotspotMeta.title}
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 30, stiffness: 330 }}
-            >
-              <div className="mobile-sheet-handle" aria-hidden="true" />
-              <div className="hotspot-popover-head">
-                <div style={{ minWidth: 0 }}>
-                  <div className="hotspot-popover-title">{activeHotspotMeta.title}</div>
-                  <div className="hotspot-popover-sub">
-                    {mobileSheetOptionSummary}
-                    {eligibility?.isCustomized && activeHotspotMeta.showPricing
-                      ? ` · Custom order (${eligibility.leadTimeWeeks})`
-                      : ''}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="sheet-done-btn"
-                  onClick={() => setActiveHotspot(null)}
-                >
-                  Done
-                </button>
-              </div>
-              <div className="hotspot-popover-body">
-                <PartOptionsEditor
-                  activeHotspot={activeHotspot}
-                  config={config}
-                  isDouble={activeVariant?.basinCount === 2}
-                  isSeries={isSeriesMode}
-                  onUpdateConfig={updateConfig}
-                />
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
 
       {/* Modals & Drawers wrapped in isolated ErrorBoundary */}
       <ErrorBoundary
@@ -934,6 +844,8 @@ export default function App() {
             <AIAssistantDrawer
               key="assistant"
               config={config}
+              product={product}
+              activeVariant={activeVariant}
               onApplyToolCalls={handleApplyToolCalls}
               onClose={() => setActiveModal(null)}
               onShowToast={showToast}
@@ -944,6 +856,8 @@ export default function App() {
             <QuoteSummaryDrawer
               key="quote"
               config={config}
+              product={product}
+              activeVariant={activeVariant}
               shareUrl={shareUrl}
               cartItems={cartItems}
               onRemoveCartItem={(id) => setCartItems((prev) => prev.filter((i) => i.id !== id))}

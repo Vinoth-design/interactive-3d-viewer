@@ -103,12 +103,24 @@ export function generateQuotePdf({
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text(sanitizePdfText(BRAND_CONFIG.brandName.toUpperCase()), margin, 36);
+  doc.text(
+    sanitizePdfText((resolvedQuote.brandName || BRAND_CONFIG.brandName).toUpperCase()),
+    margin,
+    36
+  );
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(214, 224, 218);
-  doc.text('Architectural Vanity Specification & Official Quote', margin, 54);
+  doc.text(
+    sanitizePdfText(
+      resolvedQuote.isSeries
+        ? `${resolvedQuote.productName} - Cabinet Specification & Quote`
+        : 'Architectural Vanity Specification & Official Quote'
+    ),
+    margin,
+    54
+  );
 
   // Right-aligned Quote ID & Dates
   doc.setFont('helvetica', 'bold');
@@ -251,17 +263,28 @@ export function generateQuotePdf({
   doc.text('DIMENSIONS & SPECIFICATION SUMMARY', specsX + 12, cursorY + 18);
 
   const dims = resolvedQuote.dimensions;
-  const specRows = [
-    ['Dimensions (US)', dims.formattedImperial],
-    ['Dimensions (Metric)', dims.formattedMetric],
-    ['Basins', dims.basinCount === 2 ? 'Double Basin (61" Top)' : 'Single Integrated Basin'],
-    ['Cabinet Finish', resolvedQuote.selections.finish],
-    ['Hardware Pulls', resolvedQuote.selections.hardware],
-    ['Countertop', resolvedQuote.selections.countertop],
-    ['Backsplash', resolvedQuote.selections.backsplash],
-    ['Faucet Trim', resolvedQuote.selections.faucet],
-    ['Mirror', resolvedQuote.selections.mirror],
-  ];
+  const specRows = resolvedQuote.isSeries
+    ? [
+        ['Product Series', `${resolvedQuote.productName} (Cabinet Only)`],
+        ['Cabinet Size (US)', dims.formattedImperial],
+        ['Cabinet Size (mm)', dims.formattedMetric],
+        ['Compatible Top', dims.compatibleTopLabel || '22" D vanity top'],
+        ['Storage', `${dims.doorCount} Soft-Close Door(s) | ${dims.drawerCount} Maple Drawer(s)`],
+        ['Cabinet Finish', resolvedQuote.selections.finish],
+        ['Hardware', resolvedQuote.selections.hardware],
+        ['Preview Styling', `${resolvedQuote.selections.countertop} | ${resolvedQuote.selections.mirror}`],
+      ]
+    : [
+        ['Dimensions (US)', dims.formattedImperial],
+        ['Dimensions (Metric)', dims.formattedMetric],
+        ['Basins', dims.basinCount === 2 ? 'Double Basin (61" Top)' : 'Single Integrated Basin'],
+        ['Cabinet Finish', resolvedQuote.selections.finish],
+        ['Hardware Pulls', resolvedQuote.selections.hardware],
+        ['Countertop', resolvedQuote.selections.countertop],
+        ['Backsplash', resolvedQuote.selections.backsplash],
+        ['Faucet Trim', resolvedQuote.selections.faucet],
+        ['Mirror', resolvedQuote.selections.mirror],
+      ];
 
   let specY = cursorY + 34;
   specRows.forEach(([label, val]) => {
@@ -289,8 +312,8 @@ export function generateQuotePdf({
     sanitizePdfText(item.sku),
     sanitizePdfText(`${item.name}\n${item.description}`),
     String(item.qty),
-    item.included ? 'Included' : formatCurrency(item.unitPrice),
-    item.included ? '$0.00' : formatCurrency(item.total),
+    item.previewOnly ? 'Preview Only' : item.included ? 'Included' : formatCurrency(item.unitPrice),
+    item.previewOnly ? '$0.00' : item.included ? '$0.00' : formatCurrency(item.total),
   ]);
 
   autoTable(doc, {
@@ -456,7 +479,7 @@ export function generateQuotePdf({
   );
   doc.text('Page 1 of 1', pageWidth - margin, pageHeight - 24, { align: 'right' });
 
-  const filename = `Everdale-Quote-${sanitizePdfText(quoteId)}.pdf`;
+  const filename = `${resolvedQuote.isRoslin ? 'Roslin' : 'Everdale'}-Quote-${sanitizePdfText(quoteId)}.pdf`;
   if (autoSave) {
     doc.save(filename);
   }

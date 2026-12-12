@@ -193,4 +193,40 @@ describe('assistantFallback & Hono API + PDF generator', () => {
     expect(header).toBe('%PDF-');
     expect(bytes.byteLength).toBeGreaterThan(2000);
   });
+
+  it('supports Roslin cabinet sizing (30/36/48), Deep Blue/Pearl Gray finishes, doors, budget solver & Roslin PDF', () => {
+    const roslinRes = runAssistantFallback({
+      messages: [
+        {
+          role: 'user',
+          content: 'Configure a 36″ Deep Blue Roslin cabinet and open doors and drawers in night mood',
+        },
+      ],
+      currentConfig: { ...DEFAULT_CONFIG, product: 'roslin-series', width: '30', finish: 'deep-blue' },
+    });
+
+    expect(roslinRes.suggestedConfig.product).toBe('roslin-series');
+    expect(roslinRes.suggestedConfig.width).toBe('36');
+    expect(roslinRes.suggestedConfig.finish).toBe('deep-blue');
+    expect(roslinRes.quote.subtotal).toBe(439);
+    expect(roslinRes.toolCalls).toContainEqual({
+      name: 'toggle_drawer',
+      arguments: { target: 'all', open: true },
+    });
+
+    const budgetRes = runAssistantFallback({
+      messages: [{ role: 'user', content: 'What Roslin cabinet fits under $450?' }],
+      currentConfig: { ...DEFAULT_CONFIG, product: 'roslin-series', width: '48', finish: 'pearl-gray' },
+    });
+    expect(budgetRes.suggestedConfig.width).toBe('36');
+    expect(budgetRes.quote.subtotal).toBe(439);
+
+    const roslinPdf = generateQuotePdf({
+      quoteId: 'EVD-2026-9901',
+      config: roslinRes.suggestedConfig,
+      autoSave: false,
+    });
+    expect(roslinPdf.filename).toBe('Roslin-Quote-EVD-2026-9901.pdf');
+    expect(roslinPdf.quote.isRoslin).toBe(true);
+  });
 });
