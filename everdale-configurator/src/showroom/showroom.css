@@ -1,0 +1,949 @@
+@font-face {
+  font-family: ShowroomSerif;
+  src: url('/assets/showroom/cormorant-garamond-latin-wght-normal.woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: ShowroomSerif;
+  src: url('/assets/showroom/cormorant-garamond-latin-wght-italic.woff2');
+  font-weight: 300 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: ShowroomSans;
+  src: url('/assets/showroom/inter-latin-wght-normal.woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+body:has(.vs) {
+  margin: 0;
+}
+.vs {
+  --canvas: #faf8f4;
+  --ink: #34291f;
+  --muted: #69594b;
+  --accent: #c9a477;
+  --cream: #fff5e7;
+  --line: #dfd5c9;
+  --glass: #241b169e;
+  --gold: #ebc58f;
+  --select: #65dcc0;
+  --side: clamp(20px, 4.444vw, 90px);
+  --serif: ShowroomSerif, Georgia, serif;
+  --sans: ShowroomSans, Arial, sans-serif;
+  font: 16px/1.45 var(--sans);
+  color: var(--ink);
+  background: var(--canvas);
+  min-height: 100svh;
+}
+.vs * {
+  box-sizing: border-box;
+}
+.vs :is(button, a, summary) {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.vs a {
+  text-decoration: none;
+}
+.vs button {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+}
+.vs :focus-visible {
+  outline: 3px solid #007567;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px white;
+}
+.vs :is(h1, h2, p, h3) {
+  margin: 0;
+}
+.vs h1,
+.vs h2 {
+  font: 500 clamp(42px, 4.45vw, 76px)/1.1 var(--serif);
+  letter-spacing: -0.031em;
+}
+.vs em {
+  font-weight: 400;
+}
+.vs small {
+  display: block;
+  font: 600 13px/1.45 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+.vs
+  :is(
+    header,
+    footer,
+    nav,
+    .actions,
+    .arrows,
+    .sizes,
+    .swatches,
+    .segment,
+    .tiles,
+    .tools
+  ) {
+  display: flex;
+  align-items: center;
+}
+.vs .brand {
+  font: 500 clamp(18px, 1.875vw, 32px) var(--serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-right: auto;
+}
+.vs .primary,
+.vs .gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 0 18px;
+  color: #251e17;
+  background: var(--accent);
+  border-radius: 2px;
+  font: 600 14px var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  width: 254px;
+}
+.vs .primary:hover,
+.vs .gold:hover {
+  background: #f6d8ac;
+}
+.vs .under {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 600;
+}
+.vs .cover,
+.vs .stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.vs .hero,
+.vs .room {
+  isolation: isolate;
+  position: relative;
+  min-height: 100svh;
+  color: var(--cream);
+  background: #302419;
+}
+.vs .hero {
+  padding: 32px var(--side);
+  display: flex;
+  flex-direction: column;
+}
+.vs .hero:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--tone) / 0.94),
+    rgb(var(--tone) / 0.84) 34%,
+    rgb(var(--tone) / 0.38) 55%,
+    transparent 78%
+  );
+}
+.vs .hero header {
+  gap: 32px;
+  height: 72px;
+  font-size: 15px;
+}
+.vs .hero :is(header, footer) {
+  text-shadow: 0 1px 5px #241b16;
+}
+.vs .pitch {
+  margin-top: auto;
+  padding: 66px 0 13.9vh;
+}
+.vs .pitch h1 {
+  font-size: clamp(60px, 6.11vw, 116px);
+  line-height: 0.98;
+  margin: 20px 0;
+}
+.vs .pitch p {
+  max-width: 490px;
+  font-size: 18px;
+}
+.vs .actions {
+  gap: 24px;
+  margin-top: 20px;
+  text-transform: uppercase;
+  font-size: 15px;
+}
+.vs .hero footer {
+  font-size: 15px;
+  min-height: 52px;
+}
+.vs i {
+  height: 2px;
+  width: 100px;
+  background: var(--accent);
+  margin: 0 18px;
+}
+.vs .dot img {
+  display: block;
+  width: 36px;
+  height: 44px;
+}
+.vs .round,
+.vs .spot {
+  height: 48px;
+  width: 48px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-size: 25px;
+  line-height: 1;
+}
+.vs .pause {
+  margin-left: auto;
+  margin-right: 24px;
+  min-width: 60px;
+}
+.vs .hero .round {
+  margin-left: 16px;
+}
+.vs .wizard {
+  padding: 0 var(--side);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.vs .wizard header {
+  height: 96px;
+  border-bottom: 1px solid var(--line);
+}
+.vs nav i {
+  width: 60px;
+  background: #e8c491;
+}
+.vs .wizard [aria-current] {
+  font-weight: 600;
+}
+.vs .intro {
+  text-align: center;
+  display: grid;
+  place-content: center;
+  gap: 13px;
+  padding: 40px 0;
+  flex: 1;
+}
+.vs .intro p {
+  font-size: 18px;
+  color: var(--muted);
+}
+.vs .choices {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 44px;
+}
+.vs .packages .choices {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+}
+.vs .choice {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border: 1px solid var(--line);
+}
+.vs .choice:is(:hover, [aria-pressed='true']) {
+  outline: 2px solid #a57949;
+  outline-offset: -2px;
+  background: #f4ebdd;
+}
+.vs .photo,
+.vs .mini,
+.vs .tiles button {
+  position: relative;
+  overflow: hidden;
+  display: block;
+}
+.vs .photo {
+  width: 100%;
+  aspect-ratio: 313/342;
+}
+.vs .photo img,
+.vs .mini img,
+.vs .tiles img {
+  position: absolute;
+}
+.vs .photo img {
+  top: -0.41%;
+  height: 101.42%;
+  width: 177.3%;
+}
+.vs .packages .photo {
+  aspect-ratio: 419/326;
+}
+.vs .packages .photo img {
+  height: 128.53%;
+  width: 302.11%;
+  top: -21.85%;
+}
+.vs .caption {
+  padding: 18px 16px;
+  width: 100%;
+  font-size: 15px;
+  color: var(--muted);
+}
+.vs .caption strong {
+  display: block;
+  font: 500 clamp(23px, 1.95vw, 35px)/1.2 var(--serif);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.vs .packages .caption {
+  padding: 25px 22px;
+}
+.vs .packages strong {
+  font-size: clamp(24px, 2.22vw, 38px);
+}
+.vs .check {
+  float: right;
+  border: 1px solid #ab8f71;
+  background: white;
+  color: transparent;
+  border-radius: 50%;
+  width: 25px;
+  height: 25px;
+  text-align: center;
+}
+.vs .styles .choice {
+  position: relative;
+}
+.vs .styles .check {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+}
+.vs [aria-pressed='true'] .check {
+  background: var(--ink);
+  color: white;
+}
+.vs .wizard footer {
+  border-top: 1px solid var(--line);
+  min-height: 117px;
+  gap: 48px;
+}
+.vs .wizard footer a:first-child {
+  margin-right: auto;
+}
+.vs a:not(.primary):hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.vs .room {
+  height: max(720px, 100svh);
+  overflow: hidden;
+  color: #fffdf7;
+}
+.vs .stage {
+  overflow: hidden;
+}
+.vs .scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100vw, 160svh, 1152px);
+  aspect-ratio: 1.6;
+  isolation: isolate;
+  transform-origin: 36% 50%;
+  transition: scale 0.4s;
+}
+.vs .scene[data-view='Front view'] {
+  scale: 1.2;
+}
+.vs .scene[data-view='Close-up'] {
+  scale: 1.65;
+}
+.vs .layer {
+  position: absolute;
+  top: 8.889%;
+  left: 14.167%;
+  width: 31.528%;
+  height: 55.556%;
+}
+.vs .cabinet :is(.cover, .mini) {
+  transform: scaleX(-1);
+}
+.vs .glass {
+  border: 1px solid #fffdf78a;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 18px #0002;
+  border-radius: 24px;
+}
+.vs .room header {
+  position: absolute;
+  inset: 16px 2% auto;
+  padding: 0 2.7vw;
+  min-height: 58px;
+  border-radius: 34px;
+  gap: 24px;
+  font: 500 clamp(18px, 1.53vw, 26px) var(--serif);
+}
+.vs .room header a:nth-child(2) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.vs .room header button + button {
+  padding-left: 24px;
+  border-left: 1px solid #fff5;
+}
+.vs .tools,
+.vs .back {
+  position: absolute;
+  top: 98px;
+  left: 3%;
+  gap: 14px;
+}
+.vs .tools button,
+.vs .back {
+  padding: 0 22px;
+  min-height: 46px;
+}
+.vs .back {
+  top: 36px;
+}
+.vs .summary {
+  position: absolute;
+  right: 5%;
+  top: 49%;
+  transform: translateY(-50%);
+  width: clamp(286px, 22vw, 340px);
+}
+.vs .info {
+  padding: 20px 24px;
+  font: 500 19px var(--serif);
+}
+.vs .info small span,
+.vs h3 span {
+  float: right;
+}
+.vs .room h1 {
+  font-size: 39px;
+  margin: 8px 0;
+  letter-spacing: 0;
+}
+.vs .room p {
+  font: 14px/1.45 var(--sans);
+  color: #ffe4ba;
+  margin-top: 5px;
+}
+.vs .gold {
+  background: var(--gold);
+  width: auto;
+  font: 500 17px var(--sans);
+  min-height: 44px;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 10px;
+  margin-top: 14px;
+  padding: 0 24px;
+}
+.vs .arrows {
+  gap: 16px;
+  margin-top: 16px;
+  justify-content: center;
+}
+.vs .spot {
+  position: absolute;
+  top: 42%;
+  border-color: #fff9;
+}
+.vs .prev {
+  left: 3%;
+}
+.vs .next {
+  left: 56%;
+}
+.vs .rail {
+  position: absolute;
+  bottom: 2.7%;
+  left: 2.65%;
+  right: 2.65%;
+  min-height: clamp(130px, 19vh, 172px);
+  padding: 10px;
+  justify-content: space-evenly;
+  gap: 6px;
+  overflow: auto;
+}
+.vs .rail button {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  justify-content: center;
+  align-items: center;
+  flex: 0 0 14%;
+  border-radius: 16px;
+  font: 500 clamp(19px, 1.55vw, 26px) var(--serif);
+  min-height: clamp(106px, 16vh, 150px);
+}
+.vs .rail [aria-pressed='true'],
+.vs .tiles [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--gold);
+  background: #fff2;
+}
+.vs .room button:not(.gold):hover {
+  background-color: #503d30cc;
+  color: white;
+}
+.vs .mini {
+  height: clamp(52px, 6vw, 84px);
+  object-fit: cover;
+}
+.vs .combo .rail button,
+.vs .complete .rail button {
+  flex-basis: 24%;
+}
+.vs .complete .rail {
+  min-height: 100px;
+}
+.vs .complete .rail button {
+  flex-direction: row;
+  min-height: 90px;
+  gap: 12px;
+}
+.vs .complete .mini {
+  width: clamp(60px, 7vw, 94px);
+  height: 74px;
+  border-radius: 10px;
+}
+.vs h3 {
+  font: 500 17px var(--sans);
+  margin: 20px 0 12px;
+}
+.vs h3 span {
+  color: var(--gold);
+  font-weight: 400;
+}
+.vs .tiles,
+.vs .sizes,
+.vs .swatches {
+  gap: 9px;
+  justify-content: space-between;
+}
+.vs .tiles button {
+  width: 22%;
+  aspect-ratio: 1;
+  border-radius: 9px;
+  border: 1px solid #fff8;
+}
+.vs .tiles img {
+  height: 202.43%;
+  width: 202.43%;
+}
+.vs .tiles b {
+  position: relative;
+  color: white;
+  text-shadow: 0 1px 3px black;
+}
+.vs .panel {
+  position: absolute;
+  right: 2%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(404px, 43vw);
+  padding: 22px;
+  background: #211c19db;
+  max-height: 94%;
+  overflow: auto;
+}
+.vs .heart {
+  float: right;
+  width: 44px;
+  background: #ffffff18;
+  border-radius: 10px;
+  font-size: 24px;
+}
+.vs .segment {
+  gap: 6px;
+  padding: 5px;
+  background: #15100e66;
+  border-radius: 16px;
+  margin-top: 18px;
+}
+.vs .segment button,
+.vs .sizes button {
+  flex: 1;
+  border-radius: 9px;
+  font-size: 15px;
+  background: #ffffff0e;
+}
+.vs .segment [aria-pressed='true'],
+.vs .heart[aria-pressed='true'] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.vs .sizes button {
+  border: 1px solid #fff5;
+}
+.vs .sizes [aria-pressed='true'] {
+  background: #14534b;
+  border: 2px solid var(--select);
+}
+.vs .swatches button {
+  width: 40px;
+  min-height: 40px;
+  border-radius: 50%;
+  border: 3px solid #292420;
+}
+.vs .swatches [aria-pressed='true'] {
+  outline: 2px solid var(--select);
+  text-shadow: 0 0 4px #111;
+}
+.vs details {
+  margin: 23px 0 12px;
+  padding: 13px;
+  background: #ffffff12;
+  border-radius: 8px;
+}
+.vs .panel .gold,
+.vs .combo .gold {
+  width: 100%;
+}
+.vs .cameras {
+  position: absolute;
+  bottom: 4%;
+  left: 12%;
+  width: 42%;
+  border-radius: 44px;
+  padding: 10px;
+  background: #281b15d9;
+}
+.vs dialog {
+  background: var(--canvas);
+  color: var(--ink);
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  width: min(430px, 94vw);
+}
+.vs dialog::backdrop {
+  background: #20181291;
+}
+.vs dialog > div {
+  padding: 26px;
+}
+.vs dialog h2 {
+  font-size: 36px;
+  margin-bottom: 14px;
+}
+.vs dialog button:not(.close) {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 18px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-transform: capitalize;
+}
+.vs dialog .close {
+  float: right;
+  font-size: 26px;
+  width: 44px;
+}
+.vs dialog p {
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+.vs dialog button[aria-pressed='true'] {
+  background: var(--gold);
+}
+@media (max-width: 1050px) {
+  .vs .styles .choices {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .vs .packages .choices {
+    gap: 12px;
+  }
+  .vs .packages .caption {
+    padding: 16px 10px;
+  }
+  .vs .wizard footer {
+    gap: 20px;
+  }
+  .vs .rail {
+    justify-content: flex-start;
+  }
+  .vs .rail button {
+    min-width: 142px;
+    flex-grow: 1;
+  }
+  .vs .scene {
+    left: 60%;
+  }
+  .vs .room header {
+    gap: 12px;
+  }
+  .vs .room header button + button {
+    padding-left: 12px;
+  }
+  .vs .room .brand {
+    font-size: 16px;
+  }
+  .vs .cameras {
+    left: 2%;
+    width: 49%;
+  }
+  .vs .complete .rail button {
+    min-width: 216px;
+  }
+  .vs .swatches {
+    gap: 3px;
+  }
+}
+@media (max-width: 740px) {
+  .vs .hero {
+    padding: 12px 20px 20px;
+  }
+  .vs .hero:before {
+    background: linear-gradient(
+      #21190ec9,
+      transparent 28%,
+      #21190ea6 51%,
+      #21190ef5 95%
+    );
+  }
+  .vs .hero header,
+  .vs .wizard header {
+    height: auto;
+    min-height: 72px;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+  .vs .brand {
+    font-size: 17px;
+  }
+  .vs .hero .cover {
+    object-position: 62% center;
+  }
+  .vs .pitch {
+    padding: 30vh 0 42px;
+  }
+  .vs .pitch h1 {
+    font-size: clamp(43px, 12vw, 68px);
+    margin: 12px 0;
+  }
+  .vs .pitch p {
+    font-size: 16px;
+  }
+  .vs .actions {
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 13px;
+  }
+  .vs .primary {
+    width: auto;
+    min-height: 50px;
+    font-size: 13px;
+  }
+  .vs .hero i {
+    display: none;
+  }
+  .vs .hero .round {
+    margin-left: 5px;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+  .vs .dot {
+    width: 29px;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+  }
+  .vs .pause {
+    margin-right: 0;
+    min-width: 45px;
+  }
+  .vs .wizard header {
+    justify-content: center;
+    flex-direction: column;
+    padding-block: 16px;
+  }
+  .vs .wizard .brand {
+    margin: auto;
+    font-size: 20px;
+  }
+  .vs .intro {
+    padding: 28px 0;
+  }
+  .vs .intro p {
+    font-size: 16px;
+  }
+  .vs .styles .choices {
+    gap: 10px;
+  }
+  .vs .packages .choices {
+    grid-template-columns: 1fr;
+  }
+  .vs .caption {
+    padding: 12px 8px;
+    font-size: 14px;
+  }
+  .vs .caption strong {
+    font-size: 22px;
+  }
+  .vs .styles .check {
+    top: 8px;
+    right: 8px;
+  }
+  .vs .choices {
+    margin-bottom: 20px;
+  }
+  .vs .wizard footer {
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 14px;
+    padding: 16px 0;
+  }
+  .vs .wizard footer .primary {
+    width: 100%;
+  }
+  .vs .room {
+    height: max(780px, 100svh);
+  }
+  .vs .room header {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    padding: 10px 15px;
+    font-size: 16px;
+    gap: 0 8px;
+    top: 8px;
+  }
+  .vs .room .brand {
+    grid-column: 1/-1;
+    margin: auto;
+  }
+  .vs .room header a:nth-child(2) {
+    position: static;
+    transform: none;
+  }
+  .vs .room header button + button {
+    padding-left: 6px;
+  }
+  .vs .tools {
+    top: 100px;
+    gap: 4px;
+  }
+  .vs .tools button {
+    font-size: 13px;
+    padding: 0 9px;
+  }
+  .vs .stage {
+    height: 61%;
+  }
+  .vs .scene {
+    left: calc(50% + 14vh);
+    width: max(100vw, 98svh, 770px);
+  }
+  .vs .summary {
+    inset: auto 12px 133px;
+    width: auto;
+    transform: none;
+  }
+  .vs .info {
+    padding: 14px 18px;
+    font-size: 17px;
+  }
+  .vs .room h1 {
+    font-size: 32px;
+  }
+  .vs .arrows {
+    position: absolute;
+    right: 15px;
+    top: 24px;
+    gap: 6px;
+  }
+  .vs .combo .arrows {
+    top: 18px;
+  }
+  .vs .info .gold {
+    margin-top: 9px;
+  }
+  .vs .tiles button {
+    width: 46px;
+  }
+  .vs .info h3 {
+    margin: 10px 0;
+  }
+  .vs .rail,
+  .vs .complete .rail {
+    bottom: 10px;
+    min-height: 110px;
+    padding: 6px;
+  }
+  .vs .rail button {
+    min-height: 92px;
+    min-width: 118px;
+  }
+  .vs .spot {
+    top: 33%;
+  }
+  .vs .next {
+    left: auto;
+    right: 3%;
+  }
+  .vs .panel {
+    inset: 43% 2% 1%;
+    width: auto;
+    transform: none;
+    padding: 18px;
+  }
+  .vs .cameras {
+    left: 3%;
+    width: 94%;
+    bottom: 58%;
+    padding: 6px;
+  }
+  .vs .back {
+    top: 14px;
+  }
+  .vs .expanded .stage {
+    height: 50%;
+  }
+}
+@media (max-width: 370px) {
+  .vs .hero header .brand {
+    width: 100%;
+  }
+  .vs .hero footer span {
+    display: none;
+  }
+  .vs .styles .choices {
+    grid-template-columns: 1fr;
+  }
+  .vs .swatches {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

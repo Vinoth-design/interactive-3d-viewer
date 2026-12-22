@@ -1,10 +1,19 @@
 import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App';
-import './index.css';
+import { createRoot } from 'react-dom/client';
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+const showroom = /^\/showroom(?:\/|$)/.test(location.pathname);
+const Page = React.lazy(() =>
+  showroom
+    ? import('./showroom/Showroom')
+    : Promise.all([import('./App'), import('./index.css')]).then(
+        ([app]) => app,
+      ),
+);
+
+createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
-  </React.StrictMode>
+    <React.Suspense fallback={null}>
+      <Page />
+    </React.Suspense>
+  </React.StrictMode>,
 );
