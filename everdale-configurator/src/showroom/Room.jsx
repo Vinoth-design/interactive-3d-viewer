@@ -1,3 +1,4 @@
+import { Browse, RoomNav } from './Browse';
 import React, { useEffect, useRef, useState } from 'react';
 import { collectionsFor, resolveSelection } from './catalog';
 import {
@@ -196,7 +197,8 @@ export default function Room({ query, Brand }) {
   const [overlay, open] = useState('');
   const [details, expand] = useState(false);
   const [camera, zoom] = useState('Room view');
-  const [width, filter] = useState(0);
+  const [filter, setFilter] = useState(null);
+  const [roomNames, setRooms] = useState({});
   const key = 'vs42-saved-' + mode;
   const [saved, setSaved] = useState(() => {
     try {
@@ -211,7 +213,11 @@ export default function Room({ query, Brand }) {
   useEffect(() => {
     if (!model) return;
     history.replaceState(null, '', '?mode=' + mode + '&model=' + model.id);
-    active.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const item = active.current;
+    if (item)
+      item.parentElement.scrollLeft =
+        item.offsetLeft -
+        (item.parentElement.clientWidth - item.offsetWidth) / 2;
   }, [mode, model, details]);
   if (!model)
     return (
@@ -232,20 +238,27 @@ export default function Room({ query, Brand }) {
   const group = groups[index],
     label = pack[0],
     name = group.collection;
-  const shown = groups.filter(
-    (g) => !width || g.variants.some((v) => v.width_in === width),
-  );
-  const pick = (g) => {
-    select(g.variants.find((v) => v.width_in === width) || g.variants[0]);
-    setSurface(groups.indexOf(g));
+  const shown = groups;
+  const options =
+    mode === 'complete'
+      ? [[environments[index], scenes.complete[index]], alternatives[index]]
+      : [];
+  const [environment, photo] = options.find(([n]) => n === roomNames[name]) ||
+    options[0] || [null, scenes[mode][index]];
+  const choose = (v) => {
+    select(v);
+    setSurface(groups.findIndex((g) => g.collection === v.collection));
     open('');
   };
-  const step = (d) =>
-    pick(shown[(shown.indexOf(group) + d + shown.length) % shown.length]);
-  function toggle() {
-    const next = saved.includes(model.id)
-      ? saved.filter((s) => s !== model.id)
-      : [...saved, model.id];
+  const pick = (g) =>
+    choose(
+      g.variants.find((v) => v.width_in === model.width_in) || g.variants[0],
+    );
+  const step = (d) => pick(groups[(index + d + groups.length) % groups.length]);
+  function toggle(id, remove) {
+    const next = remove.length
+      ? saved.filter((s) => !remove.includes(s))
+      : [...saved, id];
     setSaved(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
@@ -254,12 +267,13 @@ export default function Room({ query, Brand }) {
   const close = () => open('');
   return (
     <section className={'room ' + mode + (details ? ' expanded' : '')}>
+      <img className="ambient" alt="" src={image(photo)} />
       <div className="stage">
         <div className="scene" data-view={details ? camera : 'Room view'}>
           <img
             className="cover"
             alt={name + ' · ' + label}
-            src={image(scenes[mode][index])}
+            src={image(photo)}
           />
           {mode === 'combo' && layers[surface] && (
             <img className="layer" alt="" src={image(layers[surface])} />
@@ -277,7 +291,9 @@ export default function Room({ query, Brand }) {
             select={select}
             label={label}
             saved={saved.includes(model.id)}
-            toggle={toggle}
+            toggle={() =>
+              toggle(model.id, saved.includes(model.id) ? [model.id] : [])
+            }
           />
           <div className="glass cameras segment">
             {['Room view', 'Front view', 'Close-up'].map((c) => (
@@ -293,24 +309,13 @@ export default function Room({ query, Brand }) {
         </>
       ) : (
         <>
-          <header className="glass">
-            <Brand />
-            <a href="/showroom/package">
-              {mode === 'complete' ? 'Complete Setup' : label} ﹀
-            </a>
-            <button onClick={() => open('Saved')}>♡ Saved</button>
-            <button onClick={() => open('Grid view')}>⊞ Grid view</button>
-          </header>
-          <div className="tools">
-            <button className="glass" onClick={() => open('Filters')}>
-              ☷　Filters{width ? ' · ' + width + '″' : ''}
-            </button>
-            {mode === 'complete' && (
-              <button className="glass" onClick={() => open('Environment')}>
-                Environment　|　{environments[index]}　⌄
-              </button>
-            )}
-          </div>
+          <RoomNav
+            {...{ mode, label, Brand, environment, overlay }}
+            open={(value) => {
+              setFilter(null);
+              open(value);
+            }}
+          />
           {mode !== 'complete' &&
             shown.length > 1 &&
             [-1, 1].map((d) => (
@@ -406,76 +411,32 @@ export default function Room({ query, Brand }) {
         </>
       )}
       {overlay && (
-        <Overlay title={overlay} close={close}>
-          {overlay === 'Filters' ? (
-            <>
-              <p>Cabinet width</p>
-              {[0, 24, 30, 48, 60].map((w) => (
-                <button
-                  key={w}
-                  aria-pressed={width === w}
-                  onClick={() => {
-                    const match =
-                      groups
-                        .flatMap((g) => g.variants)
-                        .find(
-                          (v) => v.width_in === w && v.collection === name,
-                        ) ||
-                      groups
-                        .flatMap((g) => g.variants)
-                        .find((v) => v.width_in === w);
-                    filter(w);
-                    if (match) {
-                      select(match);
-                      setSurface(
-                        groups.findIndex(
-                          (g) => g.collection === match.collection,
-                        ),
-                      );
-                    }
-                    close();
-                  }}
-                >
-                  {w ? w + '″' : 'All sizes'}
-                </button>
-              ))}
-            </>
-          ) : overlay === 'Saved' ? (
-            saved.length ? (
-              saved.map((id) => (
-                <button
-                  key={id}
-                  onClick={() => {
-                    const v = resolveSelection(models, mode, id);
-                    if (v) {
-                      filter(0);
-                      select(v);
-                      setSurface(
-                        groups.findIndex((g) => g.collection === v.collection),
-                      );
-                      close();
-                    }
-                  }}
-                >
-                  {id}
-                </button>
-              ))
-            ) : (
-              <p>Use the heart in View Details to save a cabinet size.</p>
-            )
-          ) : (
-            shown.map((g) => (
-              <button key={g.collection} onClick={() => pick(g)}>
-                <Thumbnail mode={mode} index={groups.indexOf(g)} />
-                {overlay === 'Environment'
-                  ? environments[groups.indexOf(g)] + ' · '
-                  : ''}
-                {g.collection}
-              </button>
-            ))
-          )}
-        </Overlay>
+        <Browse
+          {...{
+            mode,
+            groups,
+            model,
+            overlay,
+            open,
+            close,
+            filter,
+            setFilter,
+            saved,
+            toggle,
+            choose,
+            Thumbnail,
+            environment,
+            options,
+          }}
+          setEnvironment={(v) => setRooms({ ...roomNames, [name]: v })}
+        />
       )}
     </section>
   );
 }
+const alternatives = [
+  ['Olive retreat', '5b6571740c505b52'],
+  ['Walnut suite', '5712ba647080ef5f'],
+  ['Desert spa', 'f2a55863cbdb8ef0'],
+  ['Parisian bath', '75bf8a5d223f0d7b'],
+];

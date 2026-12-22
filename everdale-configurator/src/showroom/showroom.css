@@ -265,10 +265,16 @@ body:has(.vs) {
   background: white;
   border: 1px solid var(--line);
 }
-.vs .choice:is(:hover, [aria-pressed='true']) {
-  outline: 2px solid #a57949;
-  outline-offset: -2px;
+.vs .choice:hover {
+  background: #faf2e7;
+}
+.vs .choice[aria-pressed='true'] {
+  border-color: #875a32;
   background: #f4ebdd;
+  box-shadow: 0 0 0 2px #875a32;
+}
+.vs .choice[aria-pressed='true'] .caption {
+  box-shadow: inset 0 -4px #875a32;
 }
 .vs .photo,
 .vs .mini,
@@ -317,28 +323,6 @@ body:has(.vs) {
 }
 .vs .packages strong {
   font-size: clamp(24px, 2.22vw, 38px);
-}
-.vs .check {
-  float: right;
-  border: 1px solid #ab8f71;
-  background: white;
-  color: transparent;
-  border-radius: 50%;
-  width: 25px;
-  height: 25px;
-  text-align: center;
-}
-.vs .styles .choice {
-  position: relative;
-}
-.vs .styles .check {
-  position: absolute;
-  right: 18px;
-  top: 18px;
-}
-.vs [aria-pressed='true'] .check {
-  background: var(--ink);
-  color: white;
 }
 .vs .wizard footer {
   border-top: 1px solid var(--line);
@@ -403,12 +387,12 @@ body:has(.vs) {
   gap: 24px;
   font: 500 clamp(18px, 1.53vw, 26px) var(--serif);
 }
-.vs .room header a:nth-child(2) {
+.vs .room header .packageTrigger {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
 }
-.vs .room header button + button {
+.vs .room header button:last-child {
   padding-left: 24px;
   border-left: 1px solid #fff5;
 }
@@ -633,7 +617,7 @@ body:has(.vs) {
   padding: 10px;
   background: #281b15d9;
 }
-.vs dialog {
+.vs dialog:not(.browse) {
   background: var(--canvas);
   color: var(--ink);
   padding: 0;
@@ -641,17 +625,17 @@ body:has(.vs) {
   border-radius: 20px;
   width: min(430px, 94vw);
 }
-.vs dialog::backdrop {
+.vs dialog:not(.browse)::backdrop {
   background: #20181291;
 }
-.vs dialog > div {
+.vs dialog:not(.browse) > div {
   padding: 26px;
 }
-.vs dialog h2 {
+.vs dialog:not(.browse) h2 {
   font-size: 36px;
   margin-bottom: 14px;
 }
-.vs dialog button:not(.close) {
+.vs dialog:not(.browse) button:not(.close) {
   display: flex;
   width: 100%;
   align-items: center;
@@ -660,16 +644,16 @@ body:has(.vs) {
   border-bottom: 1px solid var(--line);
   text-transform: capitalize;
 }
-.vs dialog .close {
+.vs dialog:not(.browse) .close {
   float: right;
   font-size: 26px;
   width: 44px;
 }
-.vs dialog p {
+.vs dialog:not(.browse) p {
   color: var(--ink);
   margin-bottom: 12px;
 }
-.vs dialog button[aria-pressed='true'] {
+.vs dialog:not(.browse) button[aria-pressed='true'] {
   background: var(--gold);
 }
 @media (max-width: 1050px) {
@@ -698,7 +682,7 @@ body:has(.vs) {
   .vs .room header {
     gap: 12px;
   }
-  .vs .room header button + button {
+  .vs .room header button:last-child {
     padding-left: 12px;
   }
   .vs .room .brand {
@@ -808,10 +792,7 @@ body:has(.vs) {
   .vs .caption strong {
     font-size: 22px;
   }
-  .vs .styles .check {
-    top: 8px;
-    right: 8px;
-  }
+
   .vs .choices {
     margin-bottom: 20px;
   }
@@ -839,11 +820,11 @@ body:has(.vs) {
     grid-column: 1/-1;
     margin: auto;
   }
-  .vs .room header a:nth-child(2) {
+  .vs .room header .packageTrigger {
     position: static;
     transform: none;
   }
-  .vs .room header button + button {
+  .vs .room header button:last-child {
     padding-left: 6px;
   }
   .vs .tools {
@@ -945,5 +926,1017 @@ body:has(.vs) {
   .vs * {
     transition: none !important;
     animation: none !important;
+  }
+}
+/* Review sizing. Keep controls reachable on short laptop displays. */
+.vs {
+  --glass: #281f1a;
+  --veil: linear-gradient(125deg, rgb(43 33 26 / 0.78), rgb(22 19 17 / 0.72));
+  --rim: 1px solid rgb(255 248 236 / 0.42);
+  --lift: inset 0 1px 0 #ffffff24, 0 8px 32px #130d0826;
+}
+.vs .wizard {
+  max-width: 1536px;
+  margin: auto;
+  padding-inline: clamp(18px, 4.5vw, 72px);
+}
+.vs .brand {
+  font-size: clamp(18px, 1.48vw, 24px);
+}
+.vs .wizard header {
+  height: auto;
+  min-height: clamp(68px, 9svh, 86px);
+}
+.vs .wizard footer {
+  min-height: clamp(80px, 11svh, 104px);
+}
+.vs .intro {
+  padding: clamp(20px, 3.5svh, 48px) 0;
+  gap: 10px;
+  flex: 0 1 auto;
+}
+.vs .wizard h1 {
+  font-size: clamp(38px, min(4.2vw, 7.2svh), 64px);
+}
+.vs .intro p,
+.vs .pitch p {
+  font-size: clamp(1rem, 1.16vw, 1.125rem);
+}
+.vs .choices {
+  margin-bottom: clamp(20px, 3.5svh, 40px);
+}
+.vs .caption,
+.vs .packages .caption {
+  padding: 16px;
+  font-size: 15px;
+}
+.vs .caption strong,
+.vs .packages strong {
+  font-size: clamp(22px, 1.85vw, 30px);
+  margin-bottom: 6px;
+}
+.vs .primary {
+  min-height: 50px;
+  width: 224px;
+}
+.vs .hero {
+  padding-block: clamp(14px, 3svh, 32px);
+}
+.vs .pitch h1 {
+  font-size: clamp(48px, 5.85vw, 88px);
+}
+.vs .hero:after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background: linear-gradient(
+    #100c0999,
+    transparent 22%,
+    transparent 76%,
+    #100c09af
+  );
+  pointer-events: none;
+}
+.vs .hero .round,
+.vs .round,
+.vs .spot {
+  width: 44px;
+  height: 44px;
+}
+.vs .room {
+  height: max(620px, 100svh);
+  --edge: clamp(14px, 2.2vw, 40px);
+  --bar: clamp(52px, 6.6svh, 60px);
+}
+.vs .scene {
+  width: max(100vw, 160svh, 992px);
+}
+.vs .room .glass {
+  background: var(--glass);
+  border: var(--rim);
+  box-shadow: var(--lift);
+  border-radius: 20px;
+}
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .vs .room .glass {
+    background: var(--veil);
+    -webkit-backdrop-filter: blur(22px) saturate(125%);
+    backdrop-filter: blur(22px) saturate(125%);
+  }
+  .vs .room :is(.panel, .browse) {
+    --veil: linear-gradient(130deg, #2a2019de, #1d1915d6);
+  }
+}
+.vs .room header {
+  inset: 14px var(--edge) auto;
+  min-height: var(--bar);
+  padding: 0 clamp(14px, 2vw, 32px);
+  gap: 14px;
+  border-radius: 40px;
+  font: 500 15px var(--sans);
+}
+.vs .room header .brand {
+  font-size: clamp(16px, 1.42vw, 23px);
+}
+.vs .room header button,
+.vs .tools button,
+.vs .browse :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 10px;
+  border-radius: 10px;
+}
+.vs .room header button:last-child {
+  padding-left: 14px;
+  border: 0;
+}
+.vs .room header button:last-child:before {
+  content: '';
+  height: 19px;
+  border-left: 1px solid #fff7;
+  position: relative;
+  left: -20px;
+}
+.vs .room header .packageTrigger {
+  font: 500 21px var(--serif);
+  white-space: nowrap;
+}
+.vs .tools {
+  top: calc(28px + var(--bar));
+  left: var(--edge);
+  gap: 10px;
+}
+.vs .tools button {
+  font: 500 14px var(--sans);
+  border-radius: 30px;
+  padding: 0 17px;
+  min-height: 44px;
+}
+.vs .tools span {
+  color: #ffdfa8;
+  padding-right: 10px;
+  border-right: 1px solid #fff6;
+}
+.vs .room .spot,
+.vs .room .round {
+  border-radius: 100%;
+}
+.vs .summary {
+  width: clamp(260px, 21vw, 308px);
+  right: 4%;
+  top: 48%;
+}
+.vs .info {
+  padding: 18px 20px;
+  font-size: 18px;
+}
+.vs .info small {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+.vs .room h1 {
+  font-size: clamp(31px, 2.5vw, 38px);
+  margin: 6px 0;
+}
+.vs .room .gold {
+  font-size: 15px;
+  min-height: 44px;
+}
+.vs .arrows {
+  gap: 10px;
+  margin-top: 12px;
+}
+.vs .tiles button {
+  max-width: 50px;
+}
+.vs .room .rail {
+  bottom: clamp(12px, 2.4svh, 28px);
+  min-height: 0;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(94%, 1280px);
+  gap: clamp(6px, 1vw, 18px);
+  padding: 8px 12px;
+  justify-content: flex-start;
+  scrollbar-width: thin;
+}
+.vs .room .rail button {
+  flex: 1 0 108px;
+  min-width: 0;
+  min-height: 0;
+  gap: 4px;
+  line-height: 1.15;
+  padding: 8px 4px;
+  font-size: clamp(17px, 1.25vw, 21px);
+  border-radius: 13px;
+}
+.vs .room .rail .mini {
+  height: clamp(46px, 7svh, 68px);
+}
+.vs .complete .rail button {
+  flex-basis: 172px;
+  gap: 12px;
+}
+.vs .complete .rail .mini {
+  width: clamp(56px, 5vw, 78px);
+  height: clamp(42px, 6.5svh, 60px);
+}
+.vs .room .rail button[aria-pressed='true'] {
+  background: #fff1;
+  box-shadow: inset 0 0 0 2px #f8d49f;
+}
+.vs .room .rail button:focus-visible {
+  outline-offset: -4px;
+}
+.vs .room .panel {
+  width: min(370px, 45vw);
+}
+.vs .room .cameras {
+  max-width: 560px;
+}
+.vs .room .segment button[aria-pressed='true'],
+.vs .room .heart[aria-pressed='true'] {
+  color: #211913;
+  background: var(--gold);
+}
+.vs .swatches {
+  flex-wrap: wrap;
+}
+.vs .room .browse {
+  color: #fffdf7;
+  position: fixed;
+  inset: calc(var(--bar) + 24px) 0 auto;
+  max-height: calc(100dvh - var(--bar) - 44px);
+  width: min(376px, 94vw);
+  max-width: none;
+  margin: 0 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.vs .browse::backdrop {
+  background: #100a0640;
+}
+.vs .browse .sheet {
+  padding: 22px;
+}
+.vs .sheetTitle,
+.vs .tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vs .sheetTitle {
+  margin-bottom: 18px;
+}
+.vs .sheetTitle h2 {
+  font-size: 32px;
+  letter-spacing: -0.015em;
+  outline: none;
+  box-shadow: none;
+}
+.vs .browse :is(a, button) {
+  min-height: 44px;
+  color: white;
+  background: #ffffff19;
+  font: 500 15px var(--sans);
+  text-align: center;
+}
+.vs .browse .sheetTitle button {
+  min-width: 44px;
+}
+.vs .packageList {
+  display: grid;
+  gap: 9px;
+}
+.vs .packageList :is(button, a) {
+  min-height: 48px;
+}
+.vs .packageList img {
+  width: 60px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.vs .packageList button:has(img) {
+  justify-content: start;
+  padding: 8px;
+}
+.vs
+  .room
+  .browse
+  :is([aria-current='true'], [aria-pressed='true'], .allResults) {
+  background: #edca99;
+  color: #271e17;
+}
+.vs .room .browse :is(a, button):hover {
+  background: #fff2dd;
+  color: #241b16;
+}
+.vs .room .browse.filters,
+.vs .room .browse.environment {
+  left: var(--edge);
+  right: auto;
+  margin: 0;
+}
+.vs .room .browse.environment {
+  left: min(150px, 100vw - 390px);
+}
+.vs .facets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.vs .browse small {
+  margin: 20px 0 10px;
+  color: #ffdaa4;
+}
+.vs .allResults {
+  margin-top: 26px;
+  width: 100%;
+}
+.vs .room .browse.gallery {
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 1320px);
+  max-height: 94dvh;
+  border-radius: 26px;
+}
+.vs .room:has(.gallery[open]) > :not(.stage, .gallery) {
+  visibility: hidden;
+}
+.vs .gallery .sheet {
+  padding: clamp(20px, 2.3vw, 38px);
+}
+.vs .gallery h2 {
+  font-size: clamp(32px, 3vw, 44px);
+}
+.vs .gallery .sheetTitle button {
+  padding-inline: 18px;
+}
+.vs .tabs {
+  justify-content: start;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.vs .tabs button {
+  min-width: clamp(100px, 10vw, 164px);
+}
+.vs .tabs span {
+  margin-left: auto;
+  font-size: 14px;
+}
+.vs .products {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.vs .cabinet .products {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.vs .products article {
+  position: relative;
+  min-width: 0;
+}
+.vs .products .product {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-direction: column;
+  border-radius: 16px;
+  padding: 8px 8px 20px;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.vs .products .product > :not(.visual) {
+  padding-inline: 9px;
+}
+.vs .product strong {
+  font: 500 clamp(24px, 2vw, 32px) var(--serif);
+  margin-top: 6px;
+}
+.vs .product strong svg {
+  float: right;
+  margin-top: 6px;
+}
+.vs .products .visual {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.25;
+  overflow: hidden;
+  position: relative;
+  border-radius: 10px;
+}
+.vs .cabinet .visual {
+  aspect-ratio: auto;
+  height: clamp(110px, 19svh, 196px);
+}
+.vs .products .visual .mini {
+  height: auto;
+  width: min(78%, 25svh, 235px);
+}
+.vs .visual > img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vs .combo .visual > img {
+  width: 210.53%;
+  height: 163.93%;
+  left: -17.26%;
+  top: -30.16%;
+  object-fit: fill;
+}
+.vs .products .favorite {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 44px;
+  background: #211a16c9;
+}
+.vs .gallery p {
+  margin: 20px 0 0;
+}
+body:has(.browse[open]) {
+  overflow: hidden;
+}
+
+@media (min-width: 1051px) {
+  .vs .wizard {
+    justify-content: space-between;
+  }
+  .vs .choices {
+    align-self: center;
+    width: min(100%, max(970px, 158svh));
+  }
+}
+@media (max-width: 1050px) {
+  .vs .room header {
+    gap: 3px;
+  }
+  .vs .room header button {
+    font-size: 14px;
+    padding-inline: 6px;
+  }
+  .vs .room header .packageTrigger {
+    font-size: 18px;
+  }
+  .vs .room header button:last-child:before {
+    display: none;
+  }
+  .vs .products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vs .room .scene {
+    left: calc(40% + 22svh);
+  }
+  .vs .room .summary {
+    right: 2.5%;
+  }
+  .vs .room .spot.next {
+    left: 50%;
+  }
+  .vs .complete .rail button {
+    flex-basis: 154px;
+  }
+  .vs .wizard .primary {
+    width: auto;
+  }
+}
+@media (max-width: 840px) {
+  .vs .cabinet .products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vs .wizard .intro {
+    padding-block: 22px;
+  }
+  .vs .wizard .caption {
+    padding: 13px;
+  }
+  .vs .wizard .choices {
+    margin-bottom: 24px;
+  }
+  .vs .room header button:last-child {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 740px) {
+  .vs .hero {
+    padding: 14px 20px 20px;
+  }
+  .vs .brand {
+    font-size: 16px;
+  }
+  .vs .pitch h1 {
+    font-size: clamp(40px, 12vw, 64px);
+  }
+  .vs .pitch p {
+    font-size: 16px;
+  }
+  .vs .primary {
+    width: auto;
+  }
+  .vs .wizard footer .primary {
+    width: 100%;
+  }
+  .vs .wizard footer {
+    padding: 14px 0;
+  }
+  .vs .styles .choice strong {
+    font-size: 21px;
+  }
+  .vs .room {
+    --bar: 82px;
+    --edge: 12px;
+    height: max(720px, 100svh);
+  }
+  .vs .room header {
+    grid-template-columns: auto 1fr auto;
+    gap: 0;
+    padding: 8px 10px 4px;
+    border-radius: 20px;
+    top: 9px;
+  }
+  .vs .room header .packageTrigger {
+    transform: none;
+    position: static;
+    font: 500 14px var(--sans);
+  }
+  .vs .room header button {
+    gap: 4px;
+  }
+  .vs .room header button:not(.packageTrigger) {
+    justify-self: end;
+  }
+  .vs .room .tools {
+    top: 99px;
+    gap: 6px;
+  }
+  .vs .tools button {
+    font-size: 14px;
+    gap: 5px;
+    padding: 0 12px;
+  }
+  .vs .tools span {
+    display: none;
+  }
+  .vs .room .stage {
+    height: 67%;
+  }
+  .vs .room .scene {
+    width: max(108svh, 800px);
+    left: calc(50% + max(15svh, 110px));
+  }
+  .vs .room .spot.next {
+    left: auto;
+    right: 10px;
+  }
+  .vs .room .summary {
+    inset: auto 12px 119px;
+    transform: none;
+    width: auto;
+  }
+  .vs .info {
+    padding: 14px 16px;
+  }
+  .vs .room h1 {
+    font-size: 29px;
+  }
+  .vs .info small {
+    font-size: 11px;
+  }
+  .vs .info .gold {
+    margin-top: 9px;
+  }
+  .vs .info .tiles {
+    justify-content: start;
+    gap: 15px;
+  }
+  .vs .room .rail {
+    padding: 6px;
+    bottom: 10px;
+    gap: 6px;
+  }
+  .vs .room .rail button {
+    flex-basis: 106px;
+    font-size: 17px;
+  }
+  .vs .room .rail .mini {
+    height: 48px;
+  }
+  .vs .complete .rail button {
+    flex-basis: 167px;
+  }
+  .vs .complete .rail .mini {
+    height: 54px;
+  }
+  .vs .room .panel {
+    width: auto;
+  }
+  .vs .room.expanded .stage {
+    height: 51%;
+  }
+  .vs .room .browse:is(.environment, .filters) {
+    inset: 100px 0 auto;
+    margin: auto;
+  }
+  .vs .room .browse {
+    max-height: calc(100dvh - 120px);
+  }
+  .vs .gallery .sheet {
+    padding: 15px;
+  }
+  .vs .sheetTitle {
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .vs .gallery h2 {
+    font-size: 28px;
+  }
+  .vs .gallery .sheetTitle button {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+  .vs .tabs {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .vs .tabs button {
+    min-width: 0;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .vs .products,
+  .vs .cabinet .products {
+    gap: 10px;
+  }
+  .vs .products .product {
+    padding: 5px 5px 13px;
+  }
+  .vs .products .product > :not(.visual) {
+    padding-inline: 4px;
+  }
+  .vs .product strong {
+    font-size: 22px;
+  }
+  .vs .product strong svg {
+    display: none;
+  }
+  .vs .products .favorite {
+    top: 6px;
+    right: 6px;
+    width: 38px;
+    min-height: 38px;
+  }
+  .vs .cabinet .visual {
+    height: auto;
+    aspect-ratio: 1.12;
+    align-items: end;
+    padding-bottom: 6px;
+  }
+}
+@media (max-width: 480px) {
+  .vs .products,
+  .vs .cabinet .products {
+    grid-template-columns: 1fr;
+  }
+  .vs .cabinet .visual {
+    height: 144px;
+    aspect-ratio: auto;
+    align-items: center;
+  }
+  .vs .products .visual .mini {
+    width: 175px;
+  }
+  .vs .room header .packageTrigger {
+    font-size: 13px;
+  }
+  .vs .room .arrows {
+    right: 12px;
+    gap: 5px;
+  }
+  .vs .room .round {
+    min-height: 40px;
+    height: 40px;
+    width: 40px;
+  }
+}
+@media (max-width: 375px) {
+  .vs .room header button:not(.packageTrigger) svg {
+    display: none;
+  }
+  .vs .tools button {
+    padding-inline: 9px;
+  }
+  .vs .room header button,
+  .vs .room header .packageTrigger {
+    font-size: 13px;
+    padding-inline: 3px;
+  }
+  .vs .room h1 {
+    font-size: 26px;
+  }
+  .vs .actions {
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .vs .room .glass {
+    background: #241c18;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .vs .room .glass button[aria-pressed='true'] {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+  .vs .hero .pitch {
+    background: #241c18;
+    padding: 20px;
+    max-width: 570px;
+    margin-bottom: 24px;
+  }
+}
+@media (forced-colors: active) {
+  .vs button,
+  .vs .glass,
+  .vs .room .glass {
+    border: 1px solid ButtonText;
+    backdrop-filter: none;
+  }
+  .vs [aria-pressed='true'],
+  .vs [aria-current='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: -4px;
+  }
+}
+.vs .caption {
+  flex: 1;
+}
+.vs .room .browse .product:hover {
+  color: #fff;
+  background: #ffffff28;
+  box-shadow: inset 0 0 0 2px #f5d19f;
+}
+.vs .room .browse .favorite:hover {
+  color: #211914;
+  background: #fff;
+}
+.vs .room .browse .favorite[aria-pressed='true']:hover {
+  background: #f5d19f;
+}
+.vs .room .browse {
+  padding: 0;
+}
+.vs .tools button:focus-visible,
+.vs .room header button:focus-visible,
+.vs .room .browse button:focus-visible,
+.vs .room .browse a:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #151311;
+}
+.vs .room button[aria-pressed='true']:focus-visible {
+  outline: 3px double white;
+}
+.vs .hero footer .dot:focus-visible {
+  outline-offset: -3px;
+}
+.vs .room .browse .product:focus-visible {
+  outline-offset: -3px;
+}
+.vs .room .browse .tabs span {
+  font-weight: 500;
+}
+.vs .room .rail {
+  scroll-padding-inline: 12px;
+}
+@media (min-width: 741px) and (max-aspect-ratio: 11/10) {
+  .vs .room .stage {
+    height: 74%;
+  }
+  .vs .room .scene {
+    width: max(119svh, 100vw);
+    left: calc(50% + 16svh);
+  }
+  .vs .room .spot.next {
+    left: auto;
+    right: 3%;
+  }
+  .vs .room .summary {
+    inset: auto 3% 16%;
+    width: auto;
+    transform: none;
+  }
+  .vs .room .info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 18px;
+    align-items: center;
+  }
+  .vs .info :is(h1, small, p, div:not(.tiles)) {
+    grid-column: 1;
+  }
+  .vs .info small span {
+    margin-right: 12%;
+  }
+  .vs .info .gold {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+  }
+  .vs .room.combo .info h3 {
+    grid-area: 1/2;
+    margin: 0;
+  }
+  .vs .room.combo .info .tiles {
+    grid-area: 2/2;
+  }
+  .vs .room.combo .info .gold {
+    grid-area: 3/2/5/3;
+  }
+  .vs .room .arrows {
+    position: absolute;
+    top: -56px;
+    right: 0;
+  }
+  .vs .expanded .panel {
+    inset: 53% 3% 3%;
+    width: auto;
+    transform: none;
+  }
+  .vs .expanded .cameras {
+    inset: auto 3% 48%;
+    width: auto;
+    margin: auto;
+  }
+  .vs .expanded .stage {
+    height: 60%;
+  }
+}
+@media (max-width: 740px) {
+  .vs .room {
+    height: max(640px, 100svh);
+  }
+  .vs .room .scene {
+    width: max(104svh, 680px, 100vw);
+    left: calc(50% + max(14svh, 90px));
+  }
+  .vs .room .browse .sheet {
+    padding: 16px;
+  }
+  .vs .room .stage {
+    height: 68%;
+  }
+  .vs .room .summary {
+    bottom: 118px;
+  }
+  .vs .room .summary .arrows {
+    top: 26px;
+  }
+  .vs .room .panel {
+    max-height: none;
+  }
+}
+@media (max-width: 740px) and (max-height: 790px) {
+  .vs .room .stage {
+    height: 60%;
+  }
+  .vs .room.combo .info {
+    padding: 12px 14px;
+  }
+  .vs .room.combo .info p {
+    display: none;
+  }
+  .vs .room.combo .info h3 {
+    margin: 5px 0;
+  }
+  .vs .room.combo .info .tiles button {
+    min-height: 36px;
+    width: 36px;
+  }
+  .vs .room.combo .info .gold {
+    margin-top: 6px;
+  }
+  .vs .room .rail button {
+    padding: 4px;
+    gap: 2px;
+  }
+  .vs .room .rail .mini {
+    height: 40px;
+  }
+  .vs .room .summary {
+    bottom: 101px;
+  }
+  .vs .room .spot {
+    top: 30%;
+  }
+  .vs .room .stage .scene {
+    width: max(94svh, 610px, 100vw);
+    left: calc(50% + max(13svh, 83px));
+  }
+}
+@media (max-width: 360px) {
+  .vs .room .summary .arrows {
+    gap: 3px;
+  }
+  .vs .room .summary .round {
+    width: 34px;
+    min-height: 34px;
+    height: 34px;
+  }
+  .vs .room .tools button {
+    font-size: 13px;
+  }
+  .vs .room .browse .tabs button {
+    padding-inline: 8px;
+  }
+}
+
+.vs .ambient {
+  display: none;
+}
+@media (max-width: 740px), (max-aspect-ratio: 11/10) {
+  .vs .ambient {
+    display: block;
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(32px) brightness(0.72);
+    z-index: -3;
+  }
+  .vs .stage {
+    mask-image: linear-gradient(#000 84%, transparent);
+  }
+  .vs .expanded .stage {
+    mask-image: linear-gradient(#000 86%, transparent);
+  }
+}
+.vs .room .gallery .product .visual .mini {
+  max-width: 100%;
+}
+.vs .room .browse .favorite[aria-pressed='true'] {
+  border: 1px solid #392816;
+}
+.vs .room .glass .favorite:focus-visible {
+  outline-color: white;
+}
+.vs .gallery .product:focus-visible {
+  box-shadow: inset 0 0 0 4px white;
+}
+.vs .room .tools span {
+  color: #ffebc9;
+}
+.vs .room .browse .product span:last-child {
+  font-size: 14px;
+}
+.vs .room .browse .product:active {
+  transform: translateY(1px);
+}
+.vs .room .browse .product[aria-pressed='true'] {
+  color: var(--ink);
+}
+.vs .room .sizes button[aria-pressed='true'] {
+  border-color: #98f8df;
+}
+.vs .room .swatches button[aria-pressed='true'] {
+  outline-color: #98f8df;
+}
+.vs .room .panel .swatches button {
+  color: white;
+  text-shadow: 0 1px 3px #000;
+}
+.vs .room .segment button:hover {
+  outline: 1px solid white;
+}
+.vs .room .panel .swatches button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+@media (max-width: 740px) {
+  .vs .room .tools span {
+    display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .vs .ambient {
+    display: none;
+  }
+  .vs .room .glass .product,
+  .vs .room .glass .facets button {
+    background: #40362f;
+    color: white;
   }
 }

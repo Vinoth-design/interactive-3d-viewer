@@ -121,9 +121,6 @@ function ChoiceCard({ item, index, active, onSelect, isStyle }) {
         />
       </span>
       <span className="caption">
-        <span className="check" aria-hidden="true">
-          {active ? '✓' : ''}
-        </span>
         <strong>{title}</strong>
         <span>{copy}</span>
       </span>
@@ -133,7 +130,13 @@ function ChoiceCard({ item, index, active, onSelect, isStyle }) {
 
 function Wizard({ isStyle, query }) {
   const initial = styles.findIndex((s) => s[2] === query.get('style'));
-  const [choice, choose] = useState(isStyle ? Math.max(0, initial) : 1);
+  const [choice, choose] = useState(
+    isStyle
+      ? Math.max(0, initial)
+      : packages.findIndex((p) => p[2] === query.get('mode')) < 0
+        ? 1
+        : packages.findIndex((p) => p[2] === query.get('mode')),
+  );
   const style = styles[initial];
   const mode = packages[choice]?.[2];
   function destination() {
