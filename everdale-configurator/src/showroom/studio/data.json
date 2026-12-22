@@ -1,0 +1,672 @@
+{
+  "rows": [
+    {
+      "id": "cambridge-24",
+      "collection": "Cambridge",
+      "width_in": 24,
+      "revision": "v3",
+      "finish": "Oak natural",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 0,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "cambridge-24-primary-9c2a057215.glb",
+          "bytes": 1105080,
+          "triangles": 26116,
+          "primitives": 27,
+          "sha256": "9c2a057215d99c2045d404ed4a4e81274f828075cb36a03713afe38538ccf5df"
+        },
+        "fallback": {
+          "url": "cambridge-24-fallback-9a1f58fd06.glb",
+          "bytes": 2357328,
+          "triangles": 26116,
+          "primitives": 27,
+          "sha256": "9a1f58fd06b06c1f31121f18671e72b32b9d64409d170d0c68979624fb7d829a"
+        },
+        "front": {
+          "url": "cambridge-24-front-0dc72485d4.png",
+          "bytes": 126046,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "0dc72485d4b932ef9e2e6e4baeaf3b0c75c503b70a6924c04be689b7ff0ba787"
+        }
+      }
+    },
+    {
+      "id": "cambridge-30",
+      "collection": "Cambridge",
+      "width_in": 30,
+      "revision": "v4",
+      "finish": "Oak natural",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 0,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "cambridge-30-primary-5d8f9a4045.glb",
+          "bytes": 1114960,
+          "triangles": 26732,
+          "primitives": 27,
+          "sha256": "5d8f9a40450521e771c9286ed9fbc25efde2807011e6481f1677b70fbea576d1"
+        },
+        "fallback": {
+          "url": "cambridge-30-fallback-0a18ba99ef.glb",
+          "bytes": 2392260,
+          "triangles": 26732,
+          "primitives": 27,
+          "sha256": "0a18ba99ef3e7c9812c5c99b02242dafd233b17346f3fb20e3312820bc36d52f"
+        },
+        "front": {
+          "url": "cambridge-30-front-c35aec8ffa.png",
+          "bytes": 140376,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "c35aec8ffaef548f1df5fcc0ad5414f2056d247db7ae2deeda740292dbd2327e"
+        }
+      }
+    },
+    {
+      "id": "cambridge-48",
+      "collection": "Cambridge",
+      "width_in": 48,
+      "revision": "v3",
+      "finish": "Oak natural",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 6,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "cambridge-48-primary-6897ff48ae.glb",
+          "bytes": 1867604,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "6897ff48ae49c599c9b434090f8cecbb80eeb6b1a290fb96308da068b2b216b1"
+        },
+        "fallback": {
+          "url": "cambridge-48-fallback-be66733343.glb",
+          "bytes": 5597812,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "be667333433d309a39e67655466f194b49e7fa4844f6a8cf4298f3f237008709"
+        },
+        "front": {
+          "url": "cambridge-48-front-e84f177fe5.png",
+          "bytes": 180594,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "e84f177fe5aae2ef18b8f55bde880bd2c52bb7460a3bcc0071f654edf5147ba8"
+        },
+        "mobile": {
+          "url": "cambridge-48-mobile-ecaa47b128.glb",
+          "bytes": 1677108,
+          "triangles": 52271,
+          "primitives": 60,
+          "sha256": "ecaa47b1280cc9b3f07db44b475e699070e7b3506b3df46c1a8f4854d7a7a0d5"
+        }
+      }
+    },
+    {
+      "id": "cottage-30",
+      "collection": "Cottage",
+      "width_in": 30,
+      "revision": "v4",
+      "finish": "Lacquer 527687",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 0,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "cottage-30-primary-a9645bb488.glb",
+          "bytes": 424864,
+          "triangles": 24016,
+          "primitives": 27,
+          "sha256": "a9645bb48802a98526a2ff7f46f38372cacd9ac88f47c3bc6e396edd6a60ee61"
+        },
+        "fallback": {
+          "url": "cottage-30-fallback-b39d610b16.glb",
+          "bytes": 1539168,
+          "triangles": 24016,
+          "primitives": 27,
+          "sha256": "b39d610b16d23831580ad9a9ee4c041e40732f7676ba8c93ec0b8867052a81f4"
+        },
+        "front": {
+          "url": "cottage-30-front-0a55ffd0c0.png",
+          "bytes": 138265,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "0a55ffd0c018c9fb165662bd43c04640574c60fcc2aad9106875a19f955e9c8c"
+        }
+      }
+    },
+    {
+      "id": "cottage-48",
+      "collection": "Cottage",
+      "width_in": 48,
+      "revision": "v3",
+      "finish": "Lacquer 527687",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 6,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "cottage-48-primary-5adf50af54.glb",
+          "bytes": 1237176,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "5adf50af54569f12b41a9382518a69f3760d8a7942d87d56c98c4a1400ca8363"
+        },
+        "fallback": {
+          "url": "cottage-48-fallback-dde1dd1113.glb",
+          "bytes": 4967724,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "dde1dd1113ca0bd485a85f33898fe6c3d1625156f702b681e0fbf593a0be6ee3"
+        },
+        "front": {
+          "url": "cottage-48-front-9994bbc682.png",
+          "bytes": 177364,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "9994bbc682c052967584bd977fec9d2fc6df193d30894c5847887633f7334005"
+        },
+        "mobile": {
+          "url": "cottage-48-mobile-358acd6f18.glb",
+          "bytes": 1046976,
+          "triangles": 52271,
+          "primitives": 60,
+          "sha256": "358acd6f18167a0396bd2ed315f6d6aca4b3c0d4b3f5c9415d9ee0233c95e7a3"
+        }
+      }
+    },
+    {
+      "id": "cottage-60",
+      "collection": "Cottage",
+      "width_in": 60,
+      "revision": "v3",
+      "finish": "Lacquer 527687",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 6,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "cottage-60-primary-3039bfaf4e.glb",
+          "bytes": 1234812,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "3039bfaf4eb36f1148831beea11ef84cc8341d0fec3e6a46788aa3fb514e1cbc"
+        },
+        "fallback": {
+          "url": "cottage-60-fallback-4ad9b252e8.glb",
+          "bytes": 4961444,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "4ad9b252e8ffa03b5a16123c983296914fbfeade6a7ab3fb005881dbdc7ab5b4"
+        },
+        "front": {
+          "url": "cottage-60-front-b1a7c645d0.png",
+          "bytes": 164590,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "b1a7c645d08e650194ee2a388c7dbf247e300616a7891bf8ffad30ec78cf93af"
+        },
+        "mobile": {
+          "url": "cottage-60-mobile-15c8676c90.glb",
+          "bytes": 1043984,
+          "triangles": 52271,
+          "primitives": 60,
+          "sha256": "15c8676c90cce21466632fe4058edb19cba9f92235ca2122ba05e85cd7d3d9e5"
+        }
+      }
+    },
+    {
+      "id": "craye-48",
+      "collection": "Craye",
+      "width_in": 48,
+      "revision": "v3",
+      "finish": "Lacquer 243D50",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 6,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "craye-48-primary-8fb0d127ca.glb",
+          "bytes": 1237544,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "8fb0d127ca6fbc8f2bd8387d182a4c16ad321f0ebcbbc8535059171fa70dc330"
+        },
+        "fallback": {
+          "url": "craye-48-fallback-4fe1314d8e.glb",
+          "bytes": 4967720,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "4fe1314d8e8491ef45b58afbc31cc3298a7a2b0df651bc1f1589cadffa5ac03e"
+        },
+        "front": {
+          "url": "craye-48-front-1f779ca7f6.png",
+          "bytes": 175468,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "1f779ca7f6e511fb6a0af6bf254648924b5e049d1ddd7a0a244f1659f8c7f765"
+        },
+        "mobile": {
+          "url": "craye-48-mobile-074f80acf3.glb",
+          "bytes": 1046664,
+          "triangles": 52271,
+          "primitives": 60,
+          "sha256": "074f80acf3a234c611b54de3b81095f78b7962cb2530619fb9fb2e826180223d"
+        }
+      }
+    },
+    {
+      "id": "craye-60",
+      "collection": "Craye",
+      "width_in": 60,
+      "revision": "v3",
+      "finish": "Lacquer 243D50",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 6,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "craye-60-primary-70a83137da.glb",
+          "bytes": 1234764,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "70a83137da0fdfe1764ac2a6c882158090ce9b6d6cf777349ee6e995abb729c4"
+        },
+        "fallback": {
+          "url": "craye-60-fallback-0b19c76656.glb",
+          "bytes": 4961436,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "0b19c766568b211dfa890b4ff31a4fc4086269b804297b2b904e6b7010ca453c"
+        },
+        "front": {
+          "url": "craye-60-front-e7a90846e4.png",
+          "bytes": 162131,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "e7a90846e47f1e23dea1ba2a77daa23933966c5c5033c6b4a9b041aadd07c046"
+        },
+        "mobile": {
+          "url": "craye-60-mobile-b2b24efd28.glb",
+          "bytes": 1044056,
+          "triangles": 52271,
+          "primitives": 60,
+          "sha256": "b2b24efd287abf20cee2a5e15e3c8d6a2a6f427d153ad68449890c37c80820cc"
+        }
+      }
+    },
+    {
+      "id": "hamlet-30",
+      "collection": "Hamlet",
+      "width_in": 30,
+      "revision": "v4",
+      "finish": "Lacquer 282624",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 0,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "hamlet-30-primary-b93f41c83f.glb",
+          "bytes": 424992,
+          "triangles": 24016,
+          "primitives": 27,
+          "sha256": "b93f41c83f4f24747e9d1c3431c84de69c1efa334d7bc2da57dfa7df14515a73"
+        },
+        "fallback": {
+          "url": "hamlet-30-fallback-06228f3a88.glb",
+          "bytes": 1539168,
+          "triangles": 24016,
+          "primitives": 27,
+          "sha256": "06228f3a889941faf8fcda6ed410fb8ae0db93a4e500b17e9fed24fcc02225de"
+        },
+        "front": {
+          "url": "hamlet-30-front-6e4e798b0c.png",
+          "bytes": 115286,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "6e4e798b0cf9ab4b93aea5347324790c13de82dcaf643b0a963c6f6eaec57939"
+        }
+      }
+    },
+    {
+      "id": "hampton-24",
+      "collection": "Hampton",
+      "width_in": 24,
+      "revision": "v3",
+      "finish": "Oak natural",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 0,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "hampton-24-primary-6c50a51a86.glb",
+          "bytes": 1045152,
+          "triangles": 23400,
+          "primitives": 27,
+          "sha256": "6c50a51a8639e6e4be3eb50120408f05f9e851d702bf0a723f7f5d0bfd3e4d34"
+        },
+        "fallback": {
+          "url": "hampton-24-fallback-fa1d9ea0a7.glb",
+          "bytes": 2134320,
+          "triangles": 23400,
+          "primitives": 27,
+          "sha256": "fa1d9ea0a74d27e758f45ade5a7850b53338124b76a2372bfa33eb6c9b23045c"
+        },
+        "front": {
+          "url": "hampton-24-front-ecd9bd1d29.png",
+          "bytes": 126042,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "ecd9bd1d29ffbe0d85c2acfb84be18bf3e4dacf2c4107618c30d5a2d967b413b"
+        }
+      }
+    },
+    {
+      "id": "hampton-30",
+      "collection": "Hampton",
+      "width_in": 30,
+      "revision": "v4",
+      "finish": "Oak natural",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 0,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "hampton-30-primary-e1d69e964b.glb",
+          "bytes": 1054540,
+          "triangles": 24016,
+          "primitives": 27,
+          "sha256": "e1d69e964bf0595138ce28259251179ae7b895954f3e444fa7bc419115170891"
+        },
+        "fallback": {
+          "url": "hampton-30-fallback-2123a3fb7d.glb",
+          "bytes": 2169252,
+          "triangles": 24016,
+          "primitives": 27,
+          "sha256": "2123a3fb7d51f9821b017c3998b28c4cf3e8bab016e83bb42df6eefd2772ba85"
+        },
+        "front": {
+          "url": "hampton-30-front-31b5464d53.png",
+          "bytes": 140372,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "31b5464d5361b6084061c53c30542af965fb56a4256ff181c2bae94f2ee97d1d"
+        }
+      }
+    },
+    {
+      "id": "stafford-24",
+      "collection": "Stafford",
+      "width_in": 24,
+      "revision": "v3",
+      "finish": "Lacquer 948E86",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 0,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "stafford-24-primary-51d483cef5.glb",
+          "bytes": 415028,
+          "triangles": 23400,
+          "primitives": 27,
+          "sha256": "51d483cef5e2e8e6c8a339f387cb03d9b252ba4f5e9ed8c76a3f7f4798c9f865"
+        },
+        "fallback": {
+          "url": "stafford-24-fallback-78f9c584e0.glb",
+          "bytes": 1504240,
+          "triangles": 23400,
+          "primitives": 27,
+          "sha256": "78f9c584e0243068db5f85e2dec7739a906ae6c16cb002e268091e9f74060250"
+        },
+        "front": {
+          "url": "stafford-24-front-f3ec00002b.png",
+          "bytes": 112657,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "f3ec00002bb778f074fcd45816a45e65a93b1b4b4006ce884a814c66087a1368"
+        }
+      }
+    },
+    {
+      "id": "stafford-48",
+      "collection": "Stafford",
+      "width_in": 48,
+      "revision": "v3",
+      "finish": "Lacquer 948E86",
+      "hardware": "Champagne bronze",
+      "doors": 2,
+      "drawers": 6,
+      "sku": null,
+      "price_minor": null,
+      "currency": null,
+      "stock": null,
+      "assets": {
+        "primary": {
+          "url": "stafford-48-primary-f294ae2a37.glb",
+          "bytes": 1237384,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "f294ae2a37363bb59d34d97110fb7c981b7e8bec361005f495ec42187094980b"
+        },
+        "fallback": {
+          "url": "stafford-48-fallback-661509edfe.glb",
+          "bytes": 4967728,
+          "triangles": 84200,
+          "primitives": 88,
+          "sha256": "661509edfe2dc03a0f25a413d355e00be193a49a147d97379db9017fdf755843"
+        },
+        "front": {
+          "url": "stafford-48-front-35fad025f2.png",
+          "bytes": 160883,
+          "triangles": null,
+          "primitives": null,
+          "sha256": "35fad025f2af386899c8847cc8ba124499ad3830d3f2a2a41b9cbd0cb9c9ebc0"
+        },
+        "mobile": {
+          "url": "stafford-48-mobile-c99ffbf249.glb",
+          "bytes": 1046832,
+          "triangles": 52271,
+          "primitives": 60,
+          "sha256": "c99ffbf249e1d8d936604580e91ebdc62b5ef7c66123421c4708a0da1cab980d"
+        }
+      }
+    }
+  ],
+  "demo": [
+    {
+      "id": "cambridge-24",
+      "model": "cambridge-24",
+      "name": "Cambridge 24″ Vanity",
+      "sku": "DEMO-CAMBRIDGE-24",
+      "price": 43900,
+      "stock": 3,
+      "compatibility": "Cabinet + top",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "cambridge-30",
+      "model": "cambridge-30",
+      "name": "Cambridge 30″ Vanity",
+      "sku": "DEMO-CAMBRIDGE-30",
+      "price": 49900,
+      "stock": 10,
+      "compatibility": "Cabinet only",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "cambridge-48",
+      "model": "cambridge-48",
+      "name": "Cambridge 48″ Vanity",
+      "sku": "DEMO-CAMBRIDGE-48",
+      "price": 67900,
+      "stock": 7,
+      "compatibility": "Cabinet only",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "cottage-30",
+      "model": "cottage-30",
+      "name": "Cottage 30″ Vanity",
+      "sku": "DEMO-COTTAGE-30",
+      "price": 49900,
+      "stock": 14,
+      "compatibility": "Cabinet + top",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "cottage-48",
+      "model": "cottage-48",
+      "name": "Cottage 48″ Vanity",
+      "sku": "DEMO-COTTAGE-48",
+      "price": 67900,
+      "stock": 11,
+      "compatibility": "Cabinet + top",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "cottage-60",
+      "model": "cottage-60",
+      "name": "Cottage 60″ Vanity",
+      "sku": "DEMO-COTTAGE-60",
+      "price": 79900,
+      "stock": 1,
+      "compatibility": "Cabinet only",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "craye-48",
+      "model": "craye-48",
+      "name": "Craye 48″ Vanity",
+      "sku": "DEMO-CRAYE-48",
+      "price": 67900,
+      "stock": 15,
+      "compatibility": "Cabinet only",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "craye-60",
+      "model": "craye-60",
+      "name": "Craye 60″ Vanity",
+      "sku": "DEMO-CRAYE-60",
+      "price": 79900,
+      "stock": 5,
+      "compatibility": "Cabinet + top",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "hamlet-30",
+      "model": "hamlet-30",
+      "name": "Hamlet 30″ Vanity",
+      "sku": "DEMO-HAMLET-30",
+      "price": 49900,
+      "stock": 12,
+      "compatibility": "Cabinet only",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "hampton-24",
+      "model": "hampton-24",
+      "name": "Hampton 24″ Vanity",
+      "sku": "DEMO-HAMPTON-24",
+      "price": 43900,
+      "stock": 16,
+      "compatibility": "Cabinet + top",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "hampton-30",
+      "model": "hampton-30",
+      "name": "Hampton 30″ Vanity",
+      "sku": "DEMO-HAMPTON-30",
+      "price": 49900,
+      "stock": 6,
+      "compatibility": "Cabinet only",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "stafford-24",
+      "model": "stafford-24",
+      "name": "Stafford 24″ Vanity",
+      "sku": "DEMO-STAFFORD-24",
+      "price": 43900,
+      "stock": 3,
+      "compatibility": "Cabinet only",
+      "active": 1,
+      "version": 1
+    },
+    {
+      "id": "stafford-48",
+      "model": "stafford-48",
+      "name": "Stafford 48″ Vanity",
+      "sku": "DEMO-STAFFORD-48",
+      "price": 67900,
+      "stock": 0,
+      "compatibility": "Cabinet only",
+      "active": 1,
+      "version": 1
+    }
+  ]
+}

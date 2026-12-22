@@ -1,3 +1,4 @@
+import Live from './studio/Live';
 import { Browse, RoomNav } from './Browse';
 import React, { useEffect, useRef, useState } from 'react';
 import { collectionsFor, resolveSelection } from './catalog';
@@ -50,141 +51,8 @@ function Thumbnail({ mode, index }) {
   );
 }
 
-function Overlay({ title, close, children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
-      <div>
-        <button className="close" aria-label="Close" onClick={close}>
-          ×
-        </button>
-        <h2>{title}</h2>
-        {children}
-      </div>
-    </dialog>
-  );
-}
-
-const swatches = {
-  Oak: '#caa676',
-  'Evergreen Fog': '#879989',
-  Ivory: '#f4efe6',
-  Walnut: '#714e39',
-  Grey: '#a4a5a5',
-  'Harbor Blue': '#527687',
-  'Deep Blue': '#243d50',
-  Black: '#282624',
-};
-function Panel({ group, model, select, label, saved, toggle }) {
-  const [order, setOrder] = useState('In Stock');
-  const [finish, setFinish] = useState(finishes[group.collection]);
-  const [summary, show] = useState(false);
-  return (
-    <aside className="glass panel">
-      <button
-        className="heart"
-        aria-label="Save selection"
-        aria-pressed={saved}
-        onClick={toggle}
-      >
-        {saved ? '♥' : '♡'}
-      </button>
-      <small>{label}</small>
-      <h1>{group.collection}</h1>
-      <div className="segment">
-        {['In Stock', 'Special Order'].map((o) => (
-          <button
-            key={o}
-            aria-pressed={o === order}
-            onClick={() => setOrder(o)}
-          >
-            {o}
-          </button>
-        ))}
-      </div>
-      <h3>
-        Cabinet width <span>{model.width_in}″</span>
-      </h3>
-      <div className="sizes">
-        {group.variants.map((v) => (
-          <button
-            key={v.id}
-            aria-pressed={v.id === model.id}
-            onClick={() => select(v)}
-          >
-            {v.width_in}″
-          </button>
-        ))}
-      </div>
-      <h3>
-        Finish <span>{finish}</span>
-      </h3>
-      <div className="swatches">
-        {[
-          ...new Set([
-            finishes[group.collection],
-            'Oak',
-            'Evergreen Fog',
-            'Ivory',
-            'Walnut',
-            'Grey',
-          ]),
-        ].map((name) => (
-          <button
-            key={name}
-            title={name}
-            aria-label={name}
-            aria-pressed={finish === name}
-            style={{ backgroundColor: swatches[name] }}
-            onClick={() => setFinish(name)}
-          >
-            {finish === name ? '✓' : ''}
-          </button>
-        ))}
-      </div>
-      <details>
-        <summary>Cabinet dimensions</summary>Available widths ·{' '}
-        {group.variants.map((v) => v.width_in + '″').join(' / ')}
-      </details>
-      <p>
-        Design preview · Photography stays fixed as you choose options. Stock
-        and ordering are simulated.
-      </p>
-      <button className="gold" onClick={() => show(true)}>
-        {order === 'In Stock' ? 'Add to Cart' : 'Request a Quote'}
-      </button>
-      {summary && (
-        <Overlay
-          title={order === 'In Stock' ? 'Cart preview' : 'Quote preview'}
-          close={() => show(false)}
-        >
-          <p>
-            {label} · {group.collection} {model.width_in}″ · {finish}
-          </p>
-          <p>No order or quote has been submitted.</p>
-          <button className="primary" onClick={() => show(false)}>
-            Continue browsing
-          </button>
-        </Overlay>
-      )}
-    </aside>
-  );
-}
-
 export default function Room({ query, Brand }) {
-  const mode = query.get('mode') || 'cabinet';
+  const [mode, setMode] = useState(query.get('mode') || 'cabinet');
   const pack = packages.find((p) => p[2] === mode);
   const groups = pack ? collectionsFor(models, mode) : [];
   const [model, select] = useState(
@@ -196,7 +64,7 @@ export default function Room({ query, Brand }) {
   );
   const [overlay, open] = useState('');
   const [details, expand] = useState(false);
-  const [camera, zoom] = useState('Room view');
+
   const [filter, setFilter] = useState(null);
   const [roomNames, setRooms] = useState({});
   const key = 'vs42-saved-' + mode;
@@ -265,11 +133,35 @@ export default function Room({ query, Brand }) {
     } catch {}
   }
   const close = () => open('');
+  if (details)
+    return (
+      <Live
+        model={model}
+        mode={mode}
+        back={() => {
+          expand(false);
+          try {
+            setSaved(JSON.parse(localStorage.getItem(key)) || []);
+          } catch {}
+        }}
+        change={(id, next) => {
+          const nextModel = resolveSelection(models, next, id);
+          if (!nextModel) return;
+          setMode(next);
+          select(nextModel);
+          setSurface(
+            collectionsFor(models, next).findIndex(
+              (g) => g.collection === nextModel.collection,
+            ),
+          );
+        }}
+      />
+    );
   return (
-    <section className={'room ' + mode + (details ? ' expanded' : '')}>
+    <section className={'room ' + mode}>
       <img className="ambient" alt="" src={image(photo)} />
       <div className="stage">
-        <div className="scene" data-view={details ? camera : 'Room view'}>
+        <div className="scene">
           <img
             className="cover"
             alt={name + ' · ' + label}
@@ -280,136 +172,105 @@ export default function Room({ query, Brand }) {
           )}
         </div>
       </div>
-      {details ? (
-        <>
-          <button className="glass back" onClick={() => expand(false)}>
-            ←　Back to showroom
+      <RoomNav
+        {...{ mode, label, Brand, environment, overlay }}
+        open={(value) => {
+          setFilter(null);
+          open(value);
+        }}
+      />
+      {mode !== 'complete' &&
+        shown.length > 1 &&
+        [-1, 1].map((d) => (
+          <button
+            key={d}
+            className={'glass spot ' + (d < 0 ? 'prev' : 'next')}
+            aria-label={d < 0 ? 'Previous cabinet' : 'Next cabinet'}
+            onClick={() => step(d)}
+          >
+            +
           </button>
-          <Panel
-            group={group}
-            model={model}
-            select={select}
-            label={label}
-            saved={saved.includes(model.id)}
-            toggle={() =>
-              toggle(model.id, saved.includes(model.id) ? [model.id] : [])
-            }
-          />
-          <div className="glass cameras segment">
-            {['Room view', 'Front view', 'Close-up'].map((c) => (
-              <button
-                key={c}
-                onClick={() => zoom(c)}
-                aria-pressed={camera === c}
-              >
-                {c}
-              </button>
-            ))}
+        ))}
+      <div className="summary">
+        <div className="glass info">
+          <small>
+            {label}
+            <span>
+              0{index + 1} / 0{groups.length}
+            </span>
+          </small>
+          <h1 aria-live="polite">{name}</h1>
+          <div>
+            {finishes[name]}
+            {mode === 'cabinet' ? ' texture' : ''}
           </div>
-        </>
-      ) : (
-        <>
-          <RoomNav
-            {...{ mode, label, Brand, environment, overlay }}
-            open={(value) => {
-              setFilter(null);
-              open(value);
-            }}
-          />
-          {mode !== 'complete' &&
-            shown.length > 1 &&
-            [-1, 1].map((d) => (
-              <button
-                key={d}
-                className={'glass spot ' + (d < 0 ? 'prev' : 'next')}
-                aria-label={d < 0 ? 'Previous cabinet' : 'Next cabinet'}
-                onClick={() => step(d)}
-              >
-                +
-              </button>
-            ))}
-          <div className="summary">
-            <div className="glass info">
-              <small>
-                {label}
-                <span>
-                  0{index + 1} / 0{groups.length}
-                </span>
-              </small>
-              <h1 aria-live="polite">{name}</h1>
-              <div>
-                {finishes[name]}
-                {mode === 'cabinet' ? ' texture' : ''}
+          {mode === 'complete' && (
+            <p>Cabinet, top, sink, faucet &amp; mirror</p>
+          )}
+          {mode === 'combo' && (
+            <>
+              <p>White quartz top + sink</p>
+              <h3>
+                Backdrop <span>{surfaces[surface]}</span>
+              </h3>
+              <div className="tiles">
+                {surfaces.map((s, i) => (
+                  <button
+                    key={s}
+                    aria-label={s}
+                    aria-pressed={i === surface}
+                    onClick={() => setSurface(i)}
+                  >
+                    <img
+                      src={image('04b77a64d9a41e0a')}
+                      alt=""
+                      style={{
+                        left: (i % 2 ? -101.82 : -0.61) + '%',
+                        top: (i < 2 ? -0.61 : -101.82) + '%',
+                      }}
+                    />
+                    {i === surface && <b>✓</b>}
+                  </button>
+                ))}
               </div>
-              {mode === 'complete' && (
-                <p>Cabinet, top, sink, faucet &amp; mirror</p>
-              )}
-              {mode === 'combo' && (
-                <>
-                  <p>White quartz top + sink</p>
-                  <h3>
-                    Backdrop <span>{surfaces[surface]}</span>
-                  </h3>
-                  <div className="tiles">
-                    {surfaces.map((s, i) => (
-                      <button
-                        key={s}
-                        aria-label={s}
-                        aria-pressed={i === surface}
-                        onClick={() => setSurface(i)}
-                      >
-                        <img
-                          src={image('04b77a64d9a41e0a')}
-                          alt=""
-                          style={{
-                            left: (i % 2 ? -101.82 : -0.61) + '%',
-                            top: (i < 2 ? -0.61 : -101.82) + '%',
-                          }}
-                        />
-                        {i === surface && <b>✓</b>}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              <button className="gold" onClick={() => expand(true)}>
-                View Details　↗
-              </button>
-            </div>
-            {shown.length > 1 && (
-              <div className="arrows">
-                <button
-                  className="round glass"
-                  aria-label="Previous"
-                  onClick={() => step(-1)}
-                >
-                  ‹
-                </button>
-                <button
-                  className="round glass"
-                  aria-label="Next"
-                  onClick={() => step(1)}
-                >
-                  ›
-                </button>
-              </div>
-            )}
+            </>
+          )}
+          <button className="gold" onClick={() => expand(true)}>
+            View in 3D　↗
+          </button>
+        </div>
+        {shown.length > 1 && (
+          <div className="arrows">
+            <button
+              className="round glass"
+              aria-label="Previous"
+              onClick={() => step(-1)}
+            >
+              ‹
+            </button>
+            <button
+              className="round glass"
+              aria-label="Next"
+              onClick={() => step(1)}
+            >
+              ›
+            </button>
           </div>
-          <nav className="glass rail" aria-label="Collections">
-            {shown.map((g) => (
-              <button
-                key={g.collection}
-                ref={g === group ? active : null}
-                aria-pressed={g === group}
-                onClick={() => pick(g)}
-              >
-                <Thumbnail mode={mode} index={groups.indexOf(g)} />
-                {g.collection}
-              </button>
-            ))}
-          </nav>
-        </>
-      )}
+        )}
+      </div>
+      <nav className="glass rail" aria-label="Collections">
+        {shown.map((g) => (
+          <button
+            key={g.collection}
+            ref={g === group ? active : null}
+            aria-pressed={g === group}
+            onClick={() => pick(g)}
+          >
+            <Thumbnail mode={mode} index={groups.indexOf(g)} />
+            {g.collection}
+          </button>
+        ))}
+      </nav>
       {overlay && (
         <Browse
           {...{

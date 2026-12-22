@@ -1,0 +1,427 @@
+.vs .room.live {
+  height: 100dvh;
+  min-height: 0;
+  background: radial-gradient(ellipse at 35% 40%, #faf6ef, #b9aa99);
+  color: var(--cream);
+  --rail: clamp(360px, 29vw, 430px);
+  font-size: 14px;
+}
+.vs .live [hidden],
+.live #studioRender,
+.liveRoot[data-ready='true'] .waiting {
+  display: none !important;
+}
+.liveRoot,
+.live .workbench,
+.live #stage {
+  position: absolute;
+  inset: 0;
+}
+.live .workbench {
+  right: calc(var(--rail) + 18px);
+}
+.live canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.vs .live .configurator {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  bottom: 16px;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: rgba(43, 33, 27, 0.94);
+  padding: 0;
+}
+.live .studioHead,
+.live .studioFoot,
+.live .studioScroll {
+  padding: 16px 22px;
+}
+.live .studioScroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ceb698 transparent;
+  border-block: 1px solid #ffffff30;
+  padding-top: 6px;
+}
+.live .row,
+.live .order,
+.live .saveRow,
+.live #sw,
+.live #tools36,
+.live #bar,
+.live .viewModes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.live .duo,
+.live #grid36 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.live .duo > * {
+  min-width: 0;
+}
+.vs .live h1 {
+  font: 500 36px/1.1 var(--serif);
+  margin: 3px 0;
+}
+.live small,
+.live #finishName,
+.live #availability,
+.live a {
+  color: var(--gold);
+  font-size: 13px;
+}
+.live .studioHead small {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+}
+.live label,
+.live p,
+.live #status,
+.live #lines {
+  display: block;
+  font: 400 13px/1.5 var(--sans);
+  color: #eee3d7;
+  margin: 9px 0 4px;
+  overflow-wrap: anywhere;
+}
+.live #status {
+  margin: 3px 0 12px;
+}
+.live p:empty {
+  display: none;
+}
+.vs .live button:not(.gold),
+.vs .live select,
+.vs .live input {
+  font: 500 13px var(--sans);
+  border: 1px solid #ffffff40;
+  background: #ffffff0b;
+  color: inherit;
+  padding: 8px 10px;
+  border-radius: 10px;
+  min-height: 38px;
+}
+.vs .live select,
+.vs .live input {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  color-scheme: dark;
+}
+.live option {
+  color: white;
+  background: #34291f;
+}
+.vs .live button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.vs .live button[aria-pressed='true']:not(#like) {
+  background: var(--gold);
+  color: var(--ink);
+}
+.live .order button,
+.live .saveRow button {
+  flex: 1;
+}
+.vs .live #like {
+  font-size: 24px;
+  padding: 0;
+  border-radius: 50%;
+  width: 40px;
+  color: var(--gold);
+}
+.live .finish {
+  padding: 18px 0;
+}
+.live #sw {
+  margin-top: 12px;
+  justify-content: flex-start;
+  gap: clamp(6px, 1vw, 13px);
+}
+.vs .live #sw button {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border-radius: 50%;
+}
+.live #sw [aria-pressed='true'] {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.live details {
+  border-top: 1px solid #ffffff35;
+  padding-bottom: 12px;
+}
+.live summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 13px 0 1px;
+  font-weight: 500;
+}
+.live summary::after {
+  content: '+';
+  float: right;
+  color: var(--gold);
+}
+.live details[open] > summary::after {
+  content: '−';
+}
+.live #options button:not(#sw button) {
+  margin: 8px 0;
+}
+.live #total {
+  font: 600 30px var(--serif);
+}
+.live .studioFoot .row {
+  margin: 8px 0;
+}
+.live #checkout {
+  width: 100%;
+  min-height: 44px;
+}
+.live .studioFoot > p {
+  text-align: center;
+  font-size: 12px;
+  margin-bottom: 0;
+}
+.vs
+  .live
+  :is(#tools36, #bar, .viewModes, .back, #panel36, .loadError, .waiting) {
+  position: absolute;
+  background: #30251ee8;
+  border-radius: 16px;
+  padding: 6px;
+  z-index: 3;
+}
+.vs .live .back {
+  top: 18px;
+  left: 18px;
+  padding: 12px 16px;
+  min-height: 50px;
+}
+.live #tools36 {
+  top: 18px;
+  right: 16px;
+}
+.vs .live #tools36 select {
+  width: 145px;
+}
+.live #tools36 button {
+  min-width: 38px;
+}
+.vs .live :where(#bar, .viewModes, .waiting, .loadError) {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  bottom: 18px;
+}
+.vs .live #bar {
+  bottom: 80px;
+}
+.vs .live :is(.waiting, .loadError) {
+  bottom: 47%;
+  padding: 16px;
+}
+.vs .live #panel36 {
+  left: 16px;
+  bottom: 142px;
+  max-height: calc(100% - 230px);
+  overflow: auto;
+  width: min(350px, 94%);
+  padding: 14px;
+  z-index: 4;
+}
+.live #grid36 {
+  margin: 10px 0;
+}
+.liveRoot[data-ready='false'] :is(.configurator, #tools36, #bar, .viewModes) {
+  pointer-events: none;
+  opacity: 0.65;
+}
+.vs .live .summarySheet {
+  background: #faf8f4;
+  color: var(--ink);
+  width: min(440px, 95vw);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 24px;
+}
+.vs .live .summarySheet p {
+  color: inherit;
+}
+.live .summarySheet button {
+  float: right;
+}
+@media (max-width: 850px), (max-height: 650px) {
+  .vs .live .configurator {
+    overflow-y: auto;
+  }
+  .live .studioScroll {
+    flex: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 620px) {
+  .live .workbench {
+    right: 0;
+    bottom: 52%;
+  }
+  .vs .live .configurator {
+    inset: 48% 0 0;
+    width: 100%;
+    border-radius: 18px 18px 0 0;
+  }
+  .vs .live .viewModes {
+    display: none;
+  }
+  .vs .live #bar {
+    bottom: 6px;
+  }
+  .vs .live .back {
+    top: 6px;
+    left: 5px;
+    font-size: 0;
+    min-height: 44px;
+    padding: 8px;
+  }
+  .vs .live button.back.glass {
+    font-size: 0;
+    min-height: 44px;
+    padding: 8px;
+  }
+  .vs .live .back:after {
+    content: '← Back';
+    font-size: 13px;
+  }
+  .vs .live #tools36 {
+    top: 6px;
+    right: 5px;
+    gap: 3px;
+    padding: 3px;
+  }
+  .vs .live #tools36 select {
+    width: clamp(84px, 30vw, 145px);
+  }
+  .vs .live #panel36 {
+    inset: 4px;
+    max-height: none;
+    width: auto;
+  }
+}
+@media (max-height: 650px) and (min-width: 621px) {
+  .vs .room.live {
+    --rail: 300px;
+  }
+  .vs .live .viewModes {
+    display: none;
+  }
+  .vs .live #bar {
+    bottom: 6px;
+  }
+  .vs .live .back {
+    top: 6px;
+    left: 6px;
+  }
+  .vs .live #tools36 {
+    top: 64px;
+    right: 6px;
+  }
+  .vs .live #panel36 {
+    inset: 4px;
+    max-height: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .vs .room.live .glass {
+    background: #30251e;
+  }
+}
+
+.vs .live details {
+  margin: 0;
+  padding: 0 0 12px;
+  background: none;
+  border-radius: 0;
+}
+@media (min-width: 1040px) and (min-height: 651px) {
+  .vs .live #bar {
+    bottom: 18px;
+    left: auto;
+    right: calc(50% + 5px);
+    transform: none;
+  }
+  .vs .live .viewModes {
+    left: calc(50% + 5px);
+    transform: none;
+  }
+}
+@media (max-width: 1039px) {
+  .vs .live .viewModes {
+    display: none;
+  }
+  .vs .live #bar {
+    bottom: 6px;
+  }
+}
+
+.vs .live textarea {
+  resize: vertical;
+  width: 100%;
+  color: inherit;
+  border: 1px solid #ffffff40;
+  background: #ffffff0b;
+  border-radius: 10px;
+  padding: 10px;
+  font: 14px var(--sans);
+}
+.vs .live .summarySheet button {
+  background: var(--ink);
+  color: var(--cream);
+}
+.vs .live .summarySheet h2 {
+  font: 600 34px var(--serif);
+  margin: 0 0 10px;
+}
+.vs .live #refs svg {
+  background: #fff;
+  border-radius: 10px;
+  width: 100%;
+}
+.vs .live #refs a {
+  display: block;
+  margin-top: 10px;
+}
+.vs .live .loadError {
+  white-space: normal;
+  width: min(320px, 90%);
+  z-index: 6;
+}
+.vs .live .waiting {
+  pointer-events: none;
+}
+@media (max-width: 940px) and (orientation: landscape) {
+  .vs .live button.back.glass {
+    font-size: 0;
+    padding: 8px;
+  }
+  .vs .live .back:after {
+    content: '← Back';
+    font-size: 13px;
+  }
+}
