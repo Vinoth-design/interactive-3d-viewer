@@ -1,3 +1,4 @@
+import { Play } from 'lucide-react';
 import Live from './studio/Live';
 import { Browse, RoomNav } from './Browse';
 import React, { useEffect, useRef, useState } from 'react';
@@ -6,53 +7,24 @@ import {
   models,
   packages,
   finishes,
-  scenes,
   image,
   environments,
   surfaces,
-  layers,
+  plate,
 } from './design';
 
-function Thumbnail({ mode, index }) {
-  if (mode === 'complete')
-    return <img className="mini" alt="" src={image(scenes.complete[index])} />;
-  const cabinet = mode === 'cabinet';
-  const crop = cabinet
-    ? [
-        306.75,
-        284.09,
-        [-1.07, -103.32, -205.57][index % 3],
-        index < 3 ? -21.02 : -163.07,
-      ]
-    : [
-        index % 2 ? 184.47 : 219.06,
-        220,
-        index % 2 ? -82.89 : 0,
-        index < 2 ? -7.25 : -112.55,
-      ];
+function Thumbnail({ mode, model }) {
   return (
-    <span
-      className="mini"
-      style={{
-        aspectRatio: cabinet ? '116/83.52' : index % 2 ? '140/94' : '118/94',
-      }}
-    >
-      <img
-        alt=""
-        src={image(cabinet ? '0b6fc45436beefec' : '637cf722c10280f4')}
-        style={{
-          width: crop[0] + '%',
-          height: crop[1] + '%',
-          left: crop[2] + '%',
-          top: crop[3] + '%',
-        }}
-      />
-    </span>
+    <img
+      className="mini atelierThumb"
+      alt=""
+      src={plate(model.id, mode, 'mini')}
+    />
   );
 }
 
 export default function Room({ query, Brand }) {
-  const [mode, setMode] = useState(query.get('mode') || 'cabinet');
+  const mode = query.get('mode') || 'cabinet';
   const pack = packages.find((p) => p[2] === mode);
   const groups = pack ? collectionsFor(models, mode) : [];
   const [model, select] = useState(
@@ -62,11 +34,13 @@ export default function Room({ query, Brand }) {
         ? resolveSelection(models, mode, query.get('model'))
         : groups[0].variants[0]),
   );
+  const stations = useRef(new Map());
+  if (model) stations.current.set(model.collection, model);
   const [overlay, open] = useState('');
-  const [details, expand] = useState(false);
+  const [details, expand] = useState(!!model && query.get('details') === '1');
 
   const [filter, setFilter] = useState(null);
-  const [roomNames, setRooms] = useState({});
+
   const key = 'vs42-saved-' + mode;
   const [saved, setSaved] = useState(() => {
     try {
@@ -76,17 +50,42 @@ export default function Room({ query, Brand }) {
     }
   });
   const index = groups.findIndex((g) => g.collection === model?.collection);
-  const [surface, setSurface] = useState(index);
+  const [surface, setSurface] = useState(() =>
+    mode === 'combo' && /^[0-4]$/.test(query.get('mood'))
+      ? Number(query.get('mood'))
+      : 4,
+  );
+  const [ready, setReady] = useState(false);
+  const entry = useRef(null);
+  const shared = useRef(query.get('details') === '1' ? query : null);
+  const initialMood = query.get('mood');
+  const [moods, setMoods] = useState(() =>
+    model && /^[0-4]$/.test(initialMood)
+      ? { [model.collection]: initialMood }
+      : {},
+  );
+  const [configuration, setConfiguration] = useState(null);
+  const mood =
+    mode === 'combo' ? String(surface) : (moods[model?.collection] ?? '4');
+  const selectMood = (value) => {
+    if (mode === 'combo') setSurface(Number(value));
+    setMoods((prev) => ({ ...prev, [model.collection]: value }));
+  };
   const active = useRef(null);
   useEffect(() => {
     if (!model) return;
-    history.replaceState(null, '', '?mode=' + mode + '&model=' + model.id);
+    if (!details)
+      history.replaceState(
+        null,
+        '',
+        '?mode=' + mode + '&model=' + model.id + '&mood=' + mood,
+      );
     const item = active.current;
     if (item)
       item.parentElement.scrollLeft =
         item.offsetLeft -
         (item.parentElement.clientWidth - item.offsetWidth) / 2;
-  }, [mode, model, details]);
+  }, [mode, model, details, mood]);
   if (!model)
     return (
       <section className="wizard">
@@ -109,18 +108,24 @@ export default function Room({ query, Brand }) {
   const shown = groups;
   const options =
     mode === 'complete'
-      ? [[environments[index], scenes.complete[index]], alternatives[index]]
+      ? [[environments[index], plate(model.id, mode)], alternatives[index]]
       : [];
-  const [environment, photo] = options.find(([n]) => n === roomNames[name]) ||
-    options[0] || [null, scenes[mode][index]];
+  const [environment] = options[mood === '4' ? 0 : 1] || options[0] || [null];
   const choose = (v) => {
-    select(v);
-    setSurface(groups.findIndex((g) => g.collection === v.collection));
+    if (model.id !== v.id) {
+      setReady(false);
+      setConfiguration(null);
+      shared.current = null;
+      select(v);
+      if (v.collection !== name) setSurface(4);
+    }
     open('');
   };
   const pick = (g) =>
     choose(
-      g.variants.find((v) => v.width_in === model.width_in) || g.variants[0],
+      mode === 'complete'
+        ? g.variants.find((v) => v.width_in === model.width_in) || g.variants[0]
+        : stations.current.get(g.collection) || g.variants[0],
     );
   const step = (d) => pick(groups[(index + d + groups.length) % groups.length]);
   function toggle(id, remove) {
@@ -133,45 +138,46 @@ export default function Room({ query, Brand }) {
     } catch {}
   }
   const close = () => open('');
-  if (details)
-    return (
+  return (
+    <section className={'room continuous ' + mode} data-details={details}>
       <Live
+        key={mode}
         model={model}
+        photo={plate(model.id, mode)}
+        mood={mood}
+        onMood={selectMood}
+        code={shared.current?.get('design')}
+        order={shared.current?.get('order')}
         mode={mode}
+        details={details}
+        onReady={setReady}
+        visit={(id) => {
+          if (details || ready !== true) return;
+          if (id === model.id) expand(true);
+          else {
+            const target = resolveSelection(models, mode, id);
+            if (target) choose(target);
+          }
+        }}
+        saved={saved.includes(model.id)}
+        toggle={() =>
+          toggle(model.id, saved.includes(model.id) ? [model.id] : [])
+        }
         back={() => {
           expand(false);
-          try {
-            setSaved(JSON.parse(localStorage.getItem(key)) || []);
-          } catch {}
-        }}
-        change={(id, next) => {
-          const nextModel = resolveSelection(models, next, id);
-          if (!nextModel) return;
-          setMode(next);
-          select(nextModel);
-          setSurface(
-            collectionsFor(models, next).findIndex(
-              (g) => g.collection === nextModel.collection,
-            ),
+          requestAnimationFrame(() =>
+            entry.current?.focus({ preventScroll: true }),
           );
         }}
+        change={(id, next, finish) => {
+          if (next !== mode) return;
+          const target = group.variants.find((v) => v.id === id);
+          if (target && (details || model.id === id)) {
+            select(target);
+            setConfiguration(finish);
+          }
+        }}
       />
-    );
-  return (
-    <section className={'room ' + mode}>
-      <img className="ambient" alt="" src={image(photo)} />
-      <div className="stage">
-        <div className="scene">
-          <img
-            className="cover"
-            alt={name + ' · ' + label}
-            src={image(photo)}
-          />
-          {mode === 'combo' && layers[surface] && (
-            <img className="layer" alt="" src={image(layers[surface])} />
-          )}
-        </div>
-      </div>
       <RoomNav
         {...{ mode, label, Brand, environment, overlay }}
         open={(value) => {
@@ -185,7 +191,15 @@ export default function Room({ query, Brand }) {
           <button
             key={d}
             className={'glass spot ' + (d < 0 ? 'prev' : 'next')}
-            aria-label={d < 0 ? 'Previous cabinet' : 'Next cabinet'}
+            data-sign={d}
+            title={
+              'Go to ' +
+              groups[(index + d + groups.length) % groups.length].collection
+            }
+            aria-label={
+              'Go to ' +
+              groups[(index + d + groups.length) % groups.length].collection
+            }
             onClick={() => step(d)}
           >
             +
@@ -194,14 +208,15 @@ export default function Room({ query, Brand }) {
       <div className="summary">
         <div className="glass info">
           <small>
-            {label}
+            {mode === 'complete' ? label : 'Store view'}
             <span>
               0{index + 1} / 0{groups.length}
             </span>
           </small>
           <h1 aria-live="polite">{name}</h1>
+
           <div>
-            {finishes[name]}
+            {configuration || finishes[name]}
             {mode === 'cabinet' ? ' texture' : ''}
           </div>
           {mode === 'complete' && (
@@ -209,9 +224,9 @@ export default function Room({ query, Brand }) {
           )}
           {mode === 'combo' && (
             <>
-              <p>White quartz top + sink</p>
+              <p>Vanity top + sink</p>
               <h3>
-                Backdrop <span>{surfaces[surface]}</span>
+                Backdrop <span>{surfaces[surface] || 'Original'}</span>
               </h3>
               <div className="tiles">
                 {surfaces.map((s, i) => (
@@ -219,7 +234,7 @@ export default function Room({ query, Brand }) {
                     key={s}
                     aria-label={s}
                     aria-pressed={i === surface}
-                    onClick={() => setSurface(i)}
+                    onClick={() => selectMood(String(i))}
                   >
                     <img
                       src={image('04b77a64d9a41e0a')}
@@ -232,11 +247,32 @@ export default function Room({ query, Brand }) {
                     {i === surface && <b>✓</b>}
                   </button>
                 ))}
+                <button
+                  aria-label="Original room"
+                  aria-pressed={surface === 4}
+                  onClick={() => selectMood('4')}
+                >
+                  <img
+                    src={plate(model.id, mode, 'mini')}
+                    className="matching"
+                    alt=""
+                  />
+                  {surface === 4 && <b>✓</b>}
+                </button>
               </div>
             </>
           )}
-          <button className="gold" onClick={() => expand(true)}>
-            View in 3D　↗
+          <button
+            className="gold"
+            ref={entry}
+            disabled={ready !== true}
+            onClick={() => expand(true)}
+          >
+            {ready === true
+              ? 'View Details　↗'
+              : ready === 'failed'
+                ? '3D unavailable'
+                : 'Preparing showroom…'}
           </button>
         </div>
         {shown.length > 1 && (
@@ -247,6 +283,22 @@ export default function Room({ query, Brand }) {
               onClick={() => step(-1)}
             >
               ‹
+            </button>
+            <button
+              className="round glass filmShortcut"
+              aria-label={
+                'Play ' + name + ' ' + model.width_in + ' inch room film'
+              }
+              title="Play room film"
+              aria-haspopup="dialog"
+              onClick={(e) =>
+                e.currentTarget
+                  .closest('.continuous')
+                  .querySelector('.roomPhoto')
+                  .dispatchEvent(new Event('show-film'))
+              }
+            >
+              <Play size={15} fill="currentColor" aria-hidden="true" />
             </button>
             <button
               className="round glass"
@@ -266,7 +318,17 @@ export default function Room({ query, Brand }) {
             aria-pressed={g === group}
             onClick={() => pick(g)}
           >
-            <Thumbnail mode={mode} index={groups.indexOf(g)} />
+            <Thumbnail
+              mode={mode}
+              model={
+                g === group
+                  ? model
+                  : mode !== 'complete'
+                    ? stations.current.get(g.collection) || g.variants[0]
+                    : g.variants.find((v) => v.width_in === model.width_in) ||
+                      g.variants[0]
+              }
+            />
             {g.collection}
           </button>
         ))}
@@ -289,7 +351,9 @@ export default function Room({ query, Brand }) {
             environment,
             options,
           }}
-          setEnvironment={(v) => setRooms({ ...roomNames, [name]: v })}
+          setEnvironment={(v) =>
+            selectMood(v === options[0][0] ? '4' : String((index + 1) % 4))
+          }
         />
       )}
     </section>
@@ -300,4 +364,6 @@ const alternatives = [
   ['Walnut suite', '5712ba647080ef5f'],
   ['Desert spa', 'f2a55863cbdb8ef0'],
   ['Parisian bath', '75bf8a5d223f0d7b'],
+  ['Olive retreat', '5b6571740c505b52'],
+  ['Walnut suite', '5712ba647080ef5f'],
 ];

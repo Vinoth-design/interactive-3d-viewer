@@ -54,12 +54,12 @@ for (const path of shared) check(path, sums.get(path));
 assert.equal(files.size, 86);
 for (const mode of ['cabinet','combo','complete']) {
   const groups = collectionsFor(models, mode);
-  assert.equal(groups.length, mode === 'cabinet' ? 6 : 4);
-  assert.equal(groups.flatMap(g => g.variants).length, mode === 'cabinet' ? 13 : 9);
+  assert.equal(groups.length, 6);
+  assert.equal(groups.flatMap(g => g.variants).length, 13);
   assert.equal(resolveSelection(models, mode, 'cambridge-36'), null);
   assert.equal(resolveSelection(models, mode, 'everdale-31'), null);
   assert.equal(resolveSelection(models, mode, 'cambridge-30').width_in, 30);
 }
-assert.equal(resolveSelection(models, 'complete', 'stafford-48'), null);
+assert.equal(resolveSelection(models, 'complete', 'stafford-48').width_in, 48);
 assert.throws(() => collectionsFor(models, 'invalid'), RangeError);
 console.log('3.8 verified', { models: models.length, webFiles: files.size, bytes });

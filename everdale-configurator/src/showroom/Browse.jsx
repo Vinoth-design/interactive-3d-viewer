@@ -9,7 +9,7 @@ import {
   ArrowRight,
   X,
 } from 'lucide-react';
-import { packages, scenes, finishes, image } from './design';
+import { packages, plate, finishes, image } from './design';
 
 const labels = { cabinet: 'cabinets', combo: 'combos', complete: 'setups' };
 const titles = {
@@ -92,7 +92,7 @@ export function Browse({
   const colours =
     mode === 'cabinet'
       ? ['Oak', 'Blue', 'Black', 'Grey']
-      : ['Oak', 'Deep Blue', 'Black', 'Harbor Blue'];
+      : ['Oak', 'Deep Blue', 'Black', 'Harbor Blue', 'Grey'];
   const matches = (group, value) =>
     !value ||
     (typeof value === 'number'
@@ -151,7 +151,7 @@ export function Browse({
               ) : (
                 <a
                   key={id}
-                  href={'/showroom/view?mode=' + id + '&model=cambridge-30'}
+                  href={'/showroom/view?mode=' + id + '&model=' + model.id}
                 >
                   {name}
                   <ArrowRight size={16} />
@@ -174,7 +174,7 @@ export function Browse({
                   close();
                 }}
               >
-                <img alt="" src={image(file)} />
+                <img alt="" src={file.startsWith('/') ? file : image(file)} />
                 {name}
                 {name === environment && <Check size={16} />}
               </button>
@@ -228,7 +228,6 @@ export function Browse({
           <>
             <div className="products">
               {results.map((g) => {
-                const index = groups.indexOf(g);
                 const widthsShown = g.variants.filter((v) =>
                   isSaved
                     ? saved.includes(v.id)
@@ -243,11 +242,7 @@ export function Browse({
                   <article key={g.collection}>
                     <button className="product" onClick={() => choose(target)}>
                       <span className="visual">
-                        {mode === 'cabinet' ? (
-                          <Thumbnail mode={mode} index={index} />
-                        ) : (
-                          <img alt="" src={image(scenes[mode][index])} />
-                        )}
+                        <img alt="" src={plate(target.id, mode)} />
                       </span>
                       <strong>
                         {g.collection} <ArrowUpRight size={18} />

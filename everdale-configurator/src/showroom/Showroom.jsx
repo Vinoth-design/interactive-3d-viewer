@@ -1,3 +1,4 @@
+import StudioFilm from './StudioFilm';
 import React, { useEffect, useState } from 'react';
 import { slides, image, styles, packages, models } from './design';
 import { collectionsFor } from './catalog';
@@ -22,6 +23,17 @@ function Hero() {
     const timer = setTimeout(() => select((slide + 1) % 4), 7500);
     return () => clearTimeout(timer);
   }, [slide, paused]);
+  useEffect(() => {
+    function arrows(e) {
+      if (document.querySelector('dialog[open]')) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        pause(true);
+        select((n) => (n + (e.key === 'ArrowRight' ? 1 : 3)) % 4);
+      }
+    }
+    window.addEventListener('keydown', arrows);
+    return () => window.removeEventListener('keydown', arrows);
+  }, []);
   function jump(i) {
     pause(true);
     select((i + 4) % 4);
@@ -35,12 +47,17 @@ function Hero() {
         '--tone': ['48 36 25', '51 38 26', '23 30 43', '53 45 36'][slide],
       }}
     >
-      <img
-        className="cover"
-        src={image(slides[slide][0])}
-        alt=""
-        fetchPriority="high"
-      />
+      {slides.map(([id], i) => (
+        <img
+          key={id}
+          className="cover heroSlide"
+          aria-hidden="true"
+          data-active={slide === i}
+          src={image(id)}
+          alt=""
+          fetchPriority={slide === i ? 'high' : 'low'}
+        />
+      ))}
       <header>
         <Brand />
         <a href="/showroom/style">
@@ -65,6 +82,7 @@ function Hero() {
             Explore all styles
           </a>
         </div>
+        <StudioFilm onOpen={() => pause(true)} />
       </div>
       <footer aria-label="Slideshow controls">
         <span aria-live={paused ? 'polite' : 'off'}>0{slide + 1} / 04</span>
@@ -102,7 +120,7 @@ function Hero() {
   );
 }
 
-function ChoiceCard({ item, index, active, onSelect, isStyle }) {
+function ChoiceCard({ item, active, onSelect }) {
   const [title, copy, , file, x] = item;
   return (
     <button
@@ -112,13 +130,7 @@ function ChoiceCard({ item, index, active, onSelect, isStyle }) {
       aria-pressed={active}
     >
       <span className="photo">
-        <img
-          alt=""
-          src={image(isStyle ? file : 'db0c8e778f9322c7')}
-          style={{
-            left: (isStyle ? x : [-0.3, -101.01, -201.71][index]) + '%',
-          }}
-        />
+        <img src={image(file)} alt="" style={{ left: x + '%' }} />
       </span>
       <span className="caption">
         <strong>{title}</strong>
@@ -139,11 +151,14 @@ function Wizard({ isStyle, query }) {
   );
   const style = styles[initial];
   const mode = packages[choice]?.[2];
+  function featured(mode) {
+    const groups = collectionsFor(models, mode);
+    return (groups.find((g) => g.collection === style?.[2]) || groups[0])
+      .variants[0];
+  }
   function destination() {
     if (isStyle) return '/showroom/package?style=' + styles[choice][2];
-    const groups = collectionsFor(models, mode);
-    const group = groups.find((g) => g.collection === style?.[2]) || groups[0];
-    return '/showroom/view?mode=' + mode + '&model=' + group.variants[0].id;
+    return '/showroom/view?mode=' + mode + '&model=' + featured(mode).id;
   }
   return (
     <section className={'wizard ' + (isStyle ? 'styles' : 'packages')}>
@@ -190,10 +205,8 @@ function Wizard({ isStyle, query }) {
           <ChoiceCard
             key={item[0]}
             item={item}
-            index={i}
             active={choice === i}
             onSelect={() => choose(i)}
-            isStyle={isStyle}
           />
         ))}
       </div>

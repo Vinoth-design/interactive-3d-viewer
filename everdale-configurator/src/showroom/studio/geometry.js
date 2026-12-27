@@ -24,6 +24,7 @@ export function geometryReader(loader, signal) {
     return cache.get(file);
   }
   return async (file) => {
+    if (file.includes('-fallback-')) return loader.loadAsync(url(file));
     const record = geometry.records[file];
     if (!record) throw Error('Unknown model ' + file);
     const data = new Uint8Array(record.size);

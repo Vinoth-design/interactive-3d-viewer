@@ -1,3 +1,13 @@
+import { easeAt, duration, resolution } from './director.js';
+import { lightRoom, affordableLight } from './lighting.js';
+import { framing, capturePose, facingFront } from './camera.js';
+import { encloseRoom, backdrops } from './gallery.js';
+import { loadSet, captureSet } from './atelier.js';
+import { createShop } from './shop.js';
+import { aislePose, spacing } from './aisle.js';
+import { surfaces } from '../design';
+import { schema } from './options.js';
+import { wire } from './product.js';
 import { alignClips } from './motion.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -190,115 +200,68 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     toggle = el('toggle'),
     stage = el('stage');
 
-  const schema = {
-    set: [
-      'Purchase',
-      ['Complete setup', 280],
-      ['Cabinet + top', 165],
-      ['Cabinet only', 0],
-    ],
-    finish: [
-      'Cabinet finish',
-      ['Natural oak', 0],
-      ['Walnut tone', 45],
-      ['Warm white', 0],
-      ['Sage grey', 25],
-      ['Navy', 25],
-      ['Graphite', 25],
-      ['Original lacquer', 0],
-    ],
-    pull: [
-      'Drawer pulls',
-      ['Original', 0],
-      ['Bar 128 mm', 36],
-      ['Arch 96 mm', 30],
-      ['Edge pull', 48],
-      ['Square pull', 42],
-    ],
-    knob: [
-      'Door knobs',
-      ['Original', 0],
-      ['Round 32 mm', 8],
-      ['Square 30 mm', 12],
-      ['Mushroom', 10],
-    ],
-    metal: [
-      'Hardware finish',
-      ['Champagne bronze', 0],
-      ['Matte black', 10],
-      ['Chrome', 0],
-      ['Brushed nickel', 8],
-      ['Antique brass', 16],
-    ],
-    storage: [
-      'Storage',
-      ['Standard', 0],
-      ['Maple 3 sections', 55],
-      ['Maple 6 sections', 79],
-    ],
-    topType: [
-      'Top design',
-      ['Round vessel', 0],
-      ['Integrated oval', 35],
-      ['Rectangular undermount', 90],
-    ],
-    stone: [
-      'Top finish',
-      ['Ivory stone', 0],
-      ['Carrara look', 60],
-      ['Graphite', 45],
-      ['Bright white', 30],
-      ['Calacatta look', 95],
-    ],
-    splash: ['Backsplash', ['None', 0], ['Matching stone', 35]],
-    bowl: ['Bowl', ['White', 0], ['Matt black', 40]],
-    faucet: [
-      'Faucet',
-      ['Single hole', 0],
-      ['4 in centreset', 42],
-      ['8 in widespread', 85],
-    ],
-    tap: [
-      'Tap finish',
-      ['Champagne bronze', 0],
-      ['Matte black', 15],
-      ['Chrome', 0],
-      ['Brushed nickel', 12],
-      ['Antique brass', 20],
-    ],
-    mirror: [
-      'Mirror',
-      ['Original', 0],
-      ['Round', 25],
-      ['Rectangle', 30],
-      ['Arch', 45],
-      ['Pill', 45],
-    ],
-    frameFinish: [
-      'Frame finish',
-      ['Champagne bronze', 0],
-      ['Matte black', 12],
-      ['Chrome', 0],
-      ['Brushed nickel', 10],
-      ['Antique brass', 18],
-    ],
-    interior: [
-      'Under-sink storage',
-      ['Open cabinet', 0],
-      ['Split shelf · low', 39],
-      ['Split shelf · high', 39],
-      ['U-shaped pull-out', 99],
-    ],
-  };
+  const pins = Array.from(
+    host.closest('.continuous')?.querySelectorAll('button.spot[data-sign]') ||
+      [],
+  );
+  const pinned = new T.Vector3();
+  function updatePins() {
+    if (!shop || !pins.length) return;
+    cam.updateMatrixWorld();
+    const w = stage.clientWidth,
+      h = stage.clientHeight;
+    const rightEdge = w <= 850 ? w - 23 : w - Math.max(255, w * 0.235) - 34;
+    for (const button of pins) {
+      const station = shop.active + Number(button.dataset.sign);
+      const show =
+        browsing() &&
+        station >= shop.layout.start &&
+        station < shop.layout.start + shop.layout.count;
+      if (show) {
+        pinned
+          .set(
+            station * spacing,
+            initialMode === 'cabinet' ? 1.08 : 1.28,
+            -0.24,
+          )
+          .add(shop.hall.position)
+          .project(cam);
+        const x = (pinned.x * 0.5 + 0.5) * w,
+          y = (0.5 - pinned.y * 0.5) * h;
+        if (
+          x > 24 &&
+          x < rightEdge &&
+          y > 95 &&
+          y < h * 0.79 &&
+          Math.abs(pinned.z) < 1
+        ) {
+          button.style.visibility = 'visible';
+          button.style.transform =
+            'translate3d(' + (x - 18) + 'px,' + (y - 18) + 'px,0)';
+          continue;
+        }
+      }
+      button.style.visibility = 'hidden';
+    }
+  }
   const params = new URLSearchParams();
   const entries = dataset.demo;
-  let pending = '';
+  let pending = host.dataset.design;
+  const product = wire(host, initialMode, lifetime);
   let controlLife = new AbortController();
 
-  const rows = dataset.rows;
+  let rows = dataset.rows.filter(
+    (r) =>
+      r.collection === dataset.rows.find((x) => x.id === initialId).collection,
+  );
+  // Keep a single WebGL surface through every interaction.
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(32, 1, 0.01, 50),
-    renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+    renderer = new T.WebGLRenderer({
+      antialias: false,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
   stage.append(renderer.domElement);
   const software = /swiftshader|llvmpipe|software/i.test(
     renderer
@@ -308,12 +271,34 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
           ?.UNMASKED_RENDERER_WEBGL || renderer.getContext().RENDERER,
       ),
   );
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.45));
-  const room = new RoomEnvironment(),
-    pm = new T.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(room).texture;
-  room.dispose();
-  pm.dispose();
+  const retail =
+    initialMode !== 'complete' && !host.hasAttribute('data-studio-take');
+  let shop,
+    departure = null;
+  const buildShop = retail
+    ? createShop(initialMode, lifetime, software).then((value) => {
+        if (lifetime.aborted) {
+          value?.dispose();
+          return null;
+        }
+        shop = value;
+        return value;
+      })
+    : Promise.resolve(null);
+  host.dataset.renderer = software ? 'portable' : 'gpu';
+  renderer.setPixelRatio(1);
+  // Generate a neutral environment only if the real HDR cannot be read.
+  let neutral;
+  function fallbackLight() {
+    if (!neutral) {
+      const room = new RoomEnvironment(),
+        pm = new T.PMREMGenerator(renderer);
+      neutral = pm.fromScene(room);
+      room.dispose();
+      pm.dispose();
+    }
+    return neutral.texture;
+  }
   const controls = new OrbitControls(cam, renderer.domElement);
   controls.enablePan = false;
   controls.addEventListener('start', () => (moving = true));
@@ -321,7 +306,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     moving = false;
     render();
   });
-  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.maxPolarAngle = Math.PI / 2;
   class LightAverage extends Pass {
     constructor() {
       super();
@@ -366,23 +351,61 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     refine = 0,
     delay = 0,
     shadowTime = 0,
+    lastSubmission = 0,
     moving = false,
     inMotion = false;
   const enhanced =
     !software &&
     renderer.extensions.has('EXT_color_buffer_float') &&
     renderer.capabilities.isWebGL2;
-  let composer = null;
+  let composer = null,
+    atlas = null;
   const narrow = () => stage.clientWidth < 760;
-  const density = () =>
-    software
-      ? 0.75
-      : Math.min(
-          narrow() ? 1.65 : 1.32,
-          Math.sqrt(
-            2100000 / Math.max(1, stage.clientWidth * stage.clientHeight),
-          ),
-        );
+  const gl = renderer.getContext();
+  let constrained = software || narrow(),
+    fence = null,
+    dirtyShadow = true,
+    inFrame = false;
+  let appearance = null,
+    pickTimer = 0,
+    selection = initialId;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const density = (active = false) =>
+    resolution({
+      baked: !!atlas,
+      pixels: stage.clientWidth * stage.clientHeight,
+      software,
+      narrow: narrow(),
+      active,
+      constrained,
+    });
+  // Change only the visual layer. Controls, focus and WebGL remain live.
+  function dissolve(callback) {
+    if (
+      !document.startViewTransition ||
+      reduceMotion.matches ||
+      moving ||
+      software ||
+      !stage.isConnected
+    )
+      return callback();
+    appearance?.skipTransition();
+    const owner = serial;
+    const tx = document.startViewTransition(() => {
+      if (owner !== serial || lifetime.aborted) return;
+      callback();
+      if (draw) {
+        cancelAnimationFrame(draw);
+        draw = 0;
+        paint();
+      }
+    });
+    appearance = tx;
+    tx.ready.catch(() => {});
+    tx.finished.finally(() => {
+      if (appearance === tx) appearance = null;
+    });
+  }
   if (enhanced) {
     composer = new EffectComposer(renderer);
     composer.setPixelRatio(density());
@@ -399,32 +422,103 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     composer.addPass(new LightAverage());
     composer.addPass(new OutputPass());
   }
+  // Coalesce state changes, camera events and layout passes into one draw per frame.
+  let draw = 0;
   const render = () => {
-    if (lifetime.aborted) return;
+    if (
+      draw ||
+      inFrame ||
+      lifetime.aborted ||
+      host.dataset.photo === 'true' ||
+      host.dataset.ready !== 'true'
+    )
+      return;
+    draw = requestAnimationFrame(() => {
+      draw = 0;
+      paint();
+    });
+  };
+  let framingState;
+  function lens(x = 0, y = 0) {
+    const w = stage.clientWidth,
+      h = stage.clientHeight;
+    cam.setViewOffset(
+      w,
+      h,
+      (0.5 - framingState.cx) * w + x,
+      (0.5 - framingState.cy) * h + y,
+      w,
+      h,
+    );
+  }
+
+  const paint = (scheduled = false) => {
+    if (lifetime.aborted || host.dataset.photo === 'true') return;
+    if (software && dirtyShadow) affordableLight(scene);
     clearTimeout(delay);
     cancelAnimationFrame(refine);
-    const now = performance.now();
-    renderer.shadowMap.autoUpdate =
-      !moving || now - shadowTime > (narrow() ? 75 : 45);
-    if (renderer.shadowMap.autoUpdate) shadowTime = now;
+    // Poll without waiting. Superseded poses never pile up in a slow GPU queue.
+    if (fence) {
+      const result = gl.clientWaitSync(fence, 0, 0);
+      if (
+        result === gl.TIMEOUT_EXPIRED &&
+        moving &&
+        performance.now() - lastSubmission < (software ? 63 : 40)
+      ) {
+        constrained = true;
+        if (!scheduled) render();
+        return;
+      }
+      gl.deleteSync(fence);
+      fence = null;
+    }
+    renderer.shadowMap.autoUpdate = false;
+    if (
+      dirtyShadow &&
+      (!moving ||
+        performance.now() - shadowTime > (software ? 108 : narrow() ? 60 : 34))
+    ) {
+      shadowTime = performance.now();
+      renderer.shadowMap.needsUpdate = true;
+      dirtyShadow = false;
+    }
     if (inMotion !== moving) {
       inMotion = moving;
-      renderer.setPixelRatio(moving ? 0.68 : density());
+      const ratio = density(moving);
+      if (Math.abs(renderer.getPixelRatio() - ratio) > 0.02)
+        renderer.setPixelRatio(ratio);
     }
     sample = 0;
     if (
       moving ||
+      atlas ||
       !composer ||
       !stage.clientWidth ||
       !stage.clientHeight ||
       !current?.userData.rig
     ) {
-      renderer.render(scene, cam);
+      shop?.faceCamera(cam);
+      updatePins();
+      const staticLight = atlas?.before(controls.getAzimuthalAngle());
+      const shadows = renderer.shadowMap.enabled;
+      if (staticLight) renderer.shadowMap.enabled = false;
+      try {
+        renderer.render(scene, cam);
+      } finally {
+        renderer.shadowMap.enabled = shadows;
+        atlas?.after();
+      }
+      if (moving) {
+        lastSubmission = performance.now();
+        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+      }
+      stage.dataset.quality = moving ? 'interactive' : 'settled';
       return;
     }
     const key = current.userData.rig.userData.key;
     const base = key.position.clone();
-    const count = narrow() ? 8 : 16;
+    const count = narrow() || constrained ? 4 : 8;
     const step = () => {
       const angle = sample * 2.39996323,
         spread = 0.46 * Math.sqrt(sample / count);
@@ -437,28 +531,27 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
             spread * 0.45 * Math.cos(angle),
           ),
         );
-      const w = stage.clientWidth,
-        h = stage.clientHeight;
-      cam.setViewOffset(
-        w,
-        h,
+      lens(
         ((sample * 0.754877666) % 1) - 0.5,
         ((sample * 0.569840291) % 1) - 0.5,
-        w,
-        h,
       );
+      renderer.shadowMap.needsUpdate = true;
       composer.render();
-      cam.clearViewOffset();
+      lens();
       key.position.copy(base);
       if (++sample < count) refine = requestAnimationFrame(step);
-      else stage.dataset.quality = 'settled';
+      else {
+        // Restore the true key, never reuse a jittered shadow on the next drag.
+        dirtyShadow = true;
+        stage.dataset.quality = 'settled';
+      }
     };
     stage.dataset.quality = 'refining';
     composer.render();
     sample = 1;
     delay = setTimeout(() => {
       refine = requestAnimationFrame(step);
-    }, 190);
+    }, 320);
   };
   const still = document.createElement('button'),
     dialog = document.createElement('dialog');
@@ -503,36 +596,64 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     serial = 0,
     frame,
     radius;
+  let previousPose = null;
+  const browsing = () => host.dataset.details !== 'true';
+  const selectedMode = () => (bathMode ? initialMode : 'cabinet');
   function fit() {
     stopFlight();
-    controls.minPolarAngle = bathMode ? 0.95 : 0;
+    controls.minPolarAngle = bathMode || initialMode === 'cabinet' ? 0.95 : 0;
     const w = stage.clientWidth,
       h = stage.clientHeight;
-    if (radius) controls.target.set(0, bathMode ? 0.54 : 0, 0);
     if (!w || !h) return;
-    renderer.setPixelRatio(density());
-    renderer.setSize(w, h);
-    cam.aspect = w / h;
-    cam.updateProjectionMatrix();
+
+    const panelWidth = host.querySelector('.workbench').clientWidth;
+    framingState = framing(w, h, rowWidth, selectedMode(), w - panelWidth - 18);
+    if (retail && bathMode && shop?.layout) {
+      const wide = aislePose(w, h, framingState, shop.layout);
+      framingState.azimuth = wide.azimuth;
+      framingState.polar = wide.polar;
+      framingState.radius = Math.max(
+        framingState.radius,
+        Math.min(wide.radius, w < h ? 10.9 : 5.75),
+      );
+      framingState.target = wide.target;
+      if (w >= 980) framingState.cx = wide.cx;
+    }
+    const ratio = density();
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    if (
+      renderer.domElement.width !== Math.floor(w * ratio) ||
+      renderer.domElement.height !== Math.floor(h * ratio)
+    )
+      renderer.setSize(w, h);
+    dirtyShadow = true;
+    inMotion = false;
+    lens();
     composer?.setPixelRatio(density());
     composer?.setSize(w, h);
     if (radius) {
-      const dist = (homeDistance = bathMode
-        ? Math.max(4.85, (rowWidth + 0.32) / (0.54 * cam.aspect))
-        : (radius * 1.08) /
-          Math.sin(Math.min(0.279, Math.atan(0.287 * cam.aspect))));
-      cam.position
-        .set(0.26, 0.19, 1)
-        .normalize()
-        .multiplyScalar(dist)
-        .add(controls.target);
+      moving = false;
+      controls.target.set(0, framingState.target, 0);
+      const overview = browsing();
+      homeDistance = framingState.radius;
       controls.minDistance = bathMode ? 1.25 : radius * 1.2;
-      controls.maxDistance = dist * 2;
+      controls.maxDistance = homeDistance * 2;
+      cam.position
+        .setFromSphericalCoords(
+          homeDistance,
+          overview ? framingState.polar : Math.PI / 2,
+          overview ? framingState.azimuth : 0,
+        )
+        .add(controls.target);
+      stage.dataset.camera = overview ? 'showroom' : 'front';
       controls.update();
     }
     render();
   }
-  const observer = new ResizeObserver(fit);
+  const observer = new ResizeObserver(() => {
+    previousPose = null;
+    fit();
+  });
   observer.observe(stage);
   lifetime.addEventListener(
     'abort',
@@ -540,6 +661,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       serial++;
       controlLife.abort();
       observer.disconnect();
+      cancelAnimationFrame(draw);
       clearTimeout(delay);
       cancelAnimationFrame(frame);
       cancelAnimationFrame(refine);
@@ -547,7 +669,16 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       controls.dispose();
       composer?.passes.forEach((p) => p.dispose?.());
       composer?.dispose();
-      scene.environment?.dispose();
+      neutral?.dispose();
+      if (scene.environment !== neutral?.texture) scene.environment?.dispose();
+      fence && gl.deleteSync(fence);
+      clearTimeout(pickTimer);
+      appearance?.skipTransition?.();
+      if (current?.userData.rig) {
+        current.userData.rig.traverse((o) => o.shadow?.dispose());
+        release(current.userData.rig);
+      }
+      shop?.dispose();
       grain.dispose();
       if (current) release(current);
       renderer.dispose();
@@ -616,6 +747,12 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
   const embedded = false;
   el('choose').hidden = embedded;
   async function show(row) {
+    let styleSelect, dressing;
+    if (retail && browsing() && shop?.layout && host.dataset.ready === 'true') {
+      departure = capturePose(controls);
+      departure.cx = framingState.cx;
+    }
+    if (shop) shop.hall.visible = false;
     el('tools36').inert = true;
     el('bar').inert = true;
     controlLife.abort();
@@ -634,15 +771,29 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       const photo = dialog.querySelector('img');
       const label = row.collection + ' ' + row.width_in + '″';
       photo.alt = label + ' in the original room';
-      photo.src = url(row.id + '-studio.jpg');
-      dialog.querySelector('span').textContent = label + ' · Original room';
+      photo.src = url(row.id + '-' + initialMode + '-60.webp');
+      dialog.querySelector('span').textContent = label + ' · Front view';
       dialog.showModal();
     };
     const optionsPromise = Promise.resolve([]);
     host.dataset.ready = 'false';
+    host.dispatchEvent(new Event('room-busy'));
+    clearTimeout(delay);
+    cancelAnimationFrame(refine);
+    cancelAnimationFrame(draw);
+    draw = 0;
     el('panel36').hidden = true;
     find('checkout').disabled = true;
     const request = ++serial;
+    selection = row.id;
+    host.dataset.model = row.id;
+    appearance?.skipTransition();
+    if (current) host.dataset.switching = 'true';
+    controls.enabled = false;
+    if (fence) {
+      gl.deleteSync(fence);
+      fence = null;
+    }
     const layout = layouts[row.id];
     rowWidth = layout.top_mm / 1000;
     cancelAnimationFrame(frame);
@@ -658,6 +809,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     find('styleChoice')?.remove();
     find('bathSwitch')?.remove();
     if (current) {
+      previousPose = null;
       if (current.userData.rig) {
         const rig = current.userData.rig;
         rig.traverse((o) => o.shadow?.dispose());
@@ -678,10 +830,42 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       render();
     }
     const a = row.assets;
-    hdr ??= new RGBELoader().loadAsync(url('studio.hdr')).catch(() => null);
+    hdr ??= software
+      ? Promise.resolve(null)
+      : new RGBELoader().loadAsync(url('studio.hdr')).catch(() => null);
     // Preserve full detail for small cabinets. Only load one geometry tier at a time.
-    const light = a.mobile && narrow() && params.get('quality') !== 'full';
-    const choices = [light && a.mobile, a.primary, false].filter(Boolean);
+    const light =
+      a.mobile && (narrow() || software) && params.get('quality') !== 'full';
+    const choices = [light && a.mobile, a.primary, a.fallback].filter(Boolean);
+    const session = controlLife.signal;
+    const dressingTask = loadSet(row.id, initialMode, session)
+      .then((set) => {
+        if (session.aborted) {
+          set.dispose();
+          release(set.group);
+          return null;
+        }
+        session.addEventListener(
+          'abort',
+          () => {
+            if (!dressing) {
+              set.dispose();
+              release(set.group);
+            }
+          },
+          { once: true },
+        );
+        return set;
+      })
+      .catch((error) => {
+        if (!session.aborted)
+          console.warn('Using real-time light for this room', error);
+        return null;
+      });
+    const environment = Promise.all([layout.room, layout.top].map(load37)).then(
+      (parts) => ({ parts }),
+      (error) => ({ error }),
+    );
     let gltf;
     for (const asset of choices) {
       try {
@@ -713,7 +897,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
 
     if (layouts[row.id]) {
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = T.PCFShadowMap;
+      renderer.shadowMap.type = software ? T.PCFSoftShadowMap : T.PCFShadowMap;
       renderer.toneMapping = T.AgXToneMapping;
       renderer.toneMappingExposure = 1.18;
       scene.environmentIntensity = 0.65;
@@ -770,7 +954,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       const key = (rig.userData.key = new T.DirectionalLight(0xffebd6, 2.2));
       key.position.set(-3.1, 3.15, 2.85);
       key.castShadow = true;
-      const pixels = software ? 512 : narrow() ? 1024 : 2048;
+      const pixels = software ? 768 : narrow() ? 1024 : 2048;
       key.shadow.mapSize.set(pixels, pixels);
       Object.assign(key.shadow.camera, {
         left: -1.45,
@@ -841,9 +1025,9 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       el('bar').insertBefore(switcher, el('focusView'));
       switcher.style.cssText = '';
       try {
-        const [background, top] = await Promise.all(
-          [layout.room, layout.top].map(load37),
-        );
+        const loaded = await environment;
+        if (loaded.error) throw loaded.error;
+        const [background, top] = loaded.parts;
         const env = { scene: new T.Group() };
         env.scene.add(background.scene, top.scene);
         if (request !== serial) {
@@ -870,9 +1054,27 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
           }
         });
 
+        const [set, backdrop] = await Promise.all([
+          dressingTask,
+          initialMode === 'combo' && !retail ? backdrops() : null,
+          buildShop,
+        ]);
+        if (request !== serial) {
+          if (backdrop) release(backdrop.group);
+          return;
+        }
+        dressing = set;
+        if (dressing) bath.add(dressing.group);
+        if (backdrop) bath.add(backdrop.group);
+        if (retail) {
+          background.scene.visible = false;
+          if (dressing) dressing.group.visible = false;
+        } else encloseRoom(bath);
+        lightRoom(bath, rowWidth, roomFloor.position.y);
         const strips = [];
         bath.traverse((o) => {
-          if (o.isMesh && o.material.name.startsWith('Celadon')) strips.push(o);
+          if (!retail && o.isMesh && o.material.name.startsWith('Celadon'))
+            strips.push(o);
         });
         for (const panel of strips)
           for (const dir of [-1, 1]) {
@@ -918,21 +1120,25 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
           Stafford: 0,
           Craye: 3,
         };
-        const styleSelect = document.createElement('select');
+        styleSelect = document.createElement('select');
         styleSelect.id = 'styleChoice';
         styleSelect.setAttribute('aria-label', 'Bathroom style');
 
-        styles.push(rooms[row.collection]);
+        if (initialMode === 'combo')
+          styles.splice(0, styles.length, ...surfaces, rooms[row.collection]);
+        else styles.push(rooms[row.collection]);
         styles.forEach((n, i) => styleSelect.add(new Option(n, i)));
         find('moods').append(styleSelect);
 
         function tint(i) {
+          if (shop && host.dataset.ready === 'true') shop.setMood(i);
+          if (backdrop) backdrop.setSurface(i);
           const natural = i === 4;
           if (natural)
             i = row.collection === 'Craye' ? 0 : preferred[row.collection];
           const [tile, wall, floor, stone, metal, exp, env] = palette[i];
-          renderer.toneMappingExposure = exp * 1.07;
-          scene.environmentIntensity = env * 0.79;
+          renderer.toneMappingExposure = exp * (software ? 0.99 : 1.02);
+          scene.environmentIntensity = env * 0.58;
           key.color.setHex([0xfff2db, 0xffddb6, 0xfffaf4, 0xe3efff][i]);
           key.intensity = [3.15, 2.95, 3.22, 1.86][i];
           fill.intensity = i === 3 ? 0.27 : 0.41;
@@ -969,10 +1175,12 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
             const accessory = /ENV_(Vase|Tray|Soap)/.test(
               o.name + ' ' + o.parent.name,
             );
-            if (accessory) o.visible = natural || i !== 0;
+            if (accessory)
+              o.visible = initialMode !== 'cabinet' && (natural || i !== 0);
             if (n.startsWith('Silver mirror')) {
-              m.roughness = 0.11;
-              m.envMapIntensity = 0.6;
+              m.roughness = 0.085;
+              m.metalness = 0.94;
+              m.envMapIntensity = 0.88;
               m.onBeforeCompile = (shader) => {
                 shader.fragmentShader = shader.fragmentShader.replace(
                   '#include <emissivemap_fragment>',
@@ -983,7 +1191,8 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
                     'vec2 uvRoom=ray.xy/max(.03,abs(ray.z));',
                     'float pane=1.-smoothstep(.078,.094,abs(mod(uvRoom.x+.1,.2)-.1));',
                     'float lightMask=(1.-smoothstep(.33,.37,abs(uvRoom.x+.29)))*(1.-smoothstep(.35,.38,abs(uvRoom.y+.06)));',
-                    'totalEmissiveRadiance*=.74+lightMask*(.48+pane*.75);',
+                    'float falloff=smoothstep(-.45,.36,uvRoom.y);',
+                    'totalEmissiveRadiance*=.055+.12*falloff+lightMask*(.095+pane*.22);',
                   ].join(String.fromCharCode(10)),
                 );
               };
@@ -992,22 +1201,49 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
           });
           render();
         }
-        styleSelect.value = '4';
-        styleSelect.onchange = () => tint(Number(styleSelect.value));
+        styleSelect.value = host.dataset.mood || '4';
+        styleSelect.onchange = () => {
+          host.dataset.mood = styleSelect.value;
+          dirtyShadow = true;
+          const mood = Number(styleSelect.value);
+          if (host.dataset.ready === 'true' && selection === size.value)
+            dissolve(() => {
+              dirtyShadow = true;
+              tint(mood);
+            });
+          else tint(mood);
+          host.dispatchEvent(new Event('room-style'));
+          product.sync();
+        };
         tint(Number(styleSelect.value));
 
         function mode(on) {
           find('moods').hidden = !on;
+          find('environment').hidden = !on;
           el('bathOptions').hidden = el('set').selectedIndex !== 0;
           bathMode = on;
           bath.visible = on;
+          if (shop && host.dataset.ready === 'true') shop.hall.visible = on;
           roomFloor.visible = !on;
+          for (const o of rig.children)
+            if (o.isMesh && o.material?.transparent)
+              o.visible = !on || !dressing;
           bulbs.forEach((l) => (l.visible = on));
           controls.target.set(0, on ? 0.54 : 0, 0);
-          controls.minAzimuthAngle = on ? -0.99 : -Infinity;
-          controls.maxAzimuthAngle = on ? 0.99 : Infinity;
+          controls.minAzimuthAngle =
+            on || initialMode === 'cabinet' ? -0.99 : -Infinity;
+          controls.maxAzimuthAngle =
+            on || initialMode === 'cabinet' ? 0.99 : Infinity;
           controls.minPolarAngle = on ? 0.95 : 0;
-          switcher.textContent = on ? 'Isolate cabinet' : 'Bathroom view';
+          if (retail && on) {
+            controls.minAzimuthAngle = -1.23;
+            controls.maxAzimuthAngle = 1.23;
+          }
+          switcher.textContent = on
+            ? 'Isolate cabinet'
+            : retail
+              ? 'Store view'
+              : 'Bathroom view';
           fit();
         }
         const tex = await hdr;
@@ -1015,13 +1251,19 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         if (tex) {
           tex.mapping = T.EquirectangularReflectionMapping;
           scene.environment = tex;
-        }
+        } else if (software) {
+          scene.environment = null;
+          const sky = new T.HemisphereLight(0xfff7eb, 0xc9b6a0, 1.36);
+          rig.add(sky);
+          fill.intensity = 0.58;
+          key.intensity *= 1.14;
+        } else scene.environment = fallbackLight();
         switcher.disabled = false;
         switcher.onclick = () => mode(!bathMode);
         mode(true);
       } catch (e) {
         if (request !== serial) return;
-        throw Error('Room assets unavailable. Try again.');
+        throw new Error('Room assets unavailable. Try again.', { cause: e });
       }
     }
 
@@ -1047,10 +1289,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     ))
       s.selectedIndex = 0;
     for (const id of ['metal', 'tap', 'frameFinish']) el(id).replaceChildren();
-    const cabinetOnly = ['Stafford', 'Hampton'].includes(row.collection);
-    for (const option of Array.from(el('set').options))
-      option.disabled = cabinetOnly && option.index !== 2;
-    el('set').selectedIndex = cabinetOnly ? 2 : modeIndexForLoad;
+    el('set').selectedIndex = modeIndexForLoad;
     el('custom').value = '';
     el('feedback').textContent = '';
     el('pull').parentElement.hidden = !hasDrawers;
@@ -1103,7 +1342,8 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       bowls = [],
       frames = [];
     const original = new Map();
-    let pick = native,
+    let blend = null,
+      pick = native,
       custom = null,
       detail = false;
     scene.updateMatrixWorld(true);
@@ -1948,16 +2188,22 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       };
       el('result').textContent = '';
       el('shared').hidden = true;
-      find('checkout').disabled = !!issues.length || !stock;
+      find('checkout').disabled =
+        !!issues.length || (!stock && host.dataset.special !== 'true');
       find('packageName').textContent = [
         'Complete vanity setup',
         'Vanity combo',
         'Cabinet only',
       ][getIndex('set')];
       report(row.id, getIndex('set'));
+      product.update(row, encode(), issues.length > 0, stock);
     }
     function encode() {
-      return ['V35', row.id, ...keys.map(getIndex)].join('.');
+      return [
+        'V35',
+        row.id,
+        ...keys.map((k) => (active(k) ? getIndex(k) : 0)),
+      ].join('.');
     }
     function decode(text) {
       const code = text.trim().split('#').at(-1);
@@ -1975,17 +2221,13 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     }
     function restore(code) {
       const saved = decode(code);
-      if (!saved) {
-        el('result').textContent = 'Enter a valid V35 design code.';
-        return;
-      }
       if (
-        saved.values[0] !== 2 &&
-        ['Hampton', 'Stafford'].includes(
-          rows.find((r) => r.id === saved.id).collection,
-        )
+        !saved ||
+        saved.values[0] !== modeIndexForLoad ||
+        (saved.values[1] === 6 && !painted)
       ) {
-        el('result').textContent = 'This model is available as Cabinet Only.';
+        el('result').textContent =
+          'Use a valid code for this collection and package.';
         return;
       }
       if (saved.id !== row.id) {
@@ -1999,10 +2241,11 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         populate(rows.find((r) => r.id === saved.id).width_in);
         return;
       }
+      if (saved.values.slice(2).some(Boolean)) product.channel(true);
       keys.forEach((k, j) => assign(k, saved.values[j]));
       validateChoices();
       apply();
-      if (!bathMode && getIndex('set') !== 2) el('bathSwitch').click();
+      if (!bathMode) el('bathSwitch').click();
       if (opened) toggle.click();
       fit();
       el('result').textContent = keys.every(
@@ -2016,7 +2259,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         const list = k === 'finish' ? el('sw').children : el(k).options;
         Array.from(list).forEach((o, i) => {
           const r = record(k, i);
-          o.disabled = !r.enabled || (k === 'set' && cabinetOnly && i !== 2);
+          o.disabled = !r.enabled;
           if (k === 'finish') {
             o.title = paints[i][0] + ' · ' + money(r.price);
             o.style.opacity = r.enabled ? 1 : 0.3;
@@ -2031,7 +2274,14 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       validateChoices();
       el('saveDesign').onclick = () => {
         try {
-          localStorage.setItem('vanity35:' + row.id, encode());
+          localStorage.setItem(
+            product.key,
+            JSON.stringify({
+              code: encode(),
+              special: host.dataset.special === 'true',
+              mood: host.dataset.mood,
+            }),
+          );
           el('result').textContent = 'Saved on this device for ' + title + '.';
         } catch {
           el('result').textContent =
@@ -2040,24 +2290,34 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       };
       el('loadDesign').onclick = () => {
         try {
-          const value = localStorage.getItem('vanity35:' + row.id);
+          const stored = JSON.parse(
+            localStorage.getItem(product.key) || 'null',
+          );
+          if (stored) {
+            product.channel(stored.special);
+            styleSelect.value = stored.mood;
+            if (styleSelect.selectedIndex < 0) styleSelect.selectedIndex = 4;
+            styleSelect.onchange();
+          }
+          const value =
+            stored?.code || localStorage.getItem('vanity35:' + row.id);
           if (value) restore(value);
           else el('result').textContent = 'No saved design for this model yet.';
         } catch {
           el('result').textContent = 'Storage unavailable.';
         }
       };
-      el('restoreDesign').onclick = () => restore(el('code').value);
+      el('restoreDesign').onclick = () =>
+        restore(el('code').value.split('design=').pop().split('&')[0]);
       el('copyDesign').onclick = async () => {
         const code = encode();
-        const value = code;
+        const value = location.protocol === 'file:' ? code : product.link();
         el('shared').hidden = false;
         el('shared').value = value;
         el('shared').select();
         try {
           await navigator.clipboard.writeText(value);
-          el('result').textContent =
-            'Code copied. Paste it under Restore a shared design.';
+          el('result').textContent = 'Design copied.';
         } catch {
           el('result').textContent = 'Copy the selected text to share.';
         }
@@ -2066,15 +2326,12 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     function updateOptions() {
       validateChoices();
       const modeIndex = getIndex('set');
-      for (const option of Array.from(family.options))
-        option.disabled =
-          modeIndex !== 2 && ['Stafford', 'Hampton'].includes(option.value);
       el('camera36').querySelector('[value=top]').disabled = modeIndex === 2;
       el('topPanel').hidden = modeIndex === 2;
       host.querySelector('[data-shot=home]').textContent =
         modeIndex === 2 ? 'Full view' : 'Room view';
-      el('bathSwitch').hidden = modeIndex === 2;
-      if (modeIndex === 2 && bathMode) el('bathSwitch').click();
+      el('bathSwitch').hidden = false;
+
       el('fixtures').hidden = modeIndex !== 0;
       el('frameFinish').parentElement.hidden = modeIndex !== 0;
       el('bathOptions').hidden = modeIndex !== 0;
@@ -2083,6 +2340,8 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     configure();
 
     function apply() {
+      blend = null;
+      dirtyShadow = true;
       updateOptions();
       changeTop();
       for (const m of ext) {
@@ -2134,6 +2393,14 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       for (const o of originalScrews)
         o.visible = el('pull').selectedIndex === 0;
       adjustFittings();
+      if (initialMode === 'cabinet') {
+        slab.visible = vessel.visible = plug.visible = splash.visible = false;
+        for (const part of topVariants) part.visible = false;
+        for (const name of ['ENV_Vase', 'ENV_Tray', 'ENV_Soap']) {
+          const prop = room.getObjectByName(name);
+          if (prop) prop.visible = false;
+        }
+      }
       priceNow();
       render();
     }
@@ -2172,8 +2439,34 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       b.setAttribute('aria-label', name);
       b.style.background = color;
       b.onclick = () => {
+        if (pick === i) return;
+        const items = Array.from(ext, (material) => ({
+          material,
+          from: material.color.clone(),
+        }));
+        const paintedTransition = pick >= 2 && pick < 7 && i >= 2;
+        blend = null;
         pick = i;
-        apply();
+        if (paintedTransition && !reduceMotion.matches) {
+          apply();
+          for (const item of items) item.to = item.material.color.clone();
+          blend = { items, start: performance.now() };
+          tick36(blend.start);
+        } else {
+          // Apply the new options synchronously and dissolve only the paint.
+          apply();
+          if (
+            draw &&
+            !moving &&
+            document.startViewTransition &&
+            !software &&
+            !reduceMotion.matches
+          ) {
+            cancelAnimationFrame(draw);
+            draw = 0;
+            dissolve(render);
+          }
+        }
       };
       el('sw').append(b);
     });
@@ -2209,21 +2502,71 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     }
     const all = [...parts.values()],
       doors = all.filter((p) => p.key.startsWith('Door'));
+    const drawersByLevel = new Map(
+      all.filter((p) => !doors.includes(p)).map((p, i) => [p, 1 + (i % 3)]),
+    );
     const menu = el('camera36'),
       panel = el('panel36'),
       tray = { goal: 0, value: 0 };
     let flight = null,
       dragging = false;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const ease = (x) => x * x * (3 - 2 * x);
+    const reduce = reduceMotion;
+    const ease = (x) => easeAt('softClose', x);
+    // Hide only opaque internal hardware while fully closed. All parts are
+    // restored before hinge, drawer or storage motion starts.
+    const internals = [];
+    cabinet.traverse((o) => {
+      if (
+        o.isMesh &&
+        /^(Nickel|Damper|3670 GA|Polished steel|Web Inter)/.test(
+          o.material?.name,
+        )
+      )
+        internals.push(o);
+    });
+    const clipped = new Set();
+    function visibleParts(visible) {
+      for (const o of clipped) o.visible = true;
+      clipped.clear();
+      if (!visible && bathMode && initialMode !== 'cabinet')
+        for (const o of internals)
+          if (o.visible) {
+            clipped.add(o);
+            o.visible = false;
+          }
+    }
+    visibleParts(false);
+    el('bathSwitch').addEventListener(
+      'click',
+      () => visibleParts(!bathMode || movingParts),
+      { signal },
+    );
+    let movingParts = false;
+
     function tick36(now) {
       cancelAnimationFrame(frame);
       let busy = false;
-      function advance(p, ms) {
-        if (p.value === p.goal) return;
+      if (blend) {
         const t = reduce.matches
           ? 1
-          : T.MathUtils.clamp((now - p.begin) / ms, 0, 1);
+          : Math.min(1, Math.max(0, (now - blend.start) / 210));
+        for (const { material, from, to } of blend.items)
+          material.color.lerpColors(from, to, easeAt('reveal', t));
+        if (t >= 1) blend = null;
+        else busy = true;
+      }
+      let changed = false;
+      function advance(p, ms) {
+        if (p.value === p.goal) return;
+        changed = true;
+        const t = reduce.matches
+          ? 1
+          : T.MathUtils.clamp(
+              (now - p.begin) /
+                (ms * Math.max(0.27, Math.abs(p.goal - p.from))),
+              0,
+              1,
+            );
         p.value = t === 1 ? p.goal : T.MathUtils.lerp(p.from, p.goal, ease(t));
         if (t < 1) busy = true;
       }
@@ -2240,13 +2583,25 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         else tray.begin = now;
       }
       slide.position.z = tray.value * 0.304;
-      mixer.update(0);
+      if (changed) {
+        const active = all.some((p) => p.value > 0 || p.goal > 0);
+        if (active !== movingParts) {
+          movingParts = active;
+          visibleParts(active);
+        }
+        mixer.update(0);
+        dirtyShadow = true;
+      }
       if (flight) {
         const f = flight,
           t = reduce.matches
             ? 1
-            : T.MathUtils.clamp((now - f.begin) / 550, 0, 1),
-          v = ease(t);
+            : T.MathUtils.clamp((now - f.begin) / f.duration, 0, 1),
+          v = easeAt(f.curve, t);
+        if (f.pan) {
+          framingState.cx = T.MathUtils.lerp(f.pan.from, f.pan.to, v);
+          lens();
+        }
         controls.target.lerpVectors(f.start, f.end, v);
         cam.position
           .setFromSphericalCoords(
@@ -2255,11 +2610,22 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
             f.theta + f.delta * v,
           )
           .add(controls.target);
-        if (t === 1) flight = null;
-        else busy = true;
+        if (t === 1) {
+          flight = null;
+          stage.dataset.camera = f.name;
+        } else busy = true;
       }
       moving = busy || dragging;
-      if (!controls.update()) render();
+      // Update the actual pose before painting in this very same frame.
+      // A single RAF handles camera and all moving mechanical parts.
+      inFrame = true;
+      controls.update();
+      inFrame = false;
+      if (draw) {
+        cancelAnimationFrame(draw);
+        draw = 0;
+      }
+      if (host.dataset.ready === 'true') paint(busy);
       if (busy) frame = requestAnimationFrame(tick36);
     }
     function aim(p, goal) {
@@ -2272,7 +2638,15 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         el('extend').textContent = 'Extend tray';
       }
       for (const p of list) {
+        const changed = p.goal !== goal;
         aim(p, goal);
+        if (
+          changed &&
+          list.length > 2 &&
+          drawersByLevel.has(p) &&
+          !reduce.matches
+        )
+          p.begin += drawersByLevel.get(p) * 45;
         p.button.setAttribute('aria-pressed', String(!!goal));
       }
       opened = all.some((p) => p.goal);
@@ -2331,7 +2705,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       if (tray.goal) changeParts(doors, 1);
       else tick36(performance.now());
     };
-    function view36(id) {
+    function view36(id, pose, wheelScale = 1) {
       displayPanel(false);
       const top = id === 'top',
         storage = id === 'storage' || id === 'organizer';
@@ -2345,10 +2719,11 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         if (opened) toggle.click();
       }
       const near = storage || top || id === 'detail';
-      const target = new T.Vector3(0, bathMode ? 0.54 : 0, 0);
+      const target = new T.Vector3(0, framingState.target, 0);
       let distance = homeDistance,
-        angle = { front: 0, left: -0.73, right: 0.73 }[id] ?? Math.atan(0.26),
-        polar = id === 'front' ? Math.PI * 0.489 : 1.39;
+        angle =
+          { front: 0, left: -0.73, right: 0.73 }[id] ?? framingState.azimuth,
+        polar = id === 'front' ? Math.PI / 2 : framingState.polar;
       if (top) {
         target.set(0, deckY + current.position.y, -0.22 + current.position.z);
         angle = 0.2;
@@ -2368,14 +2743,32 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         target.copy(controls.target);
         angle = controls.getAzimuthalAngle();
         polar = controls.getPolarAngle();
-        distance = controls.getDistance() * (id === 'in' ? 0.8 : 1.25);
+        distance =
+          (flight?.name === 'in' || flight?.name === 'out'
+            ? flight.distance
+            : controls.getDistance()) *
+          (wheelScale !== 1 ? wheelScale : id === 'in' ? 0.8 : 1.25);
       } else {
         controls.minPolarAngle = bathMode ? (top ? 0.68 : 0.95) : 0;
         detail = near;
         el('focusView').textContent = near ? 'Full view' : 'Details';
       }
+      if (pose) {
+        angle = pose.angle;
+        polar = pose.polar;
+        distance = pose.distance;
+        target.copy(pose.target);
+      }
       const theta = controls.getAzimuthalAngle();
+      appearance?.skipTransition();
+      stage.dataset.camera = 'moving';
       flight = {
+        name: id === 'return' ? 'showroom' : id,
+        duration: duration(
+          id,
+          Math.hypot(angle - theta, polar - controls.getPolarAngle()),
+        ),
+        curve: ['in', 'out', 'detail'].includes(id) ? 'focus' : 'orbit',
         begin: performance.now(),
         start: controls.target.clone(),
         end: target,
@@ -2390,8 +2783,56 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         phi: controls.getPolarAngle(),
         polar,
       };
-      tick36(performance.now());
+      if (reduce.matches) tick36(performance.now());
+      else {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(tick36);
+      }
     }
+    host.addEventListener(
+      'viewchange',
+      () => {
+        if (host.dataset.ready !== 'true') return;
+        if (browsing()) {
+          if (!bathMode) el('bathSwitch').click();
+          view36('return', previousPose);
+        } else {
+          const start = capturePose(controls);
+          if (retail && flight?.destination) {
+            previousPose = flight.destination;
+            if (flight.pan) {
+              framingState.cx = flight.pan.to;
+              lens();
+            }
+          } else if (stage.dataset.camera !== 'moving' || !previousPose)
+            previousPose = start;
+          view36(
+            'front',
+            facingFront(retail && flight?.destination ? previousPose : start),
+          );
+        }
+      },
+      { signal },
+    );
+    // Smooth wheel steps in the same flight as the zoom buttons, without
+    // intercepting browser zoom or scrolling inside the options panel.
+    renderer.domElement.addEventListener(
+      'wheel',
+      (event) => {
+        if (event.ctrlKey || !event.deltaY || !controls.enabled) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const delta =
+          event.deltaY *
+          (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 300 : 1);
+        view36(
+          delta < 0 ? 'in' : 'out',
+          null,
+          Math.exp(Math.max(-0.24, Math.min(0.24, delta * 0.0014))),
+        );
+      },
+      { signal, capture: true, passive: false },
+    );
     menu.onchange = () => {
       view36(menu.value);
       menu.selectedIndex = 0;
@@ -2407,6 +2848,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       flight = null;
     };
     const onStart = () => {
+        stage.dataset.camera = 'orbit';
         stopFlight();
         dragging = true;
       },
@@ -2445,7 +2887,11 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     canvas.addEventListener(
       'pointerup',
       (e) => {
-        const hit = press && press.id === e.pointerId && !moved(e);
+        const hit =
+          (!browsing() || shop) &&
+          press &&
+          press.id === e.pointerId &&
+          !moved(e);
         press = null;
         if (!hit) return;
         const rect = canvas.getBoundingClientRect();
@@ -2456,6 +2902,12 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
           ),
           cam,
         );
+        if (browsing() && shop) {
+          const id = shop.hit(ray.ray);
+          if (id)
+            host.dispatchEvent(new CustomEvent('store-pick', { detail: id }));
+          return;
+        }
         const meshes = [];
         for (const root of [current, room])
           root?.traverseVisible((o) => {
@@ -2517,7 +2969,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       pick = native;
       detail = false;
       el('focusView').textContent = 'Details';
-      if (!bathMode && before !== 2) el('bathSwitch').click();
+      if (!bathMode) el('bathSwitch').click();
       if (opened) toggle.click();
       el('custom').value = '';
       el('feedback').textContent = '';
@@ -2567,10 +3019,124 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       restore(c);
     }
 
+    product.bind(row, () => {
+      for (const k of keys.slice(2)) assign(k, 0);
+      if (pick === 7) pick = native;
+      apply();
+    });
     reviewModel(row.id);
-    host.dataset.ready = 'true';
-    fit();
+    const present = async () => {
+      if (request !== serial) return;
+      if (dressing) {
+        const changed = (...ids) => ids.some((id) => el(id).selectedIndex > 0);
+        const instance = captureSet({
+          renderer,
+          scene,
+          root: current,
+          room,
+          mode: initialMode,
+          set: dressing,
+          options: () => ({
+            isolated: !bathMode,
+            room: styleSelect.value !== '4' || changed('mirror', 'frameFinish'),
+            top: changed('topType', 'bowl', 'stone', 'splash', 'tap', 'faucet'),
+            cabinet:
+              pick !== native ||
+              movingParts ||
+              !!blend ||
+              changed('pull', 'knob', 'metal', 'interior', 'storage'),
+          }),
+        });
+        atlas = instance;
+        session.addEventListener(
+          'abort',
+          () => {
+            instance.dispose();
+            if (atlas === instance) atlas = null;
+          },
+          { once: true },
+        );
+      }
+      let travel = 0;
+      if (shop) {
+        travel = await shop.select(row, current.position, styleSelect.value);
+        if (request !== serial || lifetime.aborted) return;
+        scene.add(shop.hall);
+        shop.hall.visible = bathMode;
+        stage.dataset.store = initialMode;
+        stage.dataset.bays = shop.list().join(' ');
+        stage.dataset.station = String(shop.active);
+        stage.dataset.visit = String(1 + Number(stage.dataset.visit || 0));
+      }
+      stage.dataset.lighting = atlas ? 'cycles' : 'live';
+      host.dataset.ready = 'true';
+      controls.enabled = true;
+      fit();
+      if (shop && departure && travel && browsing() && !reduceMotion.matches) {
+        const destination = capturePose(controls);
+        departure.target.x -= travel;
+        controls.target.copy(departure.target);
+        cam.position
+          .setFromSphericalCoords(
+            departure.distance,
+            departure.polar,
+            departure.angle,
+          )
+          .add(controls.target);
+        controls.update();
+        const to = framingState.cx;
+        framingState.cx = departure.cx;
+        lens();
+        view36('return', destination);
+        flight.pan = { from: departure.cx, to };
+        flight.destination = destination;
+        flight.duration = Math.min(1480, 750 + Math.abs(travel) * 90);
+      }
+      departure = null;
+      render();
+      delete host.dataset.switching;
+      host.dispatchEvent(new Event('room-ready'));
+    };
+    if (!retail && host.dataset.switching) dissolve(present);
+    else await present();
+    renderer.domElement.setAttribute(
+      'aria-label',
+      title + ' interactive view. Use Camera and Parts for keyboard controls.',
+    );
   }
+  // Keep one renderer, orbit controller, decoded buffer cache and HDR for
+  // the package. Restrict the size and restore menus to the active family.
+  host.addEventListener(
+    'productchange',
+    (e) => {
+      const requested = dataset.rows.find((r) => r.id === e.detail);
+      if (!requested) return;
+      clearTimeout(pickTimer);
+      if (selection === requested.id) {
+        if (host.dataset.ready === 'true')
+          host.dispatchEvent(new Event('room-ready'));
+        return;
+      }
+      pickTimer = setTimeout(() => {
+        if (lifetime.aborted) return;
+        const previous = rows[0].collection;
+        rows = dataset.rows.filter(
+          (r) => r.collection === requested.collection,
+        );
+        pending = '';
+        if (previous !== requested.collection) {
+          family.replaceChildren(
+            new Option(requested.collection, requested.collection),
+          );
+          product.channel(false);
+          for (const d of host.querySelectorAll('aside details'))
+            d.open = false;
+        }
+        populate(requested.width_in);
+      }, 70);
+    },
+    { signal: lifetime },
+  );
   for (const f of new Set(rows.map((r) => r.collection)))
     family.add(new Option(f, f));
   const initial = rows.find((r) => r.id === initialId);
@@ -2587,45 +3153,10 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
   family.onchange = () =>
     populate(rows.find((r) => r.id === size.value)?.width_in);
   size.onchange = () => show(rows.find((r) => r.id === size.value)).catch(fail);
-  const checkout = find('checkout'),
-    summary = host.querySelector('.summarySheet');
-  const buttons = Array.from(host.querySelectorAll('.order button'));
-  buttons.forEach(
-    (b, i) =>
-      (b.onclick = () => {
-        buttons.forEach((v) => v.setAttribute('aria-pressed', String(b === v)));
-        checkout.textContent = i ? 'Request a Quote' : 'Add to Cart';
-      }),
-  );
-  checkout.onclick = () => {
-    summary.querySelector('h2').textContent =
-      buttons[0].getAttribute('aria-pressed') === 'true'
-        ? 'Cart preview'
-        : 'Quote preview';
-    const body = summary.querySelector('div');
-    body.replaceChildren();
-    for (const value of [
-      find('model').textContent + ' · ' + find('total').textContent,
-      find('availability').textContent,
-      ...Array.from(find('lines').childNodes, (n) => n.textContent),
-      find('configSku').textContent,
-    ]) {
-      const p = document.createElement('p');
-      p.textContent = value;
-      body.append(p);
-    }
-    summary.showModal();
-  };
-  summary.querySelector('button').onclick = () => summary.close();
   for (const b of host.querySelectorAll('[data-shot]'))
     b.onclick = () => {
       const menu = find('camera36');
-      if (
-        b.dataset.shot === 'home' &&
-        find('set').selectedIndex !== 2 &&
-        find('moods').hidden
-      )
-        find('bathSwitch').click();
+      if (b.dataset.shot === 'home' && !bathMode) find('bathSwitch').click();
       menu.value = b.dataset.shot;
       menu.onchange();
     };

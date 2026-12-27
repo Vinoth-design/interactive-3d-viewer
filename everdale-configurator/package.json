@@ -8,7 +8,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "server": "node server/index.js"
+    "server": "node server/index.js",
+    "showroom": "node preview.mjs",
+    "verify:assets": "node scripts/verify-studio.mjs",
+    "offline": "node offline.mjs",
+    "motion": "node film/timing.mjs",
+    "film": "node film/render.mjs",
+    "verify:rooms": "node atelier/check-assets.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.7",
@@ -25,8 +31,11 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@remotion/bundler": "4.0.551",
+    "@remotion/renderer": "4.0.551",
     "@vitejs/plugin-basic-ssl": "^1.1.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "remotion": "4.0.551",
     "vite": "^6.0.3",
     "vitest": "^2.1.8"
   }

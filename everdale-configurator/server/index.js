@@ -4,6 +4,7 @@
  *
  * Endpoints:
  *   GET  /api/health
+ *   POST /api/showroom/estimate
  *   POST /api/quotes
  *   GET  /api/quotes/:id
  *   POST /api/assistant
@@ -12,8 +13,11 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { serve } from '@hono/node-server';
+import { estimate } from '../src/showroom/studio/estimate.js';
+import showroom from '../src/showroom/studio/data.json' with { type: 'json' };
 import {
   getGeminiTools,
   getOpenAITools,
@@ -190,6 +194,16 @@ export function createApp({ quotesFilePath = DEFAULT_QUOTES_FILE } = {}) {
         ? 'openai'
         : 'fallback';
     return c.json({ ok: true, service: 'everdale-api', aiProvider });
+  });
+
+  // Keep the hosted showroom on the same demo pricing rules as the preview.
+  app.post('/api/showroom/estimate', bodyLimit({ maxSize: 4096 }), async (c) => {
+    c.header('Cache-Control', 'no-store');
+    try {
+      return c.json(estimate(await c.req.json(), showroom));
+    } catch {
+      return c.json({ error: 'Invalid showroom configuration' }, 400);
+    }
   });
 
   app.post('/api/quotes', async (c) => {

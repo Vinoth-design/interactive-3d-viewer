@@ -298,9 +298,10 @@ body:has(.vs) {
   width: 177.3%;
 }
 .vs .packages .photo {
-  aspect-ratio: 419/326;
+  aspect-ratio: 416 / 326;
 }
 .vs .packages .photo img {
+  max-width: none;
   height: 128.53%;
   width: 302.11%;
   top: -21.85%;
@@ -1939,4 +1940,217 @@ body:has(.browse[open]) {
     background: #40362f;
     color: white;
   }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vs .hero .reveal {
+    animation: studioArrival 7s ease-out both;
+  }
+  .vs .room .scene.reveal {
+    animation: studioCut 0.55s ease-out both;
+  }
+  @keyframes studioArrival {
+    from {
+      opacity: 0.55;
+      scale: 1.055;
+    }
+    22% {
+      opacity: 1;
+    }
+    to {
+      scale: 1;
+    }
+  }
+  @keyframes studioCut {
+    from {
+      opacity: 0.6;
+      scale: 1.02;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+}
+.vs .heroSlide {
+  opacity: 0;
+}
+.vs .heroSlide[data-active='true'] {
+  opacity: 1;
+}
+.vs .filmAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  margin-top: 14px;
+  padding: 0 2px;
+  text-shadow: 0 1px 4px #251a15;
+}
+.vs .filmAction svg {
+  width: 31px;
+  height: 31px;
+  border: 1px solid #fff9;
+  padding: 7px;
+  border-radius: 50%;
+}
+.vs dialog.cinema:not(.browse) {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  margin: auto;
+  width: min(1080px, 94vw);
+  padding: 0;
+  border: 1px solid #eee4da55;
+  background: #201813;
+  color: #fffdf7;
+  max-height: 94svh;
+  border-radius: 16px;
+}
+.vs .cinema::backdrop {
+  background: #15100dce;
+}
+.vs .filmBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 6px 22px;
+}
+.vs dialog.cinema button {
+  color: #fff;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.vs .cinema video {
+  width: 100%;
+  display: block;
+  max-height: calc(94svh - 58px);
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  background: #19120c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vs .heroSlide {
+    transition:
+      opacity 0.7s ease-in-out,
+      scale 8s linear;
+    scale: 1.045;
+  }
+  .vs .heroSlide[data-active='true'] {
+    scale: 1;
+  }
+  .vs .wizard .choice {
+    transition:
+      background-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .vs .styles .choice .photo img {
+    transition: filter 0.3s;
+  }
+  .vs .styles .choice:hover .photo img {
+    filter: brightness(1.05);
+  }
+  .vs .cinema[open],
+  .vs .room .browse[open],
+  .vs .wizard .intro {
+    animation: fadeInStudio 0.22s ease-out both;
+  }
+  @keyframes fadeInStudio {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+@media (max-height: 810px) and (min-width: 741px) {
+  .vs .hero .pitch {
+    padding-bottom: 7vh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-group(root) {
+    animation-duration: 0.24s;
+  }
+  .vs .hero:before {
+    transition: background-color 0.4s;
+  }
+}
+.vs dialog.cinema:not(.browse) > .filmBar {
+  padding: 6px 10px 6px 22px;
+}
+.vs dialog.cinema:not(.browse) .filmBar button:not(.close) {
+  flex: 0 0 44px;
+  display: grid;
+  width: 44px;
+  border: 0;
+  place-items: center;
+}
+.vs dialog.cinema:not(.browse) p {
+  color: #fff;
+  padding: 16px;
+}
+.vs .room .rail img.atelierThumb,
+.vs .tiles img.matching {
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  max-width: 100%;
+  position: static;
+}
+.vs .tiles img.matching {
+  width: 100%;
+  height: 100%;
+}
+.vs .room .rail img.atelierThumb {
+  aspect-ratio: 1.38;
+  background: #d6c4ab;
+}
+.vs .continuous .products .visual img:first-child {
+  object-fit: cover;
+  transform: none;
+}
+.vs .room .arrows .filmShortcut {
+  color: #ffe1b7;
+  padding: 0 0 0 2px;
+  display: grid;
+  place-items: center;
+}
+.vs .room .arrows .filmShortcut:hover {
+  background: #5a4633;
+}
+.vs .room .info .tiles {
+  gap: 7px;
+}
+@media (max-width: 600px) {
+  .vs .room .info .tiles {
+    gap: 4px;
+  }
+}
+
+.vs .continuous > button.spot[data-sign] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  font: 500 20px/1 var(--sans);
+  padding: 0;
+  border: 1px solid #fff9;
+}
+.vs .continuous[data-details='true'] > button.spot[data-sign] {
+  display: none;
 }

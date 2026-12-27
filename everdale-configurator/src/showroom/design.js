@@ -29,7 +29,7 @@ export const slides = [
     'fb21d2274f584457',
   ],
 ];
-export const image = (file, ext = 'png') =>
+export const image = (file, ext = 'webp') =>
   '/assets/showroom/' + file + '.' + ext;
 export const styles = [
   [
@@ -61,15 +61,38 @@ export const styles = [
     -9.57,
   ],
 ];
+// HF 03 uses three crops of the same 1920 × 640 photograph in every state.
+// Each choice shares the style card's image key and left edge percentage.
+const packagePhoto = 'db0c8e778f9322c7';
 export const packages = [
-  ['Cabinet Only', 'Start with the base and add your own top.', 'cabinet'],
-  ['Vanity Combo', 'Pair your cabinet with a countertop and sink.', 'combo'],
+  [
+    'Cabinet Only',
+    'Start with the base and add your own top.',
+    'cabinet',
+    packagePhoto,
+    -0.3,
+  ],
+  [
+    'Vanity Combo',
+    'Pair your cabinet with a countertop and sink.',
+    'combo',
+    packagePhoto,
+    -101.01,
+  ],
   [
     'Complete Vanity Setup',
     'Add a mirror and lighting to your combo.',
     'complete',
+    packagePhoto,
+    -201.71,
   ],
 ];
+export const clip = (id, mode) => {
+  const file = id + '-' + mode + '.webm';
+  return window.roomFiles?.[file] || '/models/studio38/' + file;
+};
+export const plate = (model, mode, frame = '00') =>
+  '/models/studio38/' + model + '-' + mode + '-' + frame + '.webp';
 export const scenes = {
   cabinet: [
     '149d3ec5ba84d567',
@@ -100,10 +123,12 @@ export const layers = [
   'b4c700a50a51cfb3',
 ];
 export const environments = [
-  'Sunlit travertine',
-  'Coastal marble',
-  'Urban loft',
+  'Oak retreat',
+  'Fluted gallery',
+  'Clay arch',
   'Garden cottage',
+  'Sage spa',
+  'Classic panels',
 ];
 // Preview inventory mirrors the approved 3.8 widths. No pricing or stock is inferred.
 export const models = Object.entries({

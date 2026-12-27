@@ -425,3 +425,489 @@
     font-size: 13px;
   }
 }
+.liveRoot[data-special='false'] .personal {
+  display: none;
+}
+.vs .room.live .configurator {
+  background: rgba(34, 25, 20, 0.84);
+  backdrop-filter: blur(28px) saturate(110%);
+  border-radius: 22px;
+}
+.vs .live #widths {
+  margin: 12px 0;
+  font-weight: 500;
+}
+.live #widths span,
+.live .personal small {
+  color: var(--gold);
+}
+.live .widthButtons {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.live .widthButtons button {
+  flex: 1;
+}
+.vs .live .widthButtons button[aria-pressed='true'] {
+  background: #14534b;
+  color: white;
+  border-color: #98f8df;
+}
+.vs .live #sw [aria-pressed='true'] {
+  outline-color: #98f8df;
+}
+.vs .live #sw {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.vs .live #sw button {
+  flex: none;
+}
+.vs .live .personal small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  margin: 6px 0 10px;
+}
+.vs .live #designTools button {
+  flex: 1;
+}
+.vs .live .summarySheet label,
+.vs .live .summarySheet input {
+  color: #392816;
+  border-color: #b3a28e;
+  color-scheme: light;
+}
+.vs .live .summarySheet button:not(.close) {
+  justify-content: center;
+  margin-top: 10px;
+}
+.vs .live .summarySheet > button:first-child {
+  width: 40px;
+  float: right;
+}
+.vs .live .summarySheet h2 {
+  margin-bottom: 12px;
+}
+.vs .live #spec,
+.vs .live .studioScroll p {
+  overflow-wrap: anywhere;
+}
+.vs .live :is(#widths, #options) button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.vs .live .studioScroll summary {
+  min-height: 40px;
+}
+@media (max-width: 1050px) {
+  .vs .live #tools36 select {
+    width: 105px;
+  }
+  .vs .live #full {
+    display: none;
+  }
+  .vs .live button.back.glass {
+    font-size: 0;
+    padding: 8px;
+  }
+  .vs .live .back:after {
+    content: '← Back';
+    font-size: 13px;
+  }
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 620px) {
+  .vs .live #tools36 select {
+    width: clamp(66px, 21vw, 104px);
+  }
+  .vs .live #tools36 button {
+    min-width: 31px;
+    padding: 6px;
+  }
+  .vs .live #bar button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .vs .live .studioHead,
+  .vs .live .studioScroll {
+    padding-inline: 16px;
+  }
+  .vs .live .studioFoot {
+    position: sticky;
+    bottom: 0;
+    background: #30241dfc;
+    padding: 6px 15px;
+    z-index: 2;
+  }
+  .vs .live .studioFoot .row {
+    margin: 0;
+  }
+  .vs .live #total {
+    font-size: 22px;
+  }
+  .vs .live #checkout {
+    min-height: 39px;
+    margin: 3px 0;
+  }
+  .vs .live .studioFoot p {
+    font-size: 11px;
+    margin: 2px 0;
+  }
+  .vs .live .studioHead {
+    padding-block: 10px;
+  }
+  .vs .live h1 {
+    font-size: 30px;
+  }
+  .vs .live #sw {
+    gap: 8px;
+  }
+  .vs .live #sw button {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+  }
+  .vs .live .studioScroll {
+    padding-bottom: 25px;
+  }
+  .vs .live .configurator {
+    scroll-padding-bottom: 120px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .vs .room.live .configurator {
+    background: #30241d;
+  }
+}
+.vs .room.live .widthButtons button[aria-pressed='true']:not(#like) {
+  background: #14534b;
+  color: white;
+  border-color: #98f8df;
+}
+.vs .liveRoot[data-photo='true'] #stage {
+  visibility: hidden;
+}
+.vs .live .studioHead small {
+  font-size: 12px;
+}
+.vs .live .studioHead #model {
+  font-size: 38px;
+}
+.vs .live .summarySheet > button:first-child:not(.close) {
+  width: 42px;
+}
+@media (max-width: 850px) {
+  .vs .live .studioHead #model {
+    font-size: 30px;
+  }
+  .vs .live .configurator {
+    display: block;
+  }
+  .vs .live .studioScroll {
+    overflow: visible;
+  }
+}
+
+.vs .liveRoot[data-ready='failed'] :is(.workbench, .configurator) {
+  display: none;
+}
+.vs .live .loadError h2 {
+  font-size: 34px;
+}
+.vs .live .loadError {
+  bottom: 20px;
+  white-space: normal;
+}
+.vs .live .loadError p {
+  margin: 12px 0;
+}
+.vs .live .configurator #sw button[aria-pressed='true'] {
+  outline-color: #98f8df;
+}
+.vs .live #sw button:focus-visible {
+  box-shadow: 0 0 0 6px #fff;
+}
+.vs .live #camera36 {
+  padding-inline: 5px;
+}
+@media (max-width: 620px) {
+  .vs .live #tools36 select {
+    width: 92px;
+    font-size: 12px;
+  }
+  .vs .live #tools36 button {
+    padding: 4px;
+    min-width: 28px;
+  }
+  .vs .live #tools36 {
+    gap: 2px;
+  }
+}
+@media (max-width: 359px) {
+  .vs .live #tools36 {
+    top: 55px;
+  }
+}
+
+/* Both navigation states use the same full-bleed WebGL surface. */
+.vs .continuous > .room.live {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+}
+.vs .continuous .live .workbench {
+  pointer-events: none;
+}
+.vs .continuous .live .workbench > * {
+  pointer-events: auto;
+}
+.vs .continuous .live[data-details='false'] :is(.workbench, .configurator) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.vs .continuous .live[data-details='false'] #stage {
+  cursor: grab;
+}
+.vs .continuous .live[data-details='false'] #stage:active {
+  cursor: grabbing;
+}
+.vs .continuous .liveRoot[data-ready='false'] .configurator {
+  visibility: hidden;
+}
+.vs .continuous .liveRoot[data-ready='false'] .waiting {
+  z-index: 1;
+}
+.vs .continuous > .summary,
+.vs .continuous > .rail,
+.vs .continuous > .tools,
+.vs .continuous > header,
+.vs .continuous > .spot {
+  z-index: 2;
+}
+.vs .continuous .info button:disabled {
+  cursor: progress;
+  opacity: 0.78;
+}
+.vs .continuous .roomPhoto:not(.browse) {
+  width: min(1130px, 96vw, 146dvh);
+  max-width: 96vw;
+  max-height: 96dvh;
+  margin: auto;
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #fff3;
+  border-radius: 16px;
+  background: #231b16;
+  color: #fff6e9;
+}
+.vs .roomPhoto::backdrop {
+  background: #160f0bd4;
+}
+.vs .roomPhoto .stillTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px 7px 20px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.vs .roomPhoto .stillTitle span {
+  flex: 1;
+}
+.vs .continuous dialog.roomPhoto .stillTitle button {
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid #fff3;
+  border-radius: 22px;
+  position: static;
+  transform: none;
+  white-space: nowrap;
+  font-weight: 520;
+  font-size: 13px;
+  width: auto;
+  color: #ffdfac;
+}
+.vs .continuous dialog.roomPhoto .stillTitle button:last-child {
+  width: 42px;
+  font-size: 22px;
+  color: white;
+  line-height: 1;
+}
+.vs .roomPhoto .stillMedia {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+}
+.vs .roomPhoto .stillMedia > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.vs .roomPhoto [hidden] {
+  display: none;
+}
+.vs .continuous .errorPoster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vs
+    .continuous
+    .live[data-details='true']
+    :is(.configurator, .back, #tools36, #bar, .viewModes) {
+    animation: enterTools 0.35s ease both;
+  }
+  @keyframes enterTools {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@media (max-width: 850px) and (orientation: portrait), (max-width: 620px) {
+  .vs .room.continuous > .tools {
+    top: calc(48% - 50px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 96%;
+    justify-content: center;
+  }
+  .vs .room.continuous > .tools button {
+    white-space: nowrap;
+  }
+  .vs .room.continuous > .spot {
+    top: 26%;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+  .vs .room.continuous > .spot.prev {
+    left: 6px;
+  }
+  .vs .room.continuous > .spot.next {
+    right: 6px;
+  }
+}
+.vs .continuous .liveRoot[data-ready='failed'] .waiting {
+  display: none;
+}
+.vs .continuous .live .loadError {
+  z-index: 4;
+  bottom: auto;
+  top: 25%;
+}
+.vs .continuous .live .loadError,
+.vs .continuous .live .back {
+  pointer-events: auto;
+}
+
+/* Leave the navigator and its swatches mounted for a lossless return. */
+.vs .room.continuous[data-details='true'] > :not(.live) {
+  display: none;
+}
+.vs .continuous #stage {
+  view-transition-name: vanity-stage;
+}
+.vs .continuous .liveRoot[data-switching='true'] .waiting {
+  display: none;
+}
+.vs
+  .continuous
+  .liveRoot[data-switching='true'][data-ready='false']
+  .configurator {
+  visibility: visible;
+  opacity: 0.93;
+}
+.vs .continuous .liveRoot[data-switching='true'] #stage {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(vanity-stage) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.25, 0.08, 0.22, 1);
+  }
+  ::view-transition-old(vanity-stage),
+  ::view-transition-new(vanity-stage) {
+    animation-duration: 300ms;
+  }
+  .vs .continuous .live[data-details='true'] .configurator {
+    animation: arrive 0.36s var(--reveal, ease-out) both;
+  }
+  .vs
+    .continuous[data-details='false']
+    > :is(header, .tools, .rail, .summary, .spot) {
+    animation: enterTools 0.24s ease-out both;
+  }
+  .vs .live .widthButtons button,
+  .vs .live .order button,
+  .vs .live #sw button,
+  .vs .tiles button,
+  .vs .rail button {
+    transition:
+      background-color 0.18s,
+      border-color 0.18s,
+      outline-color 0.18s;
+  }
+  .vs .room .rail {
+    scroll-behavior: smooth;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 16px 0;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+/* Avoid recapturing a full viewport behind each piece of glass on CPU-only
+   WebGL. Preserve a consistent tint throughout a move. */
+.vs .continuous:has([data-renderer='portable']) .glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: rgba(44, 33, 26, 0.92);
+}
+.vs .live .firstLight {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  pointer-events: none;
+  object-position: center;
+}
+@media (min-width: 900px) {
+  .vs .live .firstLight {
+    left: calc(-0.5 * var(--rail));
+    width: calc(100% + 0.5 * var(--rail));
+    object-fit: cover;
+  }
+}
+@media (max-width: 850px) and (orientation:portrait), (max-width: 620px) {
+  .vs .room.live #stage::after {
+    content: "";
+    position: absolute;
+    inset: 55% 0 0;
+    pointer-events:none;
+    background:linear-gradient(to bottom,transparent, #77685996 45%,#58493bed 76%, #493d33);
+  }
+}
