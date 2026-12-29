@@ -2456,6 +2456,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         const paintedTransition = pick >= 2 && pick < 7 && i >= 2;
         blend = null;
         pick = i;
+        if (immersive) return apply();
         if (paintedTransition && !reduceMotion.matches) {
           apply();
           for (const item of items) item.to = item.material.color.clone();
@@ -2550,7 +2551,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       () => visibleParts(!bathMode || movingParts),
       { signal },
     );
-    let movingParts = false;
+    let movingParts = false, immersive = false;
 
     function tick36(now) {
       cancelAnimationFrame(frame);
@@ -2625,6 +2626,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         } else busy = true;
       }
       moving = busy || dragging;
+      if (immersive) return;
       // Update the actual pose before painting in this very same frame.
       // A single RAF handles camera and all moving mechanical parts.
       inFrame = true;
@@ -3031,7 +3033,26 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     host.addEventListener('capture-catalog', () => paint(), {signal:session});
     const arParts = initialMode === 'cabinet' ? [] : [slab, vessel, ...topVariants, splash, plug, ...tapStyles];
     const arMirrors = initialMode === 'complete' ? [...glassNodes, ...mirrorOptions] : [];
-    current.userData.measure = stockViewer(host, current, box, cam, session, () => paint(), {parts: arParts, mirrors: arMirrors, link: product.link});
+
+    // XR owns its own frame loop. Drive the same clips and materials as the showroom.
+    const interactions = {
+      all, changeParts,
+      partFor(node) {
+        for (; node; node = node.parent) {
+          if (nodes.has(node)) return nodes.get(node).key;
+        }
+      },
+      setImmersive(active) {
+        immersive = active;
+        if (!active && !session.aborted) tick36(performance.now());
+      },
+      advance(settle = false) {
+        if (!moving && !blend && !all.some(p => p.goal !== p.value)) return false;
+        tick36(performance.now() + (settle ? 1500 : 0));
+        return true;
+      },
+    };
+    current.userData.measure = stockViewer(host, current, box, cam, session, () => paint(), {parts: arParts, mirrors: arMirrors, link: product.link, interactions});
     product.bind(row, () => {
       for (const k of keys.slice(2)) assign(k, 0);
       if (pick === 7) pick = native;

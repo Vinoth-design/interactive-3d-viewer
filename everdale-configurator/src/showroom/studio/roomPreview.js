@@ -1,9 +1,10 @@
 import * as T from 'three';
+import { startXR, addControls } from './interactiveAR.js';
 import QRCode from 'qrcode';
 import { getARCapabilities, exportConfiguredUSDZ, revokeARObjectUrl } from '../../three/arExporter.js';
 
 // Flatten only the visible pieces. The showroom, camera and room lights stay behind.
-function configuredModel(model, parts, mirrors) {
+function configuredModel(model, parts, mirrors, bind) {
   model.updateWorldMatrix(true, true);
   const inverse = model.matrixWorld.clone().invert();
   const result = new T.Group();
@@ -16,13 +17,14 @@ function configuredModel(model, parts, mirrors) {
       const transform = new T.Matrix4().multiplyMatrices(inverse, node.matrixWorld);
       transform.decompose(mesh.position, mesh.quaternion, mesh.scale);
       result.add(mesh);
+      bind?.(node, mesh, inverse);
     });
   }
   result.position.y -= new T.Box3().setFromObject(result).min.y;
   return result;
 }
 
-export async function openPreview(host, model, {parts, mirrors, link}, signal) {
+export async function openPreview(host, model, {parts, mirrors, link, interactions}, signal) {
   const caps = await getARCapabilities();
   if (signal.aborted) return;
   const dialog = document.createElement('dialog');
@@ -49,13 +51,14 @@ export async function openPreview(host, model, {parts, mirrors, link}, signal) {
     target.href='https://interactive-3d-viewer.vercel.app/showroom/view'+target.search;
   }
   target.searchParams.set('openAR','1');
-  get('.arDesign').textContent=host.querySelector('#model').textContent+' · '+host.querySelector('#widths span').textContent+' · '+host.querySelector('#finishName').textContent;
+  const title=()=>get('.arDesign').textContent=host.querySelector('#model').textContent+' · '+host.querySelector('#widths span').textContent+' · '+host.querySelector('#finishName').textContent;
+  title();
   mirror.checked=host.dataset.arMirror!=='0';
   get('.arMirror').hidden=!mirrors.length;
   get('.arCode').hidden=phone;
   launch.hidden=!phone;
   get('#arHelp').textContent=phone
-    ? (caps.isIOS ? 'Open Quick Look and move your phone slowly to find the floor.' : 'Aim at the floor. Tap to place the vanity, then tap again to reposition it.')
+    ? (caps.isIOS ? 'Choose a finish and open or close parts here. In Quick Look, scan the floor to place the vanity. Return here to edit.' : 'Aim at the floor. Tap the ring to place the vanity. Tap doors or drawers to open them.')
     : 'Scan with your iPhone or a WebXR-compatible Android phone to see this design in your room.';
   if (caps.isAndroid && !phone) {
     get('#arHelp').textContent='This browser cannot start AR. Copy the link and open it in Chrome on a phone with Google Play Services for AR, or scan with another phone.';
@@ -73,7 +76,7 @@ export async function openPreview(host, model, {parts, mirrors, link}, signal) {
     if (!signal.aborted) host.querySelector('#arView').focus();
   };
   dialog.showModal();
-  const build=()=>configuredModel(model,parts,mirror.checked?mirrors:[]);
+  const build=bind=>configuredModel(model,parts,mirror.checked?mirrors:[],bind);
   async function refresh(){
     const id=++generation;
     status.textContent='';
@@ -104,6 +107,19 @@ export async function openPreview(host, model, {parts, mirrors, link}, signal) {
       status.textContent='Preview unavailable. Copy the link to try on another device.';
     }
   }
+  if (caps.isIOS) {
+    const editor=document.createElement('div');
+    status.before(editor);
+    addControls(editor,host,interactions,()=>{
+      interactions.advance(true);
+      title();
+      const design=new URL(link(),location.href);
+      target.search=design.search;
+      target.searchParams.set('openAR','1');
+      refresh();
+    });
+    interactions.advance(true);
+  }
   mirror.onchange=refresh;
   get('.arCopy').onclick=async()=>{
     try {await navigator.clipboard.writeText(target.href);status.textContent='Design link copied.';}
@@ -112,66 +128,10 @@ export async function openPreview(host, model, {parts, mirrors, link}, signal) {
   launch.onclick=async()=>{
     if(caps.isIOS)return refresh();
     launch.disabled=true;
-    try {await startXR(build,signal);close();}
+    try {await startXR(host,build,interactions,signal);close();}
     catch(e){status.textContent=e.name==='NotAllowedError'?'Allow camera access and try again.':'Unable to start AR. Check your device and try again.';}
     finally{launch.disabled=false;}
   };
   await refresh();
 }
 
-async function startXR(build,signal){
-  const overlay=document.createElement('div');
-  overlay.className='xrTools';
-  overlay.innerHTML='<button>Rotate left</button><button>Rotate right</button><button>Exit AR</button>';
-  document.body.append(overlay);
-  let renderer,source,session,marker;
-  const end=()=>session?.end().catch(()=>{});
-  function cleanup(){
-    signal.removeEventListener('abort',end);
-    renderer?.setAnimationLoop(null);
-    renderer?.dispose();
-    marker?.geometry.dispose();
-    marker?.material.dispose();
-    overlay.remove();
-  }
-  try {
-    session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:overlay}});
-    session.addEventListener('end',cleanup,{once:true});
-    if(signal.aborted)return end();
-    signal.addEventListener('abort',end,{once:true});
-    if(session.domOverlayState)overlay.classList.add('active');
-    renderer=new T.WebGLRenderer({alpha:true,antialias:true});
-    renderer.xr.enabled=true;
-    renderer.xr.setReferenceSpaceType('local');
-    await renderer.xr.setSession(session);
-    const scene=new T.Scene(), camera=new T.PerspectiveCamera(), anchor=new T.Group();
-    anchor.add(build());
-    anchor.visible=false;
-    marker=new T.Mesh(new T.RingGeometry(.16,.17,64).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xffffff}));
-    marker.visible=false;
-    const key=new T.DirectionalLight(0xffffff,2);
-    key.position.set(2,4,2);
-    scene.add(anchor,marker,new T.HemisphereLight(0xffffff,0xffedd8,1.6),key);
-    source=await session.requestHitTestSource({space:await session.requestReferenceSpace('viewer')});
-    let fixed=false,angle=0;
-    overlay.addEventListener('beforexrselect',e=>e.preventDefault());
-    overlay.children[0].onclick=()=>{angle-=Math.PI/12;anchor.rotation.y-=Math.PI/12;};
-    overlay.children[1].onclick=()=>{angle+=Math.PI/12;anchor.rotation.y+=Math.PI/12;};
-    overlay.children[2].onclick=end;
-    session.addEventListener('select',()=>{if(anchor.visible)fixed=!fixed;});
-    renderer.setAnimationLoop((_,frame)=>{
-      if(frame && !fixed){
-        const pose=frame.getHitTestResults(source)[0]?.getPose(renderer.xr.getReferenceSpace());
-        anchor.visible=Boolean(pose && pose.transform.matrix[5]>.9);
-        if(anchor.visible){
-          anchor.position.setFromMatrixPosition(new T.Matrix4().fromArray(pose.transform.matrix));
-          const eye=renderer.xr.getCamera().position;
-          anchor.rotation.y=Math.atan2(eye.x-anchor.position.x,eye.z-anchor.position.z)+angle;
-          marker.position.copy(anchor.position);
-        }
-      }
-      marker.visible=!fixed && anchor.visible;
-      renderer.render(scene,camera);
-    });
-  } catch(error){if(session)await end();else cleanup();throw error;}
-}

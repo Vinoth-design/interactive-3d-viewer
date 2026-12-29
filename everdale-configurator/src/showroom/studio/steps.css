@@ -290,3 +290,20 @@
 .vs .live dialog.roomLaunch .arClose{display:grid;place-items:center;text-align:center}
 .vs .live dialog.roomLaunch .arHeader{margin-bottom:8px}
 .xrTools.active{display:flex;position:fixed;inset:0;align-items:flex-end;justify-content:center;gap:8px;padding-bottom:36px}
+
+.xrStage{display:none}
+.xrStage.active{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));pointer-events:none;font:500 15px/1.3 system-ui;color:#fff8ec;background:transparent}
+.xrStage header,.xrStage section{pointer-events:auto;box-sizing:border-box;width:min(440px,100%);border-radius:22px;background:#2d231df2;padding:10px;border:1px solid #ffffff45}
+.xrStage header,.xrStage footer div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.xrStage header span{padding-left:8px}
+.xrStage button,.vs .live .arEditor button{font:500 14px system-ui;flex:none;min-height:44px;padding:6px 10px;border:1px solid #ffffff55;border-radius:14px;color:#fffaf1;background:#ffffff17;white-space:nowrap}
+.xrStage header button,.xrStage footer>button{background:#edca94;color:#291e18}
+.xrStage footer>button{width:100%}
+.xrStage button:disabled{opacity:.55}
+.xrStage footer div{overflow:auto}
+.xrStage [hidden],.arEditor [hidden]{display:none!important}
+.arEditor{padding:5px 0 9px;color:#f4d198;font:500 15px system-ui;text-align:center}
+.arEditor>div{display:flex;gap:7px;overflow-x:auto;scrollbar-width:thin;padding:5px 2px}
+.xrStage .arColors button,.vs .live .arColors button{width:44px;height:44px;border-radius:50%;border:3px solid #382f28;outline:1px solid #ffffff70}
+.xrStage .arEditor button[aria-pressed=true],.vs .live .arEditor button[aria-pressed=true]{outline:2px solid #79dfc4;background-color:#105147}
+.vs .live dialog.roomLaunch{max-height:92dvh;overflow-y:auto}
