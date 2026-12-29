@@ -3029,9 +3029,9 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     }
 
     host.addEventListener('capture-catalog', () => paint(), {signal:session});
-    const packageParts = initialMode === 'cabinet' ? [] : [slab, vessel, ...topVariants, extra];
-    if (initialMode === 'complete') packageParts.push(...glassNodes);
-    current.userData.measure = stockViewer(host, current, box, cam, session, () => paint(), packageParts);
+    const arParts = initialMode === 'cabinet' ? [] : [slab, vessel, ...topVariants, splash, plug, ...tapStyles];
+    const arMirrors = initialMode === 'complete' ? [...glassNodes, ...mirrorOptions] : [];
+    current.userData.measure = stockViewer(host, current, box, cam, session, () => paint(), {parts: arParts, mirrors: arMirrors, link: product.link});
     product.bind(row, () => {
       for (const k of keys.slice(2)) assign(k, 0);
       if (pick === 7) pick = native;

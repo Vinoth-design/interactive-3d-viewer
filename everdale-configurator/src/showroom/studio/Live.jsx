@@ -76,6 +76,9 @@ export default function Live({
     host.dataset.photo = 'false';
     host.dataset.details = String(details);
     host.dataset.design = code || '';
+    const arParams = new URLSearchParams(location.search);
+    host.dataset.openAr = arParams.get('openAR') || '';
+    host.dataset.arMirror = arParams.get('includeMirror') || '1';
     host.dataset.special = String(order === 'special');
     host.querySelector('#like').onclick = () => report.current.toggle();
     const photoDialog = host.parentElement.querySelector('.roomPhoto');

@@ -273,3 +273,20 @@
 }
 .vs .live .cabinetQuote #topStep .stepChoices{flex-wrap:wrap}
 .vs .live .cabinetQuote #mirrorStep .stepChoices{flex-wrap:wrap}
+.vs .live dialog.roomLaunch{padding:20px 26px 24px}
+.vs .live dialog.roomLaunch h2{margin:6px 0;font-size:34px}
+.roomLaunch .arDesign{display:block;color:var(--gold);font:500 15px var(--sans)}
+.roomLaunch .arCode img{display:block;width:min(208px,55vw,32dvh);height:auto;aspect-ratio:1;margin:18px auto 0;border-radius:12px;background:white}
+.vs .live dialog.roomLaunch p{margin:12px auto;font-size:15px}
+.vs .live dialog.roomLaunch .arMirror{display:flex;justify-content:center;align-items:center;gap:10px;min-height:42px;font:500 15px var(--sans);cursor:pointer}
+.vs .live dialog.roomLaunch .arMirror input{appearance:auto;width:20px;height:20px;min-height:0;accent-color:#28715e}
+.vs .live dialog.roomLaunch .arCopy,.vs .live dialog.roomLaunch .arQuick{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;margin-top:10px;color:var(--cream);text-transform:none;font:600 15px var(--sans);border-radius:12px;border:1px solid #fff4}
+.vs .live dialog.roomLaunch .arQuick{background:var(--gold);color:#251b14;text-decoration:none}
+.roomLaunch .arQuick img{border-radius:5px}
+.roomLaunch .arStatus:empty{display:none}
+.xrTools{display:none}
+.xrTools:xr-overlay{display:flex;align-items:flex-end;justify-content:center;gap:8px;padding-bottom:36px}
+.xrTools button{padding:12px;background:#2d231de8;color:white;border:1px solid #fff5;border-radius:16px}
+.vs .live dialog.roomLaunch .arClose{display:grid;place-items:center;text-align:center}
+.vs .live dialog.roomLaunch .arHeader{margin-bottom:8px}
+.xrTools.active{display:flex;position:fixed;inset:0;align-items:flex-end;justify-content:center;gap:8px;padding-bottom:36px}

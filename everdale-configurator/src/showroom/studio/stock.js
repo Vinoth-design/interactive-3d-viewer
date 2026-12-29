@@ -17,27 +17,21 @@ export function stockViewer(host, model, box, camera, signal, paint, packagePart
   store.onclick = () => get('[data-shot=home]').click();
   const ar = get('#arView');
   ar.onclick = async () => {
+    if (ar.disabled || signal.aborted) return;
     ar.disabled = true;
-    try { if (!await navigator.xr?.isSessionSupported('immersive-ar')) throw Error('Unsupported');
-      await placeCabinet(model, signal, packageParts); }
-    catch(e) {
-      if (!signal.aborted) {
-        const dialog=document.createElement('dialog');
-        dialog.className='arNotice';
-        dialog.setAttribute('aria-labelledby','arTitle');
-        dialog.setAttribute('aria-describedby','arHelp');
-        dialog.innerHTML=`<form method="dialog">
-          <div class="arHeader"><span>VANITY / SHOWROOM</span><button aria-label="Close" class="arClose">×</button></div>
-          <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 15V5h10m20 0h10v10M4 33v10h10m20 0h10V33M24 10l13 7v14l-13 7-13-7V17zM11 17l13 7 13-7M24 24v14"/></svg>
-          <h2 id="arTitle">View in AR</h2><p id="arHelp"></p>
-          <button class="arBack">Back to showroom</button></form>`;
-        dialog.querySelector('p').textContent=e.name==='NotAllowedError'?'Allow camera access to place the cabinet.':'To see this cabinet in your room, open the HTTPS version of this design in Chrome on a WebXR-compatible Android phone.';
-        host.append(dialog);
-        dialog.onclose=()=>{dialog.remove();ar.focus();};
-        dialog.showModal();
-      }
-    } finally { ar.disabled=false; }
+    try {
+      const { openPreview } = await import('./roomPreview.js');
+      if (!signal.aborted) await openPreview(host, model, packageParts, signal);
+    } catch {
+      get('#result').textContent = 'Room preview could not load. Please try again.';
+    } finally { ar.disabled = false; }
   };
+  if (host.dataset.openAr === '1') {
+    host.addEventListener('room-ready', () => {
+      delete host.dataset.openAr;
+      if (host.dataset.details === 'true') ar.click();
+    }, {signal,once:true});
+  }
   on.addEventListener('change',()=>paint(),{signal});
   signal.addEventListener('abort',()=>overlay.remove(),{once:true});
   const v=new T.Vector3();
@@ -66,62 +60,6 @@ export function stockViewer(host, model, box, camera, signal, paint, packagePart
       for(const el of [rect,text])el.setAttribute('transform','translate('+px+' '+py+')');
     });
   };
-}
-
-// A separate renderer keeps the showroom camera unchanged on XR exit.
-async function placeCabinet(model, signal, packageParts) {
-  const session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test']});
-  let renderer, source;
-  const end=()=>session.end().catch(()=>{});
-  signal.addEventListener('abort',end,{once:true});
-  session.addEventListener('end',()=>{
-    signal.removeEventListener('abort',end);
-    renderer?.setAnimationLoop(null);
-    renderer?.dispose();
-  },{once:true});
-  try {
-    if(signal.aborted)return end();
-    renderer=new T.WebGLRenderer({alpha:true,antialias:true});
-    renderer.xr.enabled=true;
-    renderer.xr.setReferenceSpaceType('local');
-    await renderer.xr.setSession(session);
-    const scene=new T.Scene(), camera=new T.PerspectiveCamera();
-    const item=new T.Group();
-    item.add(model.children[0].clone(true));
-    // Copy only the selected product meshes, in cabinet coordinates.
-    const origin = new T.Matrix4().copy(model.matrixWorld).invert();
-    for(const part of packageParts){
-      if(!part.visible) continue;
-      part.updateWorldMatrix(true,true);
-      const copy=part.clone(true);
-      copy.matrixAutoUpdate=false;
-      copy.matrix.multiplyMatrices(origin,part.matrixWorld);
-      item.add(copy);
-    }
-    const bounds=new T.Box3().setFromObject(item);
-    item.position.y-=bounds.min.y;
-    const anchor=new T.Group();
-    anchor.add(item);
-    anchor.visible=false;
-    const key=new T.DirectionalLight(0xffffff,2);
-    key.position.set(2,4,2);
-    scene.add(anchor,new T.HemisphereLight(0xffffff,0xffedd8,1.6),key);
-    source=await session.requestHitTestSource({space:await session.requestReferenceSpace('viewer')});
-    let fixed=false;
-    session.addEventListener('select',()=>{if(anchor.visible)fixed=!fixed;});
-    renderer.setAnimationLoop((_,frame)=>{
-      if(frame && !fixed){
-        const pose=frame.getHitTestResults(source)[0]?.getPose(renderer.xr.getReferenceSpace());
-        if(pose && pose.transform.matrix[5]>.9){
-          anchor.visible=true;
-          anchor.position.setFromMatrixPosition(new T.Matrix4().fromArray(pose.transform.matrix));
-          const eye=renderer.xr.getCamera().position;
-          anchor.rotation.y=Math.atan2(eye.x-anchor.position.x,eye.z-anchor.position.z);
-        }
-      }
-      renderer.render(scene,camera);
-    });
-  } catch(error){await end();throw error;}
 }
 
 export async function cabinetPDF(type,row,size,finish,host,mode){
