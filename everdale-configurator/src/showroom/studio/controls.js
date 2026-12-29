@@ -37,7 +37,7 @@ export function controlsHTML() {
  <div id="status" role="status"></div>
  <div class="order"><button aria-pressed="true">In Stock</button><button aria-pressed="false">Special Order</button></div>
  </div>
- <div class="studioScroll" tabindex="0" aria-label="Configuration options">
+ <div class="studioScroll" role="region" tabindex="0" aria-label="Configuration options">
  <div id="widths"></div><div hidden id="choose"><div class="duo"><div>${select('family', 'Collection')}</div><div>${select('size', 'Cabinet width')}</div></div></div>
  <div id="options">
  <div hidden>${select('set', 'Package')}</div>

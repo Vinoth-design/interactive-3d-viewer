@@ -33,7 +33,7 @@ export function resolution({
         : 1360000
       : active
         ? constrained
-          ? 760000
+          ? 580000
           : 1850000
         : 3120000;
     return Math.min(

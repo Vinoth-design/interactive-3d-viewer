@@ -226,6 +226,7 @@ function closedMaterial(grainMap, body, combo) {
   return new T.ShaderMaterial({
     uniforms: {
       front: { value: grainMap },
+        lens: { value: 0 },
       hasMap: { value: 0 },
       distanceZ: { value: combo ? 4.43 : 4.25 },
       eyeY: { value: combo ? 0.776 : 0.694 },
@@ -238,7 +239,7 @@ function closedMaterial(grainMap, body, combo) {
       shaderBase +
       `
       varying float k; varying vec3 n; uniform vec3 body;
-      uniform sampler2D front;uniform float hasMap,distanceZ,eyeY;
+      uniform float lens; uniform sampler2D front;uniform float hasMap,distanceZ,eyeY;
       void main(){
         vec3 N=normalize(n);float h=point.y;
         vec3 col=body;
@@ -249,11 +250,12 @@ function closedMaterial(grainMap, body, combo) {
         if(k>1.5 && k<2.5)col=vec3(.81,.585,.344)*(.69+.31*N.y)+.29*pow(abs(N.y),4.);
         if(k>3.5)col*=1.22;
         vec2 uv=.5+vec2(point.x*.5625,point.y-eyeY)/((distanceZ-.246-point.z)*.57349077);
-        vec3 baked=texture2D(front,uv).rgb;
+        vec3 baked=texture2D(front,uv,lens*1.9).rgb;
         float weight=smoothstep(.41,.92,N.z)*smoothstep(-.052,-.025,point.z);
         if(k>3.5)weight=smoothstep(.18,.86,N.z);
         col=mix(col,baked,weight*hasMap);
         if(k<1.5 && point.z<-.05)col*=.93+.07*smoothstep(.03,.50,h);
+        col=mix(col,vec3(.97,.88,.74),lens*.095);
       ` +
       finish,
     side: T.DoubleSide,
@@ -619,7 +621,13 @@ export async function createShop(mode, signal, software) {
       );
       return dx;
     },
-    faceCamera(cam) {
+    faceCamera(cam,lens=0) {
+      // Focus on the active bay, then pull focus as the camera travels.
+      const focus=cam.position.distanceTo(new T.Vector3(0,.35,0));
+      for(const b of bays){
+        const depth=Math.hypot(b.x+hall.position.x-cam.position.x,cam.position.y-.35,cam.position.z);
+        b.material.uniforms.lens.value=lens*T.MathUtils.smoothstep(Math.abs(depth-focus),.35,3.5);
+      }
       const x = cam.position.x - hall.position.x;
       left.visible = x > start + 0.23;
       right.visible = x < end - 0.23;

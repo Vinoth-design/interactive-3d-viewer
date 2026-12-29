@@ -1,0 +1,422 @@
+/* Page 2 high-fidelity frames. Keep the 1440 artboard as the desktop anchor. */
+.vs {
+  --unit: 0.5rem;
+  --gap: calc(2 * var(--unit));
+  --gutter: clamp(1rem, 4.444vw, 5rem);
+  --type-body: clamp(1rem, 1.25vw, 1.125rem);
+  --type-brand: clamp(1.125rem, 1.875vw, 1.6875rem);
+  --type-title: clamp(2.375rem, min(4.45vw, 7.2svh), 4rem);
+  --type-display: clamp(3rem, 6.111vw, 6.5rem);
+  --side: var(--gutter);
+  --ease: cubic-bezier(0.22, 0.68, 0.2, 1);
+  --veil: linear-gradient(124deg, rgb(47 36 28 / 0.78), rgb(29 23 19 / 0.73));
+  --rim: 1px solid rgb(255 248 236 / 0.44);
+  --lift: inset 0 1px 0 #fff7e721, 0 8px 24px #21160c24;
+}
+.vs .hero {
+  overflow: clip;
+  padding-block: clamp(16px, 3.56svh, 32px);
+}
+.vs :is(.hero, .wizard) .brand {
+  font-size: var(--type-brand);
+}
+.vs .pitch h1 {
+  font-size: var(--type-display);
+  letter-spacing: -0.04em;
+}
+.vs .pitch p,
+.vs .intro p {
+  font-size: var(--type-body);
+}
+.vs .hero header a,
+.vs .wizard nav a,
+.vs .wizard footer a:not(.primary),
+.vs .actions .under {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.vs .hero:after {
+  background: linear-gradient(
+    180deg,
+    #170e07a8,
+    transparent 22%,
+    transparent 77%,
+    #170e07a8
+  );
+}
+.vs .hero[data-paused='true'] .heroSlide {
+  transition-property: opacity;
+  scale: 1;
+}
+.vs .hero .round {
+  width: 48px;
+  height: 48px;
+}
+.vs .wizard {
+  padding-inline: var(--gutter);
+  justify-content: flex-start;
+}
+.vs .wizard h1 {
+  font-size: var(--type-title);
+  text-wrap: balance;
+}
+.vs .wizard .intro {
+  gap: calc(var(--unit) * 1.5);
+  text-wrap: balance;
+}
+.vs .wizard .choice {
+  overflow: hidden;
+  min-width: 0;
+}
+.vs .wizard .choice[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px #875a32;
+}
+.vs .wizard .choice .caption {
+  box-shadow: none;
+  width: 100%;
+  flex: 1;
+}
+.vs .wizard .choice .caption strong {
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.vs .wizard .choice .caption span {
+  line-height: 1.45;
+}
+.vs .wizard footer {
+  margin-top: auto;
+}
+@media (min-width: 1051px) {
+  .vs .wizard header {
+    min-height: clamp(72px, 10.67svh, 96px);
+  }
+  .vs .wizard footer {
+    min-height: clamp(88px, 13svh, 117px);
+  }
+  .vs .wizard .intro {
+    flex: 1;
+    min-height: 144px;
+    padding-block: 24px;
+  }
+  .vs .wizard .choices {
+    margin-bottom: clamp(24px, 4.89svh, 44px);
+  }
+  .vs .styles .choice .caption {
+    padding: 16px;
+    min-height: clamp(92px, 11.78svh, 106px);
+  }
+  .vs .styles .caption strong {
+    font-size: clamp(1.375rem, 1.945vw, 1.75rem);
+  }
+  .vs .packages .choice .caption {
+    padding: 16px 24px;
+    min-height: clamp(104px, 13.78svh, 124px);
+  }
+  .vs .packages .caption strong {
+    font-size: clamp(1.5rem, 2.223vw, 2rem);
+  }
+  .vs :is(.wizard, .hero) .primary {
+    width: 254px;
+    min-height: 58px;
+  }
+  .vs .hero .pitch {
+    padding-block-start: 48px;
+    padding-bottom: clamp(48px, 13svh, 136px);
+  }
+  .vs .room.continuous header.glass {
+    top: 16px;
+    min-height: 58px;
+    border-radius: 32px;
+  }
+  .vs .room.continuous header .brand {
+    font-size: clamp(19px, 1.81vw, 26px);
+  }
+  .vs .room.continuous header .packageTrigger {
+    font-size: clamp(20px, 1.6vw, 23px);
+  }
+}
+@media (min-width: 741px) and (max-width: 1050px) and (orientation: portrait) {
+  .vs .wizard .intro {
+    flex: 1;
+    max-height: 24svh;
+  }
+  .vs .packages .choices {
+    grid-template-columns: 1fr;
+    gap: var(--gap);
+  }
+  .vs .packages .choice {
+    flex-direction: row;
+    align-items: center;
+  }
+  .vs .packages .choice .photo {
+    width: min(46%, 29svh);
+  }
+  .vs .packages .choice .caption {
+    padding: 24px;
+    font-size: 1rem;
+  }
+  .vs .packages .choice .caption strong {
+    font-size: 1.75rem;
+  }
+  .vs .wizard footer {
+    margin-top: 0;
+  }
+  .vs .wizard.styles .choices {
+    width: min(100%, 52svh);
+    align-self: center;
+  }
+}
+@media (max-width: 740px) {
+  .vs .hero .pitch {
+    padding: clamp(96px, 24svh, 300px) 0 32px;
+  }
+  .vs .hero .pitch h1 {
+    font-size: clamp(2.5rem, 11.5vw, 4rem);
+    margin: 12px 0;
+  }
+  .vs .hero:before {
+    background: linear-gradient(
+      180deg,
+      #1e140cbf,
+      transparent 28%,
+      #21160f26 38%,
+      #1d130ee0 62%,
+      #1d130ee8
+    );
+  }
+  .vs .hero header {
+    gap: 12px;
+  }
+  .vs .hero header .brand {
+    font-size: clamp(16px, 4.5vw, 20px);
+  }
+  .vs .hero .actions {
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .vs .hero .round {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin-left: 6px;
+  }
+  .vs .hero .pause {
+    margin-right: 0;
+    min-width: 44px;
+  }
+  .vs .wizard .intro {
+    padding-block: 24px;
+  }
+  .vs .wizard .choices {
+    gap: 12px;
+  }
+  .vs .wizard .choice .caption {
+    padding: 12px;
+  }
+  .vs .wizard .caption strong {
+    font-size: clamp(1.25rem, 5vw, 1.5rem);
+  }
+  .vs .wizard footer {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 374px) {
+  .vs .hero header {
+    flex-wrap: wrap;
+    gap: 0 16px;
+    height: auto;
+  }
+  .vs .hero header .brand {
+    width: 100%;
+  }
+  .vs .hero .actions {
+    gap: 4px;
+  }
+}
+@supports (backdrop-filter: blur(1px)) {
+  .vs
+    .room.continuous
+    :is(header.glass, .glass.rail, .tools .glass, .summary .info.glass),
+  .vs .room.live .liveRoot .configurator {
+    background: var(--veil);
+    backdrop-filter: blur(16px) saturate(112%);
+    border: var(--rim);
+    box-shadow: var(--lift);
+  }
+  .vs .room.live .liveRoot .configurator {
+    background: linear-gradient(150deg, #281f19d9, #171412df);
+  }
+}
+.vs .room.live .liveRoot .studioScroll {
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  scrollbar-color: #dfc7a6 transparent;
+}
+.vs .room.live .liveRoot .configurator .studioFoot {
+  border-top: 1px solid #fff3;
+}
+.vs .room.live .configurator #sw button {
+  min-width: 24px;
+}
+.vs .room.live .configurator #sw {
+  overflow: visible;
+  gap: clamp(8px, 1vw, 16px);
+}
+.vs .room.live .configurator #sw button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 5px;
+}
+.vs .room.live .configurator :focus-visible,
+.vs .hero :focus-visible,
+.vs .room.continuous .glass :focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #123d35;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vs
+    :is(
+      .primary,
+      .gold,
+      .round,
+      .hero header a,
+      .wizard .choice,
+      .rail button,
+      .configurator button
+    ) {
+    transition:
+      background-color 0.2s var(--ease),
+      border-color 0.2s var(--ease),
+      box-shadow 0.2s var(--ease),
+      transform 0.22s var(--ease);
+  }
+  @media (hover: hover) {
+    .vs :is(.primary, .gold, .wizard .choice):hover {
+      transform: translateY(-2px);
+    }
+    .vs .hero header a:hover {
+      text-decoration: underline;
+      text-underline-offset: 6px;
+    }
+    .vs .room .rail button:hover,
+    .vs .hero .round:hover {
+      background: #fff2;
+    }
+  }
+  .vs :is(.primary, .gold, .round, .wizard .choice):active {
+    transform: translateY(1px);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .vs .room.continuous .glass,
+  .vs .room.live .liveRoot .configurator,
+  .vs .room.continuous .summary .info.glass,
+  .vs .hero .pitch {
+    --veil: #241b16;
+    background: #241b16 !important;
+    backdrop-filter: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .vs [aria-pressed='true'],
+  .vs [aria-selected='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: -4px;
+  }
+}
+@media (max-width: 480px) {
+  .vs .hero header {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    column-gap: 20px;
+    row-gap: 0;
+    height: auto;
+  }
+  .vs .hero header .brand {
+    grid-column: 1/-1;
+    min-height: 32px;
+  }
+  .vs .hero header a:not(.brand) {
+    min-height: 36px;
+  }
+}
+@media (max-width: 740px) and (max-height: 700px) {
+  .vs .hero .pitch {
+    padding-top: 64px;
+    padding-bottom: 16px;
+  }
+  .vs .hero:before {
+    background: linear-gradient(
+      180deg,
+      #1e140cc4,
+      transparent 25%,
+      #1d130ed9 48%,
+      #1d130ee8
+    );
+  }
+}
+/* Lock contrast to the image edges only during the tour. */
+.vs .room.continuous #stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at 45% 47%,
+    transparent 48%,
+    #2414061f 100%
+  );
+}
+.vs .room.continuous[data-details='false'] #stage::after {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vs .room.continuous #stage::after {
+    transition: opacity 0.42s var(--ease);
+  }
+}
+@media (max-width: 620px), (max-width: 850px) and (orientation: portrait) {
+  .vs .room.live .liveRoot .configurator {
+    scroll-padding-block: 8px calc(120px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+  }
+  .vs .room.live .liveRoot .studioFoot {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    background: #251e19;
+  }
+  .vs .room.live .studioHead #status:empty {
+    margin: 4px 0;
+  }
+  .vs .room.live .studioHead .order {
+    margin-top: 8px;
+  }
+  .vs .room.live .configurator .studioFoot p {
+    font-size: 12px;
+  }
+  .vs .live .configurator .studioHead {
+    padding-block: 8px 4px;
+  }
+  .vs .live .configurator #sw {
+    margin-bottom: 8px;
+  }
+}
+@media (max-height: 720px) and (max-width: 620px) {
+  .vs .room.live .liveRoot .studioHead .row > div {
+    display: flex;
+    flex-direction: column;
+  }
+  .vs .room.live .liveRoot .studioHead #model {
+    font-size: 26px;
+    line-height: 1.05;
+  }
+  .vs .room.live .liveRoot .configurator .studioFoot p {
+    line-height: 1.25;
+  }
+  .vs .room.live .liveRoot .configurator .studioFoot #checkout {
+    margin-block: 4px;
+    min-height: 44px;
+  }
+}

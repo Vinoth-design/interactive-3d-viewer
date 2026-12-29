@@ -41,7 +41,7 @@ export function wire(host, mode, signal) {
       host.dataset.details === 'true' &&
       location.protocol !== 'file:'
     )
-      history.replaceState(null, '', link());
+      history.replaceState(null, '', link() + (location.hash === '#fps' ? '#fps' : ''));
   }
   host.addEventListener('viewchange', sync, { signal });
   function channel(value) {

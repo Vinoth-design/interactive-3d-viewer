@@ -1,5 +1,8 @@
 import { stockViewer } from './stock';
 import { easeAt, duration, resolution } from './director.js';
+import { frameMeter } from './meter.js';
+import { bounceFor, roomCodec } from './radiance.js';
+import { coatingTexture, applySurface, detailBox } from './surfaces.js';
 import { lightRoom, affordableLight } from './lighting.js';
 import { framing, capturePose, facingFront } from './camera.js';
 import { encloseRoom, backdrops } from './gallery.js';
@@ -200,6 +203,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     status = el('status'),
     toggle = el('toggle'),
     stage = el('stage');
+  const recordFrame = location.hash === '#fps' ? frameMeter(lifetime) : null;
 
   const pins = Array.from(
     host.closest('.continuous')?.querySelectorAll('button.spot[data-sign]') ||
@@ -257,9 +261,9 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
   );
   // Keep a single WebGL surface through every interaction.
   const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(32, 1, 0.01, 50),
+    cam = new T.PerspectiveCamera(32, 1, 0.06, 50),
     renderer = new T.WebGLRenderer({
-      antialias: false,
+      antialias: false, // Settled frames use supersampling. Keep the moving buffer single-sampled.
       alpha: false,
       powerPreference: 'high-performance',
     });
@@ -272,6 +276,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
           ?.UNMASKED_RENDERER_WEBGL || renderer.getContext().RENDERER,
       ),
   );
+  const codec = software ? null : roomCodec(renderer,lifetime);
   const retail =
     initialMode !== 'complete' && !host.hasAttribute('data-studio-take');
   let shop,
@@ -364,7 +369,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
   const narrow = () => stage.clientWidth < 760;
   const gl = renderer.getContext();
   let constrained = software || narrow(),
-    fence = null,
+    fences = [],
     dirtyShadow = true,
     inFrame = false;
   let appearance = null,
@@ -459,19 +464,17 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     clearTimeout(delay);
     cancelAnimationFrame(refine);
     // Poll without waiting. Superseded poses never pile up in a slow GPU queue.
-    if (fence) {
-      const result = gl.clientWaitSync(fence, 0, 0);
-      if (
-        result === gl.TIMEOUT_EXPIRED &&
-        moving &&
-        performance.now() - lastSubmission < (software ? 63 : 40)
-      ) {
+    // Allow overlap between CPU and GPU, with at most two frames in flight.
+    while (fences.length) {
+      const result = gl.clientWaitSync(fences[0], 0, 0);
+      if (moving && result === gl.TIMEOUT_EXPIRED &&
+          performance.now() - lastSubmission < (software ? 63 : 40)) {
         constrained = true;
+        if (!software && fences.length === 1) break;
         if (!scheduled) render();
         return;
       }
-      gl.deleteSync(fence);
-      fence = null;
+      gl.deleteSync(fences.shift());
     }
     renderer.shadowMap.autoUpdate = false;
     if (
@@ -483,7 +486,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       renderer.shadowMap.needsUpdate = true;
       dirtyShadow = false;
     }
-    if (inMotion !== moving) {
+    if (inMotion !== moving || (moving && constrained && renderer.getPixelRatio() > density(true) + .02)) {
       inMotion = moving;
       const ratio = density(moving);
       if (Math.abs(renderer.getPixelRatio() - ratio) > 0.02)
@@ -498,10 +501,11 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       !stage.clientHeight ||
       !current?.userData.rig
     ) {
-      shop?.faceCamera(cam);
+      const lens = browsing() && bathMode && !reduceMotion.matches ? 1 : 0;
+      shop?.faceCamera(cam,lens);
       updatePins();
       current?.userData.measure?.();
-      const staticLight = atlas?.before(controls.getAzimuthalAngle());
+      const staticLight = atlas?.before(controls.getAzimuthalAngle(),moving,controls.getDistance(),lens);
       const shadows = renderer.shadowMap.enabled;
       if (staticLight) renderer.shadowMap.enabled = false;
       try {
@@ -511,8 +515,10 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         atlas?.after();
       }
       if (moving) {
+        recordFrame?.(renderer.domElement);
         lastSubmission = performance.now();
-        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (sync) fences.push(sync);
         gl.flush();
       }
       stage.dataset.quality = moving ? 'interactive' : 'settled';
@@ -573,18 +579,8 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
   host.append(still, dialog);
   still.hidden = true;
 
-  const grain = new T.DataTexture(
-    Uint8Array.from({ length: 128 * 128 }, () =>
-      Math.floor(Math.random() * 256),
-    ),
-    128,
-    128,
-    T.RedFormat,
-  );
-  grain.wrapS = grain.wrapT = T.RepeatWrapping;
-  grain.magFilter = T.LinearFilter;
-  grain.minFilter = T.LinearFilter;
-  grain.needsUpdate = true;
+  const grain = coatingTexture();
+  const anisotropy = Math.min(narrow() ? 2 : 4, renderer.capabilities.getMaxAnisotropy() || 1);
   let hdr;
 
   controls.addEventListener('change', render);
@@ -673,7 +669,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       composer?.dispose();
       neutral?.dispose();
       if (scene.environment !== neutral?.texture) scene.environment?.dispose();
-      fence && gl.deleteSync(fence);
+      while (fences.length) gl.deleteSync(fences.shift());
       clearTimeout(pickTimer);
       appearance?.skipTransition?.();
       if (current?.userData.rig) {
@@ -792,10 +788,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     appearance?.skipTransition();
     if (current) host.dataset.switching = 'true';
     controls.enabled = false;
-    if (fence) {
-      gl.deleteSync(fence);
-      fence = null;
-    }
+    while (fences.length) gl.deleteSync(fences.shift());
     const layout = layouts[row.id];
     rowWidth = layout.top_mm / 1000;
     cancelAnimationFrame(frame);
@@ -840,7 +833,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       a.mobile && (narrow() || software) && params.get('quality') !== 'full';
     const choices = [light && a.mobile, a.primary, a.fallback].filter(Boolean);
     const session = controlLife.signal;
-    const dressingTask = loadSet(row.id, initialMode, session)
+    const dressingTask = loadSet(row.id, initialMode, session, codec)
       .then((set) => {
         if (session.aborted) {
           set.dispose();
@@ -906,6 +899,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       scene.background = new T.Color(0xece9e1);
       const rig = new T.Group();
       scene.add(rig);
+
       current.userData.rig = rig;
       const floor = new T.Mesh(
         new T.PlaneGeometry(50, 50),
@@ -956,7 +950,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       const key = (rig.userData.key = new T.DirectionalLight(0xffebd6, 2.2));
       key.position.set(-3.1, 3.15, 2.85);
       key.castShadow = true;
-      const pixels = software ? 768 : narrow() ? 1024 : 2048;
+      const pixels = software ? 1024 : narrow() ? 1536 : 2048;
       key.shadow.mapSize.set(pixels, pixels);
       Object.assign(key.shadow.camera, {
         left: -1.45,
@@ -967,10 +961,10 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         far: 9,
       });
       key.shadow.camera.updateProjectionMatrix();
-      key.shadow.normalBias = 0.0012;
+      key.shadow.normalBias = 0.00085;
       key.shadow.bias = -0.000095;
       key.shadow.radius = 3.2;
-      key.shadow.intensity = 0.92;
+      key.shadow.intensity = 0.84;
       rig.add(key);
       const fill = (rig.userData.fill = new T.DirectionalLight(0xe1edff, 0.7));
       fill.position.set(2, 1, 1);
@@ -985,29 +979,13 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         if (!o.isMesh) return;
         o.castShadow = o.receiveShadow = true;
         for (const m of [].concat(o.material)) {
-          if (m.name.startsWith('Lacquer') && o.geometry.attributes.uv) {
-            m.bumpMap = grain;
-            m.bumpScale = 0.000025;
-            m.roughness = 0.39;
-            m.needsUpdate = true;
-          }
-          if (m.name.startsWith('Oak') && m.map) {
-            m.roughness = 0.45;
-            m.bumpMap = m.map;
-            m.bumpScale = 0.00038;
-            m.onBeforeCompile = (shader) => {
-              shader.fragmentShader = shader.fragmentShader.replace(
-                '#include <roughnessmap_fragment>',
-                '#include <roughnessmap_fragment>\nroughnessFactor=clamp(.59-.34*diffuseColor.g,.36,.55);',
-              );
-            };
-            m.needsUpdate = true;
-          }
+          if (/^(Oak|Lacquer)/.test(m.name) && o.geometry.attributes.uv)
+            applySurface(m, m.name.startsWith('Oak'), grain, anisotropy);
           if (m.name.startsWith('Champagne')) {
             m.color.setRGB(0.81, 0.55, 0.29);
             m.metalness = 0.96;
             m.roughness = 0.29;
-            m.envMapIntensity = 1.45;
+            m.envMapIntensity = 1.17;
           }
           if (m.name.startsWith('3670')) m.color.setRGB(0.52, 0.53, 0.55);
         }
@@ -1018,6 +996,8 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     if (layouts[row.id]) {
       const rig = current.userData.rig;
       const roomFloor = rig.children[0];
+      const probe = software ? null : bounceFor(row.id,initialMode);
+      if (probe) rig.add(probe);
       const switcher = document.createElement('button');
       switcher.id = 'bathSwitch';
       switcher.style.cssText =
@@ -1140,7 +1120,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
             i = row.collection === 'Craye' ? 0 : preferred[row.collection];
           const [tile, wall, floor, stone, metal, exp, env] = palette[i];
           renderer.toneMappingExposure = exp * (software ? 0.99 : 1.02);
-          scene.environmentIntensity = env * 0.58;
+          scene.environmentIntensity = env * (probe && !software ? .46 : .58);
           key.color.setHex([0xfff2db, 0xffddb6, 0xfffaf4, 0xe3efff][i]);
           key.intensity = [3.15, 2.95, 3.22, 1.86][i];
           fill.intensity = i === 3 ? 0.27 : 0.41;
@@ -1381,7 +1361,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       return obj;
     }
     function boxAt(g, x, y, z, w, h, d, m = divider) {
-      return solid(g, new T.BoxGeometry(w, h, d), m, x, y, z);
+      return solid(g, detailBox(w, h, d, m === fitting), m, x, y, z);
     }
     for (const old of mounts) {
       const bounds = new T.Box3().setFromObject(old, true);
@@ -1531,7 +1511,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       for (const m of list) {
         m.color.setHex(metalColors[i]);
         m.metalness = i === 1 ? 0.42 : 0.94;
-        m.roughness = [0.28, 0.39, 0.13, 0.34, 0.36][i];
+        m.roughness = [0.295, 0.41, 0.19, 0.35, 0.37][i];
       }
     }
     // All dimensions are metres, in cabinet coordinates.
@@ -2356,8 +2336,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       for (const m of ext) {
         const src = original.get(m);
         m.map = pick < 2 ? src.map || oakTexture() : pick === 7 ? custom : null;
-        m.bumpMap = pick < 2 ? m.map : null;
-        m.bumpScale = 0.00038;
+        applySurface(m, pick < 2, grain, anisotropy);
         if (pick === native) m.color.copy(src.color);
         else
           m.color.set(
@@ -2367,9 +2346,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
                 ? '#9e765b'
                 : paints[pick][1],
           );
-        m.roughness = pick < 2 ? 0.45 : 0.38;
-        m.onBeforeCompile = pick < 2 ? oakShader : plain;
-        m.needsUpdate = true;
+
       }
       el('finishName').textContent = paints[pick]?.[0] || 'Custom sample';
       Array.from(el('sw').children).forEach((b, i) =>
@@ -2413,8 +2390,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       priceNow();
       render();
     }
-    const oakShader = [...ext][0].onBeforeCompile,
-      plain = () => {};
+
     let wood = null;
     function oakTexture() {
       if (wood || !painted) return wood;
@@ -2615,7 +2591,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         controls.target.lerpVectors(f.start, f.end, v);
         cam.position
           .setFromSphericalCoords(
-            T.MathUtils.lerp(f.r, f.distance, v),
+            f.r * Math.pow(f.distance / Math.max(.001, f.r), v),
             T.MathUtils.lerp(f.phi, f.polar, v),
             f.theta + f.delta * v,
           )
@@ -3070,6 +3046,8 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
           room,
           mode: initialMode,
           set: dressing,
+          mirrorRoots: arMirrors,
+          diamondFloor: ['Craye','Stafford'].includes(row.collection),
           options: () => ({
             isolated: !bathMode,
             room: styleSelect.value !== '4' || changed('mirror', 'frameFinish'),
@@ -3082,6 +3060,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
           }),
         });
         atlas = instance;
+        stage.dataset.texture = dressing.maps.every(m=>m.isCompressedTexture) ? 'ktx2' : 'webp';
         session.addEventListener(
           'abort',
           () => {

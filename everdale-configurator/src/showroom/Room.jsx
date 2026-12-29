@@ -78,7 +78,7 @@ export default function Room({ query, Brand }) {
       history.replaceState(
         null,
         '',
-        '?mode=' + mode + '&model=' + model.id + '&mood=' + mood,
+        '?mode=' + mode + '&model=' + model.id + '&mood=' + mood + (location.hash === '#fps' ? '#fps' : ''),
       );
     const item = active.current;
     if (item)

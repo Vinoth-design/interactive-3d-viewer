@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { slides, image, styles, packages, models } from './design';
 import { collectionsFor } from './catalog';
 import Room from './Room';
 import './showroom.css';
+import './presentation.css';
 
 function Brand() {
   return (
@@ -13,34 +14,58 @@ function Brand() {
 }
 
 function Hero() {
+  const slidesRef = useRef([]);
+  const requested = useRef(0);
+  // Never dissolve into an undecoded slide on a slow connection.
+  async function reveal(i) {
+    const id = ++requested.current;
+    const next = (i + slides.length) % slides.length;
+    const img = slidesRef.current[next];
+    try {
+      await img.decode();
+      if (id === requested.current) select(next);
+    } catch {
+      if (id === requested.current) pause(true);
+    }
+  }
   const [slide, select] = useState(0);
   const [paused, pause] = useState(
     () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   useEffect(() => {
     if (paused) return;
-    const timer = setTimeout(() => select((slide + 1) % 4), 7500);
-    return () => clearTimeout(timer);
+    let timer;
+    function schedule() {
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(() => reveal(slide + 1), 7500);
+    }
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
   }, [slide, paused]);
   useEffect(() => {
     function arrows(e) {
       if (document.querySelector('dialog[open]')) return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         pause(true);
-        select((n) => (n + (e.key === 'ArrowRight' ? 1 : 3)) % 4);
+        reveal(slide + (e.key === 'ArrowRight' ? 1 : -1));
       }
     }
     window.addEventListener('keydown', arrows);
     return () => window.removeEventListener('keydown', arrows);
-  }, []);
+  }, [slide]);
   function jump(i) {
     pause(true);
-    select((i + 4) % 4);
+    reveal(i);
   }
   const all = '/showroom/package';
   return (
     <section
       className="hero"
+      data-paused={paused}
       aria-label="Vanity inspiration"
       style={{
         '--tone': ['48 36 25', '51 38 26', '23 30 43', '53 45 36'][slide],
@@ -54,7 +79,11 @@ function Hero() {
           data-active={slide === i}
           src={image(id)}
           alt=""
-          fetchPriority={slide === i ? 'high' : 'low'}
+          ref={(node) => {
+            slidesRef.current[i] = node;
+          }}
+          decoding="async"
+          fetchpriority={slide === i ? 'high' : 'low'}
         />
       ))}
       <header>
@@ -96,7 +125,13 @@ function Hero() {
             <img src={image(dot, 'svg')} alt="" />
           </button>
         ))}
-        <button className="pause" onClick={() => pause(!paused)}>
+        <button
+          className="pause"
+          onClick={() => {
+            ++requested.current;
+            pause(!paused);
+          }}
+        >
           {paused ? 'Play' : 'Pause'}
         </button>
         <button
@@ -128,7 +163,12 @@ function ChoiceCard({ item, active, onSelect }) {
       aria-pressed={active}
     >
       <span className="photo">
-        <img src={image(file)} alt="" style={{ left: x + '%' }} />
+        <img
+          src={image(file)}
+          decoding="async"
+          alt=""
+          style={{ left: x + '%' }}
+        />
       </span>
       <span className="caption">
         <strong>{title}</strong>

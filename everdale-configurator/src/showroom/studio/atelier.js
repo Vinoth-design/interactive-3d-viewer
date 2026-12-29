@@ -2,17 +2,14 @@
 // Both cameras are fixed in world space. The user's camera is independent.
 // Depth tests keep foreground colors off surfaces hidden behind the product.
 import * as T from 'three';
+import { loadPlate } from './radiance';
 import paths from './paths.json';
 import { url } from './geometry';
 
-export async function loadSet(id, mode, signal) {
+export async function loadSet(id, mode, signal, codec) {
   const path = id + '-' + mode + '-';
-  const requests = ['00', '60'].map(async (frame) => {
-    const response = await fetch(url(path + frame + '.webp'), { signal });
-    if (!response.ok) throw Error('Missing room view');
-    return response.blob();
-  });
-  const packed = await Promise.all([
+  const requests = ['00','60'].map(frame => loadPlate(path+frame,signal,codec));
+  const results = await Promise.allSettled([
     fetch(url(id.split('-')[0] + '-decor.bin'), { signal }).then(
       async (response) => {
         if (!response.ok) throw Error('Missing room dressing');
@@ -23,6 +20,12 @@ export async function loadSet(id, mode, signal) {
     ),
     ...requests,
   ]);
+  const failure=results.find(r=>r.status==='rejected');
+  if(failure){
+    for(const {value} of results.slice(1)) { value?.image.close?.();value?.dispose(); }
+    throw failure.reason;
+  }
+  const packed=results.map(r=>r.value);
   const group = new T.Group();
   const bytes = packed.shift();
   const n = new DataView(bytes).getUint32(0, true);
@@ -69,26 +72,13 @@ export async function loadSet(id, mode, signal) {
     mesh.receiveShadow = true;
     group.add(mesh);
   }
-  const maps = await Promise.all(
-    packed.map(async (blob) => {
-      const img = await createImageBitmap(blob, {
-        imageOrientation: 'flipY',
-        colorSpaceConversion: 'none',
-      });
-      const texture = new T.Texture(img);
-      texture.flipY = false;
-      texture.generateMipmaps = true;
-      texture.minFilter = T.LinearMipmapLinearFilter;
-      texture.needsUpdate = true;
-      return texture;
-    }),
-  );
+  const maps = packed;
   return {
     group,
     maps,
     dispose() {
       for (const map of maps) {
-        map.image.close();
+        map.image.close?.();
         map.dispose();
       }
     },
@@ -116,12 +106,15 @@ const vertexShader = `
     vec4 p=modelMatrix*vec4(position,1.);
     projectedA=viewA*p;projectedB=viewB*p;
     roomPosition=p.xyz;
-    n=mat3(modelMatrix)*normal;
+    n=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
     gl_Position=projectionMatrix*viewMatrix*p;
   }`;
 const fragmentShader = `
   uniform sampler2D plateA,plateB,depthA,depthB;
   uniform float blend;
+  uniform bool inMotion;
+  uniform float focusDistance;
+  uniform float lensStrength;
   uniform float architectural;
   uniform float retail;
   uniform vec3 base;
@@ -134,10 +127,11 @@ const fragmentShader = `
   uniform bool mirror;
   uniform int finish;
   uniform float halfWidth;
+  uniform bool diamondFloor;
   // Each capture records the first visible material and its depth. A view
   // looking straight ahead may still have a different height and distance.
   float matchesSurface(sampler2D mask,vec2 uv){
-    return 1.-step(.5,abs(texture2D(mask,uv).r*255.-surface));
+    return 1.-step(.5,abs(textureLod(mask,uv,0.).r*255.-surface));
   }
   float visibility(vec4 p,sampler2D depth,sampler2D mask,vec2 uv){
     vec2 border=min(uv,1.-uv);
@@ -146,6 +140,7 @@ const fragmentShader = `
     // Reject the antialiased fringe of a foreground object on a distant wall.
     float z=texture2D(depth,uv).r;
     float center=1.-smoothstep(.012,.045,p.w-6.4/(32.-31.8*z));
+    if(inMotion)return center;
     vec2 d=pixel*1.65;
     vec4 adjacent=vec4(texture2D(depth,uv+d).r,texture2D(depth,uv-d).r,
       texture2D(depth,uv+vec2(d.x,-d.y)).r,texture2D(depth,uv+vec2(-d.x,d.y)).r);
@@ -159,6 +154,7 @@ const fragmentShader = `
     if(max(abs(uv.x-.5),abs(uv.y-.5))>.53)return acc;
     vec2 d=3.5*pixel;
     for(int i=0;i<6;i++){
+      if(inMotion && i>=2)break;
       for(int j=0;j<8;j++){
         int k=j<4?j:j+1;
         vec2 dir=vec2(float(k%3-1),float(k/3-1));
@@ -183,7 +179,8 @@ const fragmentShader = `
     vec2 edge=vec2(1.59,1.18)-abs(hit-vec2(-.39,1.61));
     float pane=smoothstep(-.035,.035,min(edge.x,edge.y));
     float mullion=abs(mod(hit.x+1.98+.265,.53)-.265);
-    float bars=1.-smoothstep(.004,.042,min(mullion,min(abs(hit.y-2.18),abs(hit.y-.43))));
+    float blur=clamp(length(fwidth(hit)),.008,.035);
+    float bars=1.-smoothstep(.004,.032+blur,min(mullion,min(abs(hit.y-2.18),abs(hit.y-.43))));
     vec3 sky=mix(vec3(.89,.877,.853),vec3(1.,.994,.98),smoothstep(.42,2.79,hit.y));
     float bounce=smoothstep(-.9,.55,hit.y);
     vec3 wall=mix(vec3(.74,.68,.61),vec3(.91,.87,.81),bounce);
@@ -202,7 +199,10 @@ const fragmentShader = `
     float lightwell=smoothstep(-.03,.03,min(.485-abs(hit.x-1.775),1.14-abs(hit.y-1.49)));
     float slat=smoothstep(.004,.038,abs(mod(hit.x-1.295+.16,.32)-.16));
     wall=mix(wall,mix(vec3(.48,.36,.27),sky,slat),lightwell);
-    return mix(wall,mix(sky,vec3(.37,.32,.28),bars*.63),pane);
+    // Silvered glass has a slight tint. Keep sky detail below display white.
+    sky*=vec3(.96,.975,.985)*(.96+.035*smoothstep(.43,2.2,hit.y));
+    vec3 reflection=mix(wall,mix(sky,vec3(.37,.32,.28),bars*.63),pane);
+    return reflection*vec3(.975,.988,.982);
   }
   // The niche back, shelf decks and vanity top are seen at a grazing
   // angle in both captures. Shade these receivers in local coordinates
@@ -211,16 +211,19 @@ const fragmentShader = `
   // Keep this in source space so the shadow stays put during an orbit.
   float shadeBehind(vec4 p){
     vec2 q=.5+.5*p.xy/p.w;
+    if(p.w<=0. || any(greaterThan(abs(q-.5),vec2(.5)))) return 0.;
     float weight=0.;
+    float count=inMotion?4.:16.;
     for(int i=0;i<16;i++){
-      float radius=sqrt((float(i)+.5)/16.);
+      if(float(i)>=count)break;
+      float radius=sqrt((float(i)+.5)/count);
       float angle=float(i)*2.399963;
       vec2 shift=vec2(-5.,3.)+radius*vec2(cos(angle),sin(angle))*13.;
-      float z=texture2D(depthB,q+pixel*shift).r;
+      float z=textureLod(depthB,q+pixel*shift,0.).r;
       float gap=p.w-6.4/(32.-31.8*z);
       weight+=smoothstep(.025,.095,gap)*(1.-smoothstep(.47,.82,gap));
     }
-    return weight/16.;
+    return weight/count;
   }
   vec3 shelfLight(vec3 p){
     float side=abs(p.x-1.45);
@@ -233,6 +236,7 @@ const fragmentShader = `
   }
   void main(){
     vec3 local=roomPosition-origin;
+    if(mirror){gl_FragColor=vec4(glazing(),1.);return;}
     // Use the actual finish on the narrow horizontal top edges.
     if(finish==8 && n.y>.75){
       gl_FragColor=vec4(base*vec3(1.08,1.04,1.)+.04,1.);return;
@@ -247,7 +251,7 @@ const fragmentShader = `
       float edge=smoothstep(-2.45,-2.05,local.x)*smoothstep(.56,1.08,abs(local.x));
       float fade=smoothstep(.04,.22,local.y);
       float shade=shadeBehind(projectedB);
-      float daylight=.018*sin(local.x*11.+local.y*18.+.5*sin(local.x*9.));
+      float daylight=.032*smoothstep(-2.4,-.6,local.x)*smoothstep(.0,1.7,local.y);
       vec3 plaster=vec3(.856,.803,.747)*(.94+.06*fade+daylight-.16*shade);
       gl_FragColor=vec4(plaster*(.97+.03*edge),1.);return;
     }
@@ -277,18 +281,25 @@ const fragmentShader = `
       vec2 xy=local.xz+vec2(0.,.246);
       float edge=smoothstep(.17,.255,abs(xy.y));
       float shade=1.-smoothstep(.07,.23,length(xy*vec2(.94,1.15)));
-      float grain=.01*sin(56.*xy.y+3.*sin(5.*xy.x)+sin(xy.y*93.));
-      vec3 stone=vec3(.88,.845,.806)*(.98-.165*shade+.034*edge)+grain;
+      float grain=.005*sin(56.*xy.y+3.*sin(5.*xy.x)+sin(xy.y*93.));
+      float contact=1.-smoothstep(.075,.145,length(xy));
+      float window=pow(clamp(1.-dot(normalize(cameraPosition-roomPosition),vec3(0,1,0)),0.,1.),5.);
+      vec3 stone=vec3(.88,.845,.806)*(.98-.165*shade+.034*edge-.095*contact)+grain+window*.025;
       gl_FragColor=vec4(stone,1.);return;
     }
-    if(mirror){gl_FragColor=vec4(glazing(),1.);return;}
+
     vec2 a=.5+.5*projectedA.xy/projectedA.w;
     vec2 b=.5+.5*projectedB.xy/projectedB.w;
     float va=visibility(projectedA,depthA,maskA,a);
     float vb=visibility(projectedB,depthB,maskB,b);
     float wa=(1.-blend)*va, wb=blend*vb;
     if(wa+wb<.001){wa=va;wb=vb;}
-    vec3 A=texture2D(plateA,a).rgb, B=texture2D(plateB,b).rgb;
+    // Depth-dependent circle of confusion measured in the source images.
+    // Filter each surface independently so the background cannot blur the product.
+    float metres=max(.05,-(viewMatrix*vec4(roomPosition,1.)).z);
+    float delta=abs(metres-focusDistance);
+    float coc=lensStrength*smoothstep(.26,1.45,delta)*min(2.4,7.*delta/metres);
+    vec3 A=texture2D(plateA,a,coc).rgb, B=texture2D(plateB,b,coc).rgb;
     vec3 projected=(A*wa+B*wb)/max(wa+wb,.00001);
     float intensity=.86+.17*dot(normalize(n),normalize(vec3(-1.,.73,.59)));
     vec3 fallback=base*intensity;
@@ -307,13 +318,24 @@ const fragmentShader = `
     // Outside both camera frustums show a continuous floor in world units.
     // Extending the last texel would streak the runner on portrait screens.
     vec2 stone=roomPosition.xz;
-    float lower=1.-smoothstep(-.068,.007,mix(a.y,b.y,blend));
+    // A portrait lens can see behind a capture camera. Avoid flipping UVs
+    // there, and continue the physical tile pattern through the lower edge.
+    float lower=1.-smoothstep(-.035,.026,mix(projectedA.w>0.?a.y:-1.,projectedB.w>0.?b.y:-1.,blend));
     if(lower>.0 && architectural>.5 && roomPosition.y<-.32) {
       vec2 tile=abs(fract(stone/1.22+.5)-.5);
-      float line=1.-smoothstep(.0005,.0025,min(tile.x,tile.y));
+      float joint=min(tile.x,tile.y);
+      float line=1.-smoothstep(.0005,.0025+min(.015,fwidth(joint)),joint);
       float grain=.005*sin(stone.x*15.+sin(stone.y*29.))+.01*sin(stone.x*6.24+stone.y*4.1);
       float light=.92+.08*cos(stone.x*1.51-.6*stone.y);
-      finalLight=mix(finalLight,vec3(.758,.704,.644)*light+grain-line*.042,lower);
+      vec3 paving=vec3(.758,.704,.644)*light+grain-line*.042;
+      if(diamondFloor){
+        vec2 cells=local.xz/.382;
+        float d=dot(abs(fract(cells)-.5),vec2(1.))-.5;
+        float aa=clamp(.5*fwidth(d),.002,.08);
+        float pale=smoothstep(-aa,aa,d);
+        paving=mix(vec3(.407,.365,.319),vec3(.804,.764,.704),pale)*light+grain;
+      }
+      finalLight=mix(finalLight,paving,lower);
     }
     if(finish==5 && abs(local.x)<.8 && matchesSurface(maskB,vec2(b.x,.883))>.5){
       // Continue the same vertical fluting behind the fittings. Sample
@@ -333,17 +355,39 @@ const fragmentShader = `
       float distanceToBase=length(max(abs(local.xz-vec2(.015,-.246))-vec2(halfWidth,.225),vec2(0.)));
       finalLight*=1.-.24*(1.-smoothstep(.13,.247,nearPot))-.13*(1.-smoothstep(0.,.135,distanceToBase));
     }
+    if(finish==8 || finish==9) {
+      // The two plates already include indirect light. Add only the moving
+      // part of the window reflection, in the same display space as the plates.
+      vec3 N=normalize(n), V=normalize(cameraPosition-roomPosition);
+      vec3 R=reflect(-V,N);
+      float grazing=pow(1.-clamp(dot(V,N),0.,1.),5.);
+      float sky=smoothstep(-.45,.65,R.y);
+      float panel=smoothstep(.70,.98,dot(R,normalize(vec3(-.74,.33,.65))));
+      if(finish==9) {
+        finalLight+=vec3(1.,.905,.73)*(.11*panel+.035*grazing+.04*(sky-.5));
+      } else {
+        finalLight+=vec3(.95,.97,1.)*(.022*panel+.035*grazing*sky);
+      }
+    }
     if(finish==4) {
-      float rim=pow(1.-abs(dot(normalize(n),normalize(cameraPosition-roomPosition))),2.);
+      float rim=pow(max(0.,1.-abs(dot(normalize(n),normalize(cameraPosition-roomPosition)))),2.);
       vec3 ceramic=vec3(.886,.848,.802)*(.97+.16*n.y-.06*n.x)+rim*.08;
       finalLight=mix(ceramic,finalLight,.45*cover);
     }
     if(retail>.5 && abs(n.x)>.89){
-      float grain=sin(roomPosition.z*631.+.95*sin(5.*roomPosition.y))*.009+sin(roomPosition.z*1220.+1.1*sin(3.*roomPosition.y))*.008;
+      float z=roomPosition.z;
+      float y=roomPosition.y;
+      float warp=.0018*sin(7.*y+z*24.)+.003*sin(2.6*y+z*41.);
+      float fade=1.-smoothstep(.0015,.007,fwidth(z));
+      float grain=.013*sin((z+warp)*98.)+.009*sin((z+warp)*173.)+
+        fade*(.012*sin((z+warp)*631.)+.006*sin((z+warp)*1220.));
       vec3 side=base*vec3(.902,.872,.855)*(.86+.14*smoothstep(-.41,.19,roomPosition.y));
       if(base.r>base.b+.1)side+=grain;
       finalLight=mix(finalLight,side,.82*smoothstep(.89,.994,abs(n.x)));
     }
+    float air=lensStrength*smoothstep(.28,2.8,metres-focusDistance);
+    float sun=exp(-.48*pow(abs(local.x+1.2-.44*local.y),2.));
+    finalLight=mix(finalLight,vec3(.98,.90,.79),air*(.035+.07*sun));
     gl_FragColor=vec4(finalLight,1.);
   }`;
 
@@ -355,6 +399,8 @@ export function captureSet({
   mode,
   set,
   options,
+  mirrorRoots = [],
+  diamondFloor = false,
 }) {
   const data = [];
   const ids = new Map(), tagged = [];
@@ -418,9 +464,13 @@ export function captureSet({
     maskA: { value: views[0].target.texture },
     maskB: { value: views[1].target.texture },
     origin: { value: root.position.clone() },
+    diamondFloor: {value:diamondFloor},
     halfWidth: { value: new T.Box3().setFromObject(root).getSize(new T.Vector3()).x / 2 },
     pixel: { value: new T.Vector2(1/set.maps[0].image.width,1/set.maps[0].image.height) },
     blend: { value: 0 },
+    inMotion: {value:false},
+    focusDistance: {value:1},
+    lensStrength: {value:0},
   };
   const materials = new Map();
   let liveInterior = false;
@@ -452,6 +502,7 @@ export function captureSet({
               original.name === 'Smoked oak' ? 5 :
               original.name === 'Plaster' ? 6 :
               original.name === 'Limestone' ? 7 :
+              /Champagne|Satin brass|Brushed/.test(original.name) ? 9 :
               key === 'cabinet' && /Lacquer|Oak/i.test(original.name) ? 8 : 0 },
             retail: {
               value: mode !== 'complete' && !set.group.visible ? 1 : 0,
@@ -484,16 +535,40 @@ export function captureSet({
   }
   collect(root, 'cabinet');
   collect(room, 'room');
+  // A custom mirror replaces the original silhouette and cannot sample its
+  // depth mask. The procedural return wall depends only on the eye and origin.
+  const mirrors = new Set(mirrorRoots.flatMap(root => {
+    const glass = [];
+    root.traverse(o => {
+      if (o.isMesh && o.material.name.startsWith('Silver mirror')) glass.push(o);
+    });
+    return glass;
+  }));
+  let reflection;
+  if (mirrors.size) {
+    reflection = new T.ShaderMaterial({
+      vertexShader, fragmentShader,
+      uniforms: { ...uniforms, mirror: { value:true }, finish: { value:0 },
+        architectural: {value:0}, retail: {value:0}, base: {value:new T.Color()},
+        surface: {value:0} },
+      toneMapped:false,
+    });
+
+    for (const mesh of mirrors) data.push([mesh,reflection,'reflection',mesh.material]);
+  }
   let changed = [];
   return {
-    before(angle) {
+    before(angle, moving, focus, lens) {
+      uniforms.inMotion.value = moving;
+      uniforms.focusDistance.value = focus;
+      uniforms.lensStrength.value = lens;
       const live = options();
       const p = T.MathUtils.clamp(1 + angle / 0.39, 0, 1);
       uniforms.blend.value = p * p * (3 - 2 * p);
       if (!live.isolated) {
         for (const row of data) {
           const [mesh, mat, key] = row;
-          if (live[key] || !mesh.visible) continue;
+          if (live[key] || !mesh.visible || (key !== 'reflection' && mirrors.has(mesh))) continue;
           mesh.material = mat;
           changed.push(row);
         }
@@ -505,6 +580,7 @@ export function captureSet({
       changed.length = 0;
     },
     dispose() {
+      reflection?.dispose();
       for (const mat of materials.values()) mat.dispose();
       for (const { target } of views) target.dispose();
       set.dispose();

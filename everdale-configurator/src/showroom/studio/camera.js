@@ -25,7 +25,9 @@ export function framing(w, h, width, mode, rail) {
     cx,
     cy,
     target,
-    radius: Math.max(physicalRadius, radius),
+    // Cycles supplies overscan for re-projection. Crop into it without
+    // changing the capture cameras or cutting off a wide cabinet.
+    radius: Math.max(physicalRadius * (complete ? .88 : .94), radius),
     azimuth,
     polar: Math.PI / 2 - tilt,
   };
