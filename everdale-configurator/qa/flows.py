@@ -17,7 +17,7 @@ with sync_playwright() as pw:
   p.click('.pitch .primary');p.click('.wizard footer .primary');p.click('.wizard footer .primary')
   p.wait_for_selector('.rail')
   print('journey',w,p.evaluate('document.documentElement.scrollWidth'))
-  for i in range(10):p.locator('.arrows button').last.evaluate('b=>b.click()')
+  for i in range(10):p.get_by_role('button',name='Next',exact=True).evaluate('b=>b.click()')
   assert p.locator('.rail button').count()==6
   p.get_by_text('Grid view',exact=True).click();p.wait_for_selector('dialog[open]');p.keyboard.press('Escape')
   p.get_by_text('Filters',exact=True).click();p.wait_for_selector('dialog[open]');p.keyboard.press('Escape')
@@ -28,8 +28,15 @@ with sync_playwright() as pw:
   assert p.locator('canvas').count()==1 and not p.is_visible('#family') and not p.is_visible('#set')
   assert not p.is_visible('.personal')
   p.click('.order button:last-child')
-  assert p.is_visible('#topPanel')==(mode!='cabinet')
-  assert p.is_visible('#fixtures')==(mode=='complete')
+  labels=['Cabinet','Vanity Top','Faucet','Mirror'][:{'cabinet':1,'combo':2,'complete':4}[mode]]
+  tabs=p.locator('.steps [role=tab]')
+  assert tabs.all_text_contents()==labels
+  for i in range(len(labels) if mode != 'cabinet' else 0):
+   tabs.nth(i).click()
+   assert p.locator('[role=tabpanel]:visible').count()==1
+   assert p.locator('[role=tabpanel]:visible').get_attribute('aria-labelledby')==tabs.nth(i).get_attribute('id')
+  if mode != 'cabinet': tabs.first.click()
+  assert p.is_visible('#cabinetStep')
   print('ready',mode,p.locator('#model').inner_text(),p.url)
   p.wait_for_selector('[data-camera=front]')
   p.screenshot(path=mode+'.jpg',timeout=90000)

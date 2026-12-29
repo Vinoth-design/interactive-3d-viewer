@@ -1,4 +1,3 @@
-import StudioFilm from './StudioFilm';
 import React, { useEffect, useState } from 'react';
 import { slides, image, styles, packages, models } from './design';
 import { collectionsFor } from './catalog';
@@ -82,7 +81,6 @@ function Hero() {
             Explore all styles
           </a>
         </div>
-        <StudioFilm onOpen={() => pause(true)} />
       </div>
       <footer aria-label="Slideshow controls">
         <span aria-live={paused ? 'polite' : 'off'}>0{slide + 1} / 04</span>

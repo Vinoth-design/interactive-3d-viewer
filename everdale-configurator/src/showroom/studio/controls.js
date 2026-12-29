@@ -18,6 +18,8 @@ export function controlsHTML() {
  <div id="stage" aria-label="Interactive vanity"></div>
  <div class="workbench">
  <div id="tools36" class="glass">
+ <button id="showStore"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>Showroom</button>
+ <button id="arView"><svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M12 6l-5 3v6l5 3 5-3V9zM7 9l5 3 5-3m-5 3v6"/></svg>View in AR</button>
  <button id="returnPhoto" aria-label="View room render and film">Studio</button><button id="full" aria-label="Toggle fullscreen">⛶</button><select id="camera36" aria-label="Camera preset">${fields.camera36}</select>
  <button id="out36" aria-label="Zoom out">−</button><button id="in36" aria-label="Zoom in">+</button>
  <button id="home36" aria-label="Reset camera">↺</button></div>
@@ -40,21 +42,37 @@ export function controlsHTML() {
  <div id="options">
  <div hidden>${select('set', 'Package')}</div>
  <section class="finish"><div class="row"><strong>Finish</strong><span id="finishName"></span></div><div id="sw"></div></section>
- <div class="personal"><small>Personalize</small><details><summary>Hardware</summary>
- <div class="duo"><div>${select('pull', 'Drawer pull')}</div><div>${select('knob', 'Door knob')}</div></div>
- ${select('metal', 'Hardware finish')}<p id="drill" hidden>Confirm hole spacing before ordering replacement hardware.</p></details>
- <details><summary>Storage</summary>${select('interior', 'Under-sink storage')}
- <button id="extend" hidden>Extend tray</button>${select('storage', 'Top drawers')}</details>
- <details id="topPanel"><summary>Vanity top</summary>${select('topType', 'Top design')}${select('stone', 'Top finish')}${select('splash', 'Backsplash')}
- <div class="duo"><div><label id="bowlLabel" for="bowl">Vessel bowl</label><select id="bowl">${fields.bowl}</select></div></div>
- <p id="topNote"></p><button id="topZoom">View top ↗</button></details>
- <div id="bathOptions"><div id="fixtures"><details><summary>Faucet</summary>${select('faucet', 'Faucet type')}${select('tap', 'Faucet finish')}</details>
- <details><summary>Mirror & lighting</summary>${select('mirror', 'Mirror shape')}<div>${select('frameFinish', 'Mirror & light finish')}</div></details></div></div>
+ <label class="measureChoice">Product dimensions<input type="checkbox" role="switch" name="measure" value="on"></label>
+ <section class="personal">
+ <h2>Personalization</h2>
+ <div class="steps" role="tablist" aria-label="Personalization"></div>
+ <div class="stepContent" id="cabinetStep">
+ <div>${select('metal', 'Hardware color')}</div>
+ <div><div>${select('pull', 'Handle type')}</div><div>${select('knob', 'Knob type')}</div></div>
+ <p id="drill" hidden>Confirm hole spacing before ordering replacement hardware.</p>
+ <div>${select('interior', 'Storage')}</div>
+ <button id="extend" hidden>Extend tray</button><div>${select('storage', 'Top drawers')}</div>
+ </div>
+ <div id="topPanel"><div class="stepContent" id="topStep">
+ <div>${select('topType', 'Top design')}</div><div>${select('stone', 'Top finish')}</div>
+ <div>${select('splash', 'Backsplash')}</div>
+ <div><label id="bowlLabel" for="bowl">Vessel bowl</label><select id="bowl">${fields.bowl}</select></div>
+ <p id="topNote"></p><button id="topZoom">View top ↗</button></div></div>
+ <div id="bathOptions"><div id="fixtures">
+ <div id="faucetStep" class="stepContent"><div>${select('faucet', 'Faucet type')}</div><div>${select('tap', 'Faucet finish')}</div></div>
+ <div id="mirrorStep" class="stepContent"><div>${select('mirror', 'Mirror shape')}</div><div>${select('frameFinish', 'Frame finish')}</div></div>
+ </div></div></section>
+ <div class="documents"><h2>Documentation</h2>
+ <button id="assembly">Assembly guide <span>Download PDF ↓</span></button>
+ <button id="catalog">Product catalog <span>Brochure PDF ↓</span></button>
+ <button id="dimensions">Vanity dimensions <span>PDF　›</span></button></div>
+ <details class="moreTools"><summary>More options</summary>
+ <div class="personalExtras">
  <details><summary>Custom texture</summary><p>Preview a JPG, PNG or WebP under 12 MB. Choose a catalog finish to save or share.</p>
  <input type="file" id="custom" aria-label="Upload finish texture" accept="image/jpeg,image/png,image/webp"><p id="feedback" role="status"></p></details>
  </div><details id="environment"><summary>Room atmosphere</summary><div id="moods"><label for="styleChoice">Lighting & surfaces</label></div><p>Room styling is for visualization only.</p></details>
- <details><summary>Product information</summary><p id="spec"></p><button id="units">Show millimetres</button><button id="exportSpec">Download selection</button></details>
- <details><summary>Price & SKU breakdown</summary><div id="lines"></div><small>Configuration SKU</small><p id="configSku"></p></details>
+ <details id="productInfo"><summary>Product information</summary><p id="spec"></p><button id="units">Show millimetres</button><button id="exportSpec">Download selection</button></details>
+ <details id="priceDetails"><summary>Price & SKU breakdown</summary><div id="lines"></div><small>Configuration SKU</small><p id="configSku"></p></details>
  <details id="restore"><summary>Save & share design</summary><div id="designTools"></div><label for="code">V35 design code</label><input id="code"><button id="restoreDesign">Apply code</button></details>
  <button id="reference">Original studio render ↗</button>${refs}
  <details id="review"><summary>Model review</summary>
@@ -62,7 +80,7 @@ export function controlsHTML() {
 <select id="reviewState"><option>Pending</option><option>Looks good</option><option>Needs changes</option></select>
 <label for="note">Notes for this size</label><textarea id="note" rows="3" maxlength="4000"></textarea>
 <p id="reviewResult" role="status"></p><button id="exportNotes">Download reviews (JSON)</button></details>
-<button id="reset">Reset personalization</button><button hidden id="jump"></button></div></div>
+<button id="reset">Reset personalization</button><button hidden id="jump"></button></details></div></div>
  <div class="studioFoot">
  <div class="saveRow"><button id="saveDesign">Save</button><button id="loadDesign">Load</button><button id="copyDesign">Share</button></div>
  <input id="shared" aria-label="Design code" hidden readonly><p id="result" role="status"></p>

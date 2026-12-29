@@ -29,6 +29,7 @@ export const schema = {
     ['Round 32 mm', 8],
     ['Square 30 mm', 12],
     ['Mushroom', 10],
+    ['Oval', 10],
   ],
   metal: [
     'Hardware finish',

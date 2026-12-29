@@ -208,7 +208,7 @@ export default function Room({ query, Brand }) {
       <div className="summary">
         <div className="glass info">
           <small>
-            {mode === 'complete' ? label : 'Store view'}
+            {mode === 'complete' ? 'Complete Setup' : 'Store view'}
             <span>
               0{index + 1} / 0{groups.length}
             </span>
@@ -276,13 +276,20 @@ export default function Room({ query, Brand }) {
           </button>
         </div>
         {shown.length > 1 && (
-          <div className="arrows">
+          <div className="arrows" role="group" aria-label="Step through collections">
             <button
               className="round glass"
               aria-label="Previous"
               onClick={() => step(-1)}
             >
               ‹
+            </button>
+            <button
+              className="round glass"
+              aria-label="Next"
+              onClick={() => step(1)}
+            >
+              ›
             </button>
             <button
               className="round glass filmShortcut"
@@ -299,13 +306,6 @@ export default function Room({ query, Brand }) {
               }
             >
               <Play size={15} fill="currentColor" aria-hidden="true" />
-            </button>
-            <button
-              className="round glass"
-              aria-label="Next"
-              onClick={() => step(1)}
-            >
-              ›
             </button>
           </div>
         )}

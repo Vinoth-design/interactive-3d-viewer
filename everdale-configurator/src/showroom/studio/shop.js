@@ -399,6 +399,8 @@ export async function createShop(mode, signal, software) {
   );
   plaster.position.set(5, 1.45, -0.635);
   hall.add(plaster);
+  const overhead = new T.Group();
+  hall.add(overhead);
   const floor = new Reflector(new T.PlaneGeometry(34, 28), {
     textureWidth: software ? 316 : 594,
     textureHeight: software ? 190 : 334,
@@ -427,6 +429,7 @@ export async function createShop(mode, signal, software) {
     walnut = [];
   const start = -5.65,
     end = spacing * 5 + 5.65;
+  const tracks = [], spots = [];
   // Continuous glazed facade, a track with individual spot heads and slatted end walls.
   for (const x of [start, end]) {
     walnut.push([x, 1.4, 1.56, 0.13, 2.8, 5.1]);
@@ -445,15 +448,15 @@ export async function createShop(mode, signal, software) {
     rails.push(
       [x, 1.4, 3.53, 0.045, 2.8, 0.056],
       [x, 2.21, 3.53, 1.075, 0.031, 0.06],
-      [x, 2.684, 1.18, 0.075, 0.18, 0.086],
     );
-    light.push([x, 2.592, 1.18, 0.069, 0.008, 0.078]);
+    tracks.push([x, 2.684, 1.18, 0.075, 0.18, 0.086]);
+    spots.push([x, 2.592, 1.18, 0.069, 0.008, 0.078]);
   }
-  rails.push(
-    [5, 2.78, 1.18, 23, 0.052, 0.048],
-    [5, 0.032, 3.53, 23, 0.066, 0.071],
-  );
+  rails.push([5, 0.032, 3.53, 23, 0.066, 0.071]);
+  tracks.push([5, 2.78, 1.18, 23, 0.052, 0.048]);
   solids(windows, rails, 0x362c24);
+  solids(overhead, tracks, 0x362c24);
+  solids(overhead, spots, 0xffedbe);
   for (const [side, i] of [
     [left, 0],
     [right, 1],
@@ -461,7 +464,7 @@ export async function createShop(mode, signal, software) {
     solids(side, fins.slice(i * 86, (i + 1) * 86), 0x85593b);
     solids(side, [walnut[i]], 0x4a281a);
   }
-  solids(hall, [[5, 2.838, 1.53, 23, 0.075, 4.32]], 0xe4d2b8);
+  solids(overhead, [[5, 2.838, 1.53, 23, 0.075, 4.32]], 0xe4d2b8);
   solids(windows, [[5, 1.52, 5.2, 26, 4.3, 0.1]], 0xfffae2);
   solids(windows, [[5, 0.42, 4.5, 26, 0.89, 0.1]], 0xb2bb89);
   for (let i = -2; i < 8; i++) {
@@ -620,6 +623,8 @@ export async function createShop(mode, signal, software) {
       const x = cam.position.x - hall.position.x;
       left.visible = x > start + 0.23;
       right.visible = x < end - 0.23;
+      // Cut away the roof before the eye crosses the lowest pendant.
+      overhead.visible = cam.position.y - hall.position.y < 2.55;
       windows.visible = cam.position.z - hall.position.z < 2.92;
     },
     setMood(mood) {

@@ -65,6 +65,6 @@ http
       res.writeHead(req.method === 'POST' ? 400 : 404).end('Unavailable');
     }
   })
-  .listen(4173, '127.0.0.1', () =>
-    console.log('http://127.0.0.1:4173/showroom'),
+  .listen(Number(process.env.PORT || 4173), '127.0.0.1', () =>
+    console.log('http://127.0.0.1:'+(process.env.PORT || 4173)+'/showroom'),
   );

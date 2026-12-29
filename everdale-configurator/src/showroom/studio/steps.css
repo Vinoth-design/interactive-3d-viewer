@@ -1,0 +1,275 @@
+/* HF 04 — product summary and the guided options panel. */
+@media (min-width: 1040px) and (min-height: 700px) {
+  .vs .room.continuous > .summary {
+    width: 322px;
+    right: 4.58%;
+    top: calc(50% - 6px);
+  }
+  .vs .continuous .summary .info {
+    padding: 21px 25px 20px;
+    border: 1px solid #fffdf78a;
+    background-color: #251b14c7;
+    border-radius:24px;
+    color:#fffdf7;
+    font:500 19px/23px var(--serif);
+  }
+  .vs .continuous .info small {
+    display:block;
+    font:600 12px/15px var(--sans);
+    letter-spacing:2px;
+  }
+  .vs .continuous .info small span {letter-spacing:1px;}
+  .vs .continuous .info h1 {
+    font:500 41px/50px var(--serif);
+    margin:6px 0;
+  }
+  .vs .continuous .info p {
+    font:500 14px/17px var(--sans);
+    color:#ecca97;
+    margin:7px 0 0;
+  }
+  .vs .room.continuous .info .gold {
+    min-height:46px;
+    width:209px;
+    margin-top:20px;
+    font:500 17px var(--sans);
+    background:#eac390;
+    color:#2c1e15;
+  }
+  .vs .room.continuous .summary .arrows {
+    justify-content:flex-start;
+    gap:16px;
+    margin-top:16px;
+  }
+  .vs .room.continuous .arrows .round {
+    border-radius:50%;
+    background:#241b16a3;
+    border:1px solid #fffdf78a;
+    backdrop-filter:blur(16px);
+    width:45px;
+    height:45px;
+    font:400 29px/1 var(--sans);
+  }
+  .vs .room.continuous .arrows .round:hover {background:#251b14e6}
+  .vs .room.continuous .arrows .filmShortcut {margin-left:auto}
+}
+.vs .room.live .liveRoot .configurator {
+  background-color: #201d1ae0;
+  color:#fffdf7;
+  border:1px solid #fffcf661;
+  --gold:#eac390;
+  --ink:#2c1e15;
+}
+.vs .liveRoot[data-special=false] .personalExtras {display:none}
+.vs .live .studioHead .row {align-items:flex-start}
+.vs .live .studioHead small {letter-spacing:2px}
+.vs .live .configurator #like {width:44px;height:44px;border:0;border-radius:10px;background:#fffdf71a}
+.vs .live .configurator #like[aria-pressed=true] {background:var(--gold);color:var(--ink)}
+.vs .live .order,.vs .live .steps {
+  display:flex; gap:0; background:#0004; border-radius:13px; padding:4px;
+}
+.vs .live .configurator .order button {
+  border:0;min-height:42px;font:600 15px var(--sans);padding:6px;
+}
+.vs .live .order button[aria-pressed=false],.vs .live #options .steps button[aria-selected=false] {background:transparent}
+.vs .live .configurator .studioScroll {border:0}
+.vs .live .configurator #widths {margin:8px 0 0;font-size:17px;font-weight:600}
+.vs .live .configurator #widths span {font-size:16px;font-weight:500}
+.vs .live .widthButtons button {font-size:16px;min-height:46px;padding:5px}
+.vs .live .widthButtons [aria-pressed=true]::before,.vs .live .stepChoices [aria-pressed=true]::before {content:'✓ ';font-weight:600}
+.vs .live .finish .row {justify-content:flex-start;gap:24px;font-size:17px}
+.vs .live #finishName {font-size:16px}
+.vs .live .configurator #sw {padding:3px 4px;gap:clamp(10px,1.2vw,18px);margin-top:10px;justify-content:space-between;flex-wrap:nowrap}
+.vs .live .configurator #sw button {
+  flex:0 1 36px;aspect-ratio:1;min-height:0;height:auto;padding:0;
+  box-shadow:0 0 0 3px #211e1b,0 0 0 4px #fff3;
+}
+.vs .live .configurator #sw button[aria-pressed=true]::after {content:'✓';font-size:17px;font-weight:700;color:white;text-shadow:0 1px 4px #000}
+.vs .live .configurator #sw button:is(:first-child,:nth-child(3))[aria-pressed=true]::after {color:#231b16;text-shadow:none}
+.vs .live .studioScroll h2 {font:600 17px/22px var(--sans);margin:0 0 12px}
+.vs .live .personal,.vs .live .documents {border-top:1px solid #fff3;padding:14px 0}
+.vs .live #options .steps button {flex:1 1 auto;border:0;font:500 14px var(--sans);min-height:40px;margin:0;padding:4px}
+.vs .live #options .steps button[aria-selected=true] {background:var(--gold);color:var(--ink)}
+.vs .live .stepField {display:grid;grid-template-columns:34% minmax(0,1fr);align-items:center;gap:6px;margin-top:7px}
+.vs .live .stepField label {margin:0;font:400 14px/1.35 var(--sans);color:#fffdf7}
+.vs .live .stepChoices {display:flex;gap:5px;min-width:0;}
+.vs .live #options .stepChoices button,.vs .live #options .moreChoices {
+  position:relative; display:grid;place-items:center; flex:auto;
+  padding:4px;min-width:0; margin:0;min-height:42px;
+  font:500 13px/1.25 var(--sans); background:#fffdf719;
+  border:1px solid transparent; border-radius:8px;text-align:center;
+}
+.vs .live #options .stepChoices button {display:block}
+.vs .live .configurator #options :is(.steps,.stepChoices) button:not(#sw button) {margin:0}
+.vs .live .configurator #options .stepChoices .moreChoices {min-width:52px}
+.vs .live .configurator #options .stepChoices button {white-space:normal;overflow-wrap:anywhere;}
+.vs .live .configurator #options .documents #dimensions {margin:0}
+.vs .live #options .stepChoices button[aria-pressed=true],.vs .live #options .moreChoices.picked {
+  background:#14534b;border:1px solid #65dcc0;color:white;
+}
+.vs .live #options .moreChoices select {position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+.vs .live #options .moreChoices:focus-within {outline:2px solid #fff}
+.vs .live #options .documents button {
+  display:flex;width:100%;align-items:center;justify-content:space-between;
+  font:400 15px var(--sans); padding:10px 14px; min-height:48px;
+  border:0;background:#fffdf715;margin:0;
+}
+.vs .live .documents button span {color:var(--gold);font-weight:500}
+.vs .live .moreTools>summary {font-size:14px;color:#f1d4ac;padding-top:10px}
+.vs .live .moreTools[open]>summary {margin-bottom:8px}
+.vs .live .studioFoot .row {margin:0}
+.vs .live .studioFoot #total {font-size:24px}
+.vs .live .studioFoot #checkout {font:600 17px var(--sans);min-height:46px;margin-top:6px}
+.vs .live .studioFoot p {margin-top:5px}
+@media(min-width:851px) and (min-height:651px) {
+ .vs .room.live {--rail:min(404px,39vw)}
+ .vs .room.live .liveRoot .configurator {
+    right:clamp(16px,2vw,28px);top:50%;bottom:auto;transform:translateY(-50%);
+    height:min(836px,calc(100dvh - 42px));border-radius:24px;
+ }
+ .vs .room.live .liveRoot[data-special=false] .configurator {height:min(655px,calc(100dvh - 42px))}
+ .vs .live .studioHead {padding:18px 23px 8px}
+ .vs .live .studioScroll {padding:3px 23px 0}
+ .vs .live .studioFoot {padding:6px 23px 12px}
+ .vs .live .studioFoot:has(#result:not(:empty)) {padding-top:0}
+ .vs .live .studioHead #model {font-size:39px}
+ .vs .live .studioHead {padding-top:14px;padding-bottom:4px}
+ .vs .live .configurator .finish {padding:14px 0}
+ .vs .live .configurator .personal,.vs .live .configurator .documents {padding:11px 0}
+ .vs .live .configurator .studioScroll h2 {margin-bottom:9px}
+ .vs .live .studioScroll {scrollbar-gutter:auto}
+ .vs .live .configurator .stepContent {min-height:0}
+ .vs .live .studioFoot #checkout {margin-top:5px}
+ .vs .live .studioFoot {padding:5px 23px 10px}
+ .vs .live .studioHead #status:empty {margin-bottom:8px}
+}
+@media(max-width:940px) {
+ .vs .live .stepField {grid-template-columns:30% minmax(0,1fr)}
+ .vs .live #options .steps button {font-size:13px}
+ .vs .live .stepField label {font-size:13px}
+ .vs .live .configurator #sw {gap:11px}
+}
+@media (max-width:850px) and (orientation:portrait), (max-width:620px) {
+ .vs .room.live .liveRoot .configurator {border-radius:18px 18px 0 0}
+ .vs .live .configurator .studioFoot {background:#201d1a}
+ .vs .live .configurator .personal {scroll-margin-top:5px}
+ .vs .live .configurator #widths {margin-top:2px}
+}
+@media(max-width:370px) {
+ .vs .live .stepField {grid-template-columns:minmax(0,1fr)}
+ .vs .live #options .steps button {font-size:12px;min-height:42px}
+}
+@media(prefers-reduced-transparency:reduce){
+ .vs .room.live .liveRoot .configurator,.vs .room.continuous .summary :is(.info,.round){background:#241e1b}
+}
+.vs .live :is(#showStore,#arView,.measureChoice,#assembly,#catalog){display:none}
+.vs .live .cabinetViewer :is(#bar,#panel36,#productInfo,.moreTools>summary,#tools36>:not(#showStore,#arView)){display:none!important}
+.vs .live .stockUI :is(.moreTools,.moreTools[open]){display:contents}
+.vs .live .cabinetViewer #tools36{border-radius:32px;display:flex;padding:5px;gap:2px}
+.vs .live .cabinetViewer #tools36 :is(#showStore,#arView){display:flex;align-items:center;gap:7px;border-radius:24px;padding:0 13px;min-height:40px;color:#fff;background:none;border:1px solid transparent}
+.vs .live .cabinetViewer #tools36 #showStore[aria-pressed=true]{background:#27594e;border-color:#b2d7c8}
+.cabinetViewer #tools36 svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6}
+.vs .live .cabinetViewer .viewModes{display:flex;left:50%;right:auto;transform:translateX(-50%);bottom:14px;max-width:98%;overflow:auto}
+
+
+
+
+.vs .live .stockUI #options .documents :is(#assembly,#catalog){display:flex;margin-top:6px}
+.vs .live .stockUI #options .documents button{margin-top:6px}
+.vs .live .liveRoot:not(.stockUI) #options .documents :is(#assembly,#catalog){display:none}
+.vs .live #stage .cabinetMeasures{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.cabinetMeasures path{stroke:#25483d;stroke-width:2;fill:none;filter:drop-shadow(0 0 1px white)}
+.cabinetMeasures rect{fill:#183d34}
+.cabinetMeasures text{font:600 13px var(--sans);fill:white}
+
+
+@media(max-width:680px){
+.vs .live .cabinetViewer #tools36{top:64px;right:8px}
+.vs .live .cabinetViewer .viewModes{gap:2px;padding:3px;bottom:5px}
+.vs .live .cabinetViewer .viewModes button{font-size:12px;padding:5px;white-space:normal;min-height:42px}
+}
+
+@media(max-width:680px){
+.vs .live .cabinetViewer #tools36{top:6px;right:6px;padding:3px}
+.vs .live .cabinetViewer #tools36 :is(#showStore,#arView){font-size:12px;padding:0 8px;gap:4px}
+.vs .live .cabinetViewer .viewModes{width:max-content;max-width:calc(100vw - 8px)}
+}
+.vs .live .cabinetViewer #options .measureChoice,
+.vs .live .stockUI #moods label {
+  display:flex;align-items:center;justify-content:space-between;
+  font:600 16px/1.4 var(--sans);color:var(--cream);margin:0 0 10px;
+}
+.vs .live .cabinetViewer #options .measureChoice{min-height:44px;cursor:pointer}
+.vs .live .measureChoice input[type=checkbox] {
+  appearance:none;position:relative;cursor:pointer;flex:none;
+  width:48px;height:28px;border:1px solid #d3c5b5;padding:0;margin:0;
+  border-radius:24px;background:#5b5049;
+}
+.vs .live .measureChoice input::after{
+  content:"";position:absolute;width:20px;height:20px;top:3px;left:3px;
+  background:#fff8ed;border-radius:50%;box-shadow:0 1px 4px #0004;
+}
+.vs .live .measureChoice input:checked{background:#286452;border-color:#a6dfca}
+.vs .live .measureChoice input:checked::after{transform:translateX(20px)}
+@media(prefers-reduced-motion:no-preference){
+  .measureChoice input::after{transition:transform .18s ease}
+}
+.vs .live .stockUI #environment{padding:14px 0;border-top:1px solid #fff3}
+.vs .live .stockUI #environment p{display:none}
+.vs .live dialog.arNotice{
+  position:fixed;inset:0;margin:auto;width:min(420px,calc(100vw - 32px));
+  max-height:calc(100dvh - 32px);overflow:auto;padding:clamp(20px,5vw,30px);
+  color:var(--cream);background:linear-gradient(145deg,#483b31fa,#271e19fa);
+  box-shadow:0 24px 90px #170d0866;border:1px solid #f3d7ad52;border-radius:24px;
+  text-align:center;font-family:var(--sans);
+}
+.vs .live dialog.arNotice::backdrop{background:#170f096e;backdrop-filter:blur(9px)}
+.arNotice .arHeader{display:flex;align-items:center;justify-content:space-between;color:var(--gold);font:600 12px var(--sans);letter-spacing:.12em}
+.vs .live .arNotice .arClose{border:1px solid #fff5;border-radius:50%;width:42px;height:42px;min-height:42px;padding:0;font-size:24px;line-height:1;background:#fff1;color:var(--cream)}
+.arNotice svg{color:var(--gold);margin:16px auto 12px}
+.vs .live .arNotice h2{font:500 38px/1.12 var(--serif);margin:0}
+.vs .live .arNotice p{font:400 16px/1.55 var(--sans);color:#f6e8d7;margin:14px auto 24px}
+.vs .live .arNotice .arBack{width:100%;min-height:48px;border:0;background:var(--gold);color:#271d16;border-radius:12px;font:600 15px var(--sans)}
+.vs .live :is(.measureChoice input,.arNotice button):focus-visible{outline:3px solid #ffda99;outline-offset:3px}
+.vs .live .cabinetViewer #options .measureChoice input[type=checkbox]{min-height:28px;max-height:28px;box-sizing:border-box}
+.vs .live dialog.arNotice form button{display:flex;align-items:center;justify-content:center;text-align:center;text-transform:none}
+/* Cabinet-only quote panel */
+.vs .live .cabinetQuote :is(.moreTools,#dimensions,#drill,#extend,#status,.studioFoot>.row,.studioFoot>p:not(#result),.stepField:has(#interior,#storage)){display:none!important}
+.vs .live .cabinetQuote .configurator #options .documents :is(#assembly,#catalog){display:flex;margin-top:9px;font-size:14px;gap:6px;text-align:left}
+.vs .live .cabinetQuote #catalog span{text-align:right}
+.vs .live .cabinetQuote .order button[aria-pressed=true]{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.vs .live .cabinetQuote #cabinetStep .stepField{grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0 0}
+.vs .live .cabinetQuote #cabinetStep .stepField label{font-size:15px}
+.vs .live .cabinetQuote #cabinetStep .stepChoices{max-width:230px;gap:8px}
+.vs .live .cabinetQuote #options .stepChoices button{font-size:14px;flex:1 1 0}
+.vs .live .cabinetQuote .studioFoot #checkout{margin:0}
+.vs .live .cabinetQuote .configurator{background-color:#30261dde;backdrop-filter:blur(22px)}
+@media(max-height:820px) and (min-width:1040px){
+ .vs .live .cabinetQuote .configurator :is(.personal,.documents,.finish){padding:9px 0}
+ .vs .live .cabinetQuote #cabinetStep .stepField{gap:5px;margin-top:8px}
+ .vs .live .cabinetQuote .configurator #options .documents :is(#assembly,#catalog){min-height:40px;margin-top:6px}
+}
+.vs .live .cabinetQuote #cabinetStep :is(#metal,#knob,#pull){display:none}
+.vs .live .cabinetQuote .studioFoot{padding-top:10px}
+
+.vs .live .cabinetQuote #cabinetStep .stepField:has(#pull) .stepChoices{
+  display:grid;grid-template-columns:1.4fr 1fr 1fr 1.15fr;max-width:none;
+}
+.vs .live .cabinetQuote #cabinetStep .stepField:has(#pull) button{padding-inline:2px}
+
+@media(max-width:420px){
+ .vs .live .cabinetQuote #cabinetStep .stepField:has(#pull) .stepChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+.vs .live .cabinetQuote[data-package=cabinet] .steps{display:none}
+.vs .live .cabinetQuote:not([data-package=cabinet]) #options .steps{display:flex;gap:2px}
+.vs .live .cabinetQuote:not([data-package=cabinet]) #options .steps button{font-size:13px;min-width:0;white-space:normal}
+.vs .live .cabinetQuote :is(#topStep,#faucetStep,#mirrorStep) .stepField{
+  grid-template-columns:minmax(0,1fr);gap:7px;margin-top:12px;
+}
+.vs .live .cabinetQuote #options #topStep .stepChoices button,
+.vs .live .cabinetQuote #options #mirrorStep .stepChoices button{
+  flex:1 0 auto;overflow-wrap:normal;white-space:nowrap;font-size:14px;
+}
+.vs .live .cabinetQuote #topStep .stepChoices{flex-wrap:wrap}
+.vs .live .cabinetQuote #mirrorStep .stepChoices{flex-wrap:wrap}

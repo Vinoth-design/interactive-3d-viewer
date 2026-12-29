@@ -45,7 +45,8 @@ export function estimate(input, db) {
     )
       throw Error('Incompatible option');
     if (!active(k)) continue;
-    const [name, delta] = schema[k][i + 1];
+    const [option, delta] = schema[k][i + 1];
+    const name = k === 'pull' && i === 0 ? 'Short bar' : option;
     parts.push({
       sku: k.toUpperCase() + '-' + i,
       description:

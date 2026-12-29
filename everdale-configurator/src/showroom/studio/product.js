@@ -1,8 +1,13 @@
+import { cabinetPDF } from './stock';
+import { setupSteps, downloadDimensions } from './steps';
 import { estimate } from './estimate';
 import db from './data.json';
 export function wire(host, mode, signal) {
   const find = (s) => host.querySelector(s),
     el = (id) => find('#' + id);
+  const syncSteps = setupSteps(host, mode);
+  host.dataset.package = mode;
+  if (mode !== 'cabinet') find('.measureChoice').firstChild.textContent = 'Cabinet dimensions';
   const buttons = [...host.querySelectorAll('.order button')];
   const checkout = el('checkout'),
     dialog = find('.summarySheet'),
@@ -41,10 +46,36 @@ export function wire(host, mode, signal) {
   host.addEventListener('viewchange', sync, { signal });
   function channel(value) {
     host.dataset.special = String(value);
+    {
+      const stockUI = !value;
+      host.classList.add('cabinetViewer');
+      host.classList.toggle('stockUI', stockUI);
+      host.classList.toggle('cabinetQuote',value);
+      if (el('catalog').dataset.quote !== String(value)) {
+        el('catalog').dataset.quote=String(value);
+        el('assembly').querySelector('span').textContent=value?'PDF  ›':'Download PDF ↓';
+        el('catalog').firstChild.textContent=value?'Product catalogue ':'Product catalog ';
+        el('catalog').querySelector('span').textContent=value?'Download Brochure  ›':'Brochure PDF ↓';
+      }
+      const more = find('.moreTools');
+      if (more.dataset.stock !== String(stockUI)) {
+        more.open = stockUI;
+        const room = el('environment');
+        room.open = stockUI;
+        room.querySelector('summary').hidden = stockUI;
+        find('#moods label').textContent = stockUI ? 'Room atmosphere' : 'Lighting & surfaces';
+        for (const id of ['dimensions','priceDetails','refs','restore','reference','reset']) el(id).hidden = stockUI;
+        more.dataset.stock = String(stockUI);
+      }
+      const isolate = el('bathSwitch');
+      if (isolate && isolate.parentElement !== find('.viewModes')) find('.viewModes').append(isolate);
+      el('panel36').hidden = true;
+    }
+    if (value) syncSteps();
     buttons.forEach((b, i) =>
       b.setAttribute('aria-pressed', String(!!i === value)),
     );
-    checkout.textContent = value ? 'Request a Quote' : 'Add to Cart';
+    checkout.textContent = value ? 'Request to Quote' : 'Add to Cart';
     checkout.disabled = invalid || (!stock && !value);
   }
   buttons.forEach(
@@ -52,10 +83,12 @@ export function wire(host, mode, signal) {
       (b.onclick = () => {
         if (special() === !!i) return;
         channel(!!i);
-        if (i) {
-          if (!invalid) draft();
-        } else reset();
-        find('.studioScroll').scrollTop = 0;
+        reset();
+        if (i && !invalid) draft();
+        const scroll = find('.studioScroll');
+        const panel = find('.configurator');
+        scroll.scrollTop = 0;
+        panel.scrollTop = 0;
       }),
   );
   function draft() {
@@ -249,7 +282,10 @@ export function wire(host, mode, signal) {
       specs();
       sync();
     },
-    bind(row, resetOptions) {
+    bind(row, resetOptions, size) {
+      for (const id of ['assembly','catalog']) el(id).onclick = () =>
+        cabinetPDF(id, row, size, el('finishName').textContent, host, mode);
+      el('dimensions').onclick = () => downloadDimensions(row, size);
       reset = resetOptions;
       const wrap = el('widths'),
         title = node('div', 'Cabinet width'),

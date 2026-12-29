@@ -40,6 +40,18 @@ export async function loadSet(id, mode, signal) {
     geom.setAttribute('position', new T.BufferAttribute(coords, 3));
     geom.setIndex(new T.BufferAttribute(new Uint16Array(bytes, at, nt * 3), 1));
     at += 6 * nt;
+    // encloseRoom already supplies inward-facing walls. The decor export
+    // also contains a solid side slab that blocks orbits from outside.
+    if (name === 'Limewash') {
+      const indices = geom.index.array;
+      const keep = [];
+      const onSlab = i => Math.abs(Math.abs(coords[3 * i]) - 2.56) < 0.061;
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+        if (!(onSlab(a) && onSlab(b) && onSlab(c))) keep.push(a, b, c);
+      }
+      geom.setIndex(keep);
+    }
     geom.computeVertexNormals();
     if (art && mode === 'complete') {
       geom.dispose();
@@ -115,39 +127,183 @@ const fragmentShader = `
   uniform vec3 base;
   varying vec3 n,roomPosition;
   varying vec4 projectedA,projectedB;
-  float visibility(vec4 p,sampler2D depth,vec2 uv){
-    float sampled=texture2D(depth,uv).r;
-    float z=6.4/(32.-31.8*sampled);
+  uniform sampler2D maskA,maskB;
+  uniform float surface;
+  uniform vec2 pixel;
+  uniform vec3 origin;
+  uniform bool mirror;
+  uniform int finish;
+  uniform float halfWidth;
+  // Each capture records the first visible material and its depth. A view
+  // looking straight ahead may still have a different height and distance.
+  float matchesSurface(sampler2D mask,vec2 uv){
+    return 1.-step(.5,abs(texture2D(mask,uv).r*255.-surface));
+  }
+  float visibility(vec4 p,sampler2D depth,sampler2D mask,vec2 uv){
     vec2 border=min(uv,1.-uv);
-    float inside=smoothstep(-.115,.022,min(border.x,border.y));
-    float depthMatch=1.-smoothstep(.013,.035,p.w-z);
-    return inside*mix(1.,depthMatch,smoothstep(-.013,.004,min(border.x,border.y)));
+    if(p.w<=0. || min(border.x,border.y)<=0.)return 0.;
+    if(matchesSurface(mask,uv)<.5)return 0.;
+    // Reject the antialiased fringe of a foreground object on a distant wall.
+    float z=texture2D(depth,uv).r;
+    float center=1.-smoothstep(.012,.045,p.w-6.4/(32.-31.8*z));
+    vec2 d=pixel*1.65;
+    vec4 adjacent=vec4(texture2D(depth,uv+d).r,texture2D(depth,uv-d).r,
+      texture2D(depth,uv+vec2(d.x,-d.y)).r,texture2D(depth,uv+vec2(-d.x,d.y)).r);
+    float nearZ=min(min(adjacent.x,adjacent.y),min(adjacent.z,adjacent.w));
+    return center*(1.-smoothstep(.09,.15,p.w-6.4/(32.-31.8*nearZ)));
+  }
+  // Sample outwards only on disoccluded surfaces, with a guard band to
+  // prevent the outline of the old foreground showing up in the fill.
+  vec4 recover(sampler2D mask,sampler2D plate,vec2 uv) {
+    vec4 acc=vec4(0.);
+    if(max(abs(uv.x-.5),abs(uv.y-.5))>.53)return acc;
+    vec2 d=3.5*pixel;
+    for(int i=0;i<6;i++){
+      for(int j=0;j<8;j++){
+        int k=j<4?j:j+1;
+        vec2 dir=vec2(float(k%3-1),float(k/3-1));
+        vec2 q=uv+dir*d;
+        if(max(abs(q.x-.5),abs(q.y-.5))>=.498)continue;
+        vec2 pad=pixel*2.;
+        if(matchesSurface(mask,q)*matchesSurface(mask,q-pad)*matchesSurface(mask,q+pad)<.5)continue;
+        vec3 s=textureLod(plate,q,0.).rgb;
+        acc+=vec4(s,1.);
+      }
+      if(acc.a>=3.) break;
+      d*=1.95;
+    }
+    return acc;
+  }
+  // Intersect the reflected eye ray with the return wall and windows in
+  // atelier/scene.py. The frame must slide with the eye, not with the glass.
+  vec3 glazing(){
+    vec3 ray=reflect(normalize(roomPosition-cameraPosition),vec3(0.,0.,1.));
+    vec3 local=roomPosition-origin;
+    vec2 hit=local.xy+ray.xy*(3.61-local.z)/max(.01,ray.z);
+    vec2 edge=vec2(1.59,1.18)-abs(hit-vec2(-.39,1.61));
+    float pane=smoothstep(-.035,.035,min(edge.x,edge.y));
+    float mullion=abs(mod(hit.x+1.98+.265,.53)-.265);
+    float bars=1.-smoothstep(.004,.042,min(mullion,min(abs(hit.y-2.18),abs(hit.y-.43))));
+    vec3 sky=mix(vec3(.89,.877,.853),vec3(1.,.994,.98),smoothstep(.42,2.79,hit.y));
+    float bounce=smoothstep(-.9,.55,hit.y);
+    vec3 wall=mix(vec3(.74,.68,.61),vec3(.91,.87,.81),bounce);
+    wall*=.89+.11*smoothstep(-.4,.8,abs(hit.y-.15));
+    wall+=.045*sin(hit.x*2.+hit.y*.7);
+    // Soft bounce along the window sill, baseboard and limestone floor.
+    float reveal=1.-smoothstep(.01,.05,abs(hit.y-.36));
+    wall-=reveal*.105;
+    float skirt=1.-smoothstep(.0,.05,abs(hit.y-.08));
+    wall+=skirt*.045;
+    vec2 floorHit=local.xz+ray.xz*local.y/max(.01,-ray.y);
+    vec2 seam=abs(fract(floorHit/1.22+.5)-.5);
+    float joint=1.-smoothstep(.0,.025,min(seam.x,seam.y));
+    vec3 ground=vec3(.815,.775,.737)-.025*joint+.045*sin(floorHit.x*2.+floorHit.y*1.1);
+    wall=mix(wall,ground,1.-smoothstep(-.13,.04,hit.y));
+    float lightwell=smoothstep(-.03,.03,min(.485-abs(hit.x-1.775),1.14-abs(hit.y-1.49)));
+    float slat=smoothstep(.004,.038,abs(mod(hit.x-1.295+.16,.32)-.16));
+    wall=mix(wall,mix(vec3(.48,.36,.27),sky,slat),lightwell);
+    return mix(wall,mix(sky,vec3(.37,.32,.28),bars*.63),pane);
+  }
+  // The niche back, shelf decks and vanity top are seen at a grazing
+  // angle in both captures. Shade these receivers in local coordinates
+  // rather than projecting the silhouettes of the bottles or basin.
+  // The two depth captures also give a soft estimate of nearby blockers.
+  // Keep this in source space so the shadow stays put during an orbit.
+  float shadeBehind(vec4 p){
+    vec2 q=.5+.5*p.xy/p.w;
+    float weight=0.;
+    for(int i=0;i<16;i++){
+      float radius=sqrt((float(i)+.5)/16.);
+      float angle=float(i)*2.399963;
+      vec2 shift=vec2(-5.,3.)+radius*vec2(cos(angle),sin(angle))*13.;
+      float z=texture2D(depthB,q+pixel*shift).r;
+      float gap=p.w-6.4/(32.-31.8*z);
+      weight+=smoothstep(.025,.095,gap)*(1.-smoothstep(.47,.82,gap));
+    }
+    return weight/16.;
+  }
+  vec3 shelfLight(vec3 p){
+    float side=abs(p.x-1.45);
+    float edge=1.-smoothstep(.31,.425,side);
+    float gap=min(min(abs(p.y-.082),abs(p.y-.535)),abs(p.y-.952));
+    gap=min(gap,min(abs(p.y-1.407),abs(p.y-1.875)));
+    gap=min(gap,min(abs(p.y-2.311),abs(p.y-2.623)));
+    float contact=1.-smoothstep(.018,.145,gap);
+    return vec3(.857,.818,.785)*(.86+.14*edge-.135*contact-.045*(p.x-1.45)-.225*shadeBehind(projectedB));
   }
   void main(){
+    vec3 local=roomPosition-origin;
+    // Use the actual finish on the narrow horizontal top edges.
+    if(finish==8 && n.y>.75){
+      gl_FragColor=vec4(base*vec3(1.08,1.04,1.)+.04,1.);return;
+    }
+    if(architectural>.5 && local.x<-.61 && local.z<-.39 && local.y<.106 && abs(n.z)>.8){
+      float cove=smoothstep(.0,.05,local.y);
+      gl_FragColor=vec4(vec3(.762,.704,.64)*(.82+.18*cove-.09*shadeBehind(projectedB)),1.);return;
+    }
+    if(finish==6 && local.x<-.56 && local.z<-.32 && abs(n.z)>.8){
+      // Diffuse light on the plaster behind the ladder and the olive tree.
+      // Keep the leaf shadows soft and independent of the camera.
+      float edge=smoothstep(-2.45,-2.05,local.x)*smoothstep(.56,1.08,abs(local.x));
+      float fade=smoothstep(.04,.22,local.y);
+      float shade=shadeBehind(projectedB);
+      float daylight=.018*sin(local.x*11.+local.y*18.+.5*sin(local.x*9.));
+      vec3 plaster=vec3(.856,.803,.747)*(.94+.06*fade+daylight-.16*shade);
+      gl_FragColor=vec4(plaster*(.97+.03*edge),1.);return;
+    }
+    if(finish==1 && abs(local.x-1.45)<.427 && local.z<-.46){
+      gl_FragColor=vec4(shelfLight(local),1.);return;
+    }
+    if(finish==2 && abs(local.x-1.45)<.43 && abs(n.y)>.8){
+      float grain=.015*sin(local.z*883.+sin(local.x*22.)+sin(local.z*490.));
+      float fade=smoothstep(.2,.4,-local.z);
+      vec3 wood=vec3(.741,.556,.42)*(.99-.28*fade)+grain;
+      // Soft contact at the actual prop footprints in the shared set.
+      float footprint=0.;
+      if(local.y<.8)footprint=1.-smoothstep(.10,.16,abs(local.z+.326));
+      else if(local.y<1.2) {
+        float jar=1.15+.143*clamp(floor((local.x-1.15)/.143+.5),0.,2.);
+        footprint=1.-smoothstep(.04,.10,length(local.xz-vec2(jar,-.323)));
+        footprint+=1.-smoothstep(.075,.15,length(local.xz-vec2(1.695,-.333)));
+      } else if(local.y<1.65) {
+        float x=local.x<1.4?1.218:local.x<1.61?1.546:1.674;
+        footprint=1.-smoothstep(.038,.117,length(local.xz-vec2(x,-.32)));
+      } else if(local.y<2.1){
+        footprint=1.-smoothstep(.058,.157,length(local.xz-vec2(local.x<1.43?1.289:1.563,-.34)));
+      }
+      gl_FragColor=vec4(wood*(1.-.29*footprint),1.);return;
+    }
+    if(finish==3 && n.y>.94){
+      vec2 xy=local.xz+vec2(0.,.246);
+      float edge=smoothstep(.17,.255,abs(xy.y));
+      float shade=1.-smoothstep(.07,.23,length(xy*vec2(.94,1.15)));
+      float grain=.01*sin(56.*xy.y+3.*sin(5.*xy.x)+sin(xy.y*93.));
+      vec3 stone=vec3(.88,.845,.806)*(.98-.165*shade+.034*edge)+grain;
+      gl_FragColor=vec4(stone,1.);return;
+    }
+    if(mirror){gl_FragColor=vec4(glazing(),1.);return;}
     vec2 a=.5+.5*projectedA.xy/projectedA.w;
     vec2 b=.5+.5*projectedB.xy/projectedB.w;
-    float va=visibility(projectedA,depthA,a);
-    float vb=visibility(projectedB,depthB,b);
-    float nativeEdgeA=smoothstep(-.136,.02,min(min(a.x,a.y),min(1.-a.x,1.-a.y)));
-    float nativeEdgeB=smoothstep(-.136,.02,min(min(b.x,b.y),min(1.-b.x,1.-b.y)));
-    va=mix(va,nativeEdgeA,1.-smoothstep(.00001,.003,blend));
-    vb=mix(vb,nativeEdgeB,smoothstep(.997,1.,blend));
+    float va=visibility(projectedA,depthA,maskA,a);
+    float vb=visibility(projectedB,depthB,maskB,b);
     float wa=(1.-blend)*va, wb=blend*vb;
-    float sum=wa+wb;
+    if(wa+wb<.001){wa=va;wb=vb;}
     vec3 A=texture2D(plateA,a).rgb, B=texture2D(plateB,b).rgb;
-    vec3 projected=(A*wa+B*wb)/max(sum,.00001);
+    vec3 projected=(A*wa+B*wb)/max(wa+wb,.00001);
     float intensity=.86+.17*dot(normalize(n),normalize(vec3(-1.,.73,.59)));
     vec3 fallback=base*intensity;
-    float boundary=mix(nativeEdgeA,nativeEdgeB,blend);
-    vec3 spill=mix(A,B,blend);
-    vec3 edgeColor=mix(spill,vec3(.729,.678,.615),smoothstep(.0,.13,1.-boundary)*.53);
-    fallback=mix(fallback,edgeColor,architectural*(1.-smoothstep(.63,.975,boundary)));
-    // Use the opposing camera only where it really saw this point.
-    if(sum<.001 && va+vb>.01)projected=(A*va+B*vb)/(va+vb);
-    float distanceFromPlate=length(max(abs(mix(a,b,blend)-.5)-.5,vec2(0.)));
-    float cover=smoothstep(0.,.14,va+vb);
-    if(architectural>.5)cover*=1.-smoothstep(0.,.066,distanceFromPlate);
+    if(architectural>.5 && abs(n.x)>.9)fallback=mix(fallback,vec3(.781,.73,.68),.78);
+    float cover=smoothstep(0.,.24,va+vb);
+    if(cover<1. && abs(b.x-.5)<.54 && finish!=4 && finish!=5){
+      vec4 samples=recover(maskB,plateB,b);
+      if(samples.a<2.) samples+=recover(maskA,plateA,a);
+      if(samples.a>0.)fallback=mix(fallback,samples.rgb/samples.a,.98);
+      if(architectural>.5 && abs(n.x)>.9)
+        fallback=mix(fallback,vec3(.781,.73,.68),smoothstep(.47,.525,abs(b.x-.5)));
+    }
     vec3 finalLight=mix(fallback,projected,cover);
+    if(architectural>.5 && abs(n.x)>.9)
+      finalLight=mix(finalLight,vec3(.79,.74,.69),smoothstep(.43,.505,abs(b.x-.5))*.96);
     // Outside both camera frustums show a continuous floor in world units.
     // Extending the last texel would streak the runner on portrait screens.
     vec2 stone=roomPosition.xz;
@@ -158,6 +314,29 @@ const fragmentShader = `
       float grain=.005*sin(stone.x*15.+sin(stone.y*29.))+.01*sin(stone.x*6.24+stone.y*4.1);
       float light=.92+.08*cos(stone.x*1.51-.6*stone.y);
       finalLight=mix(finalLight,vec3(.758,.704,.644)*light+grain-line*.042,lower);
+    }
+    if(finish==5 && abs(local.x)<.8 && matchesSurface(maskB,vec2(b.x,.883))>.5){
+      // Continue the same vertical fluting behind the fittings. Sample
+      // from the clear upper band instead of a nearby bottle or basin.
+      vec2 uv=vec2(b.x,.883);
+      vec3 oak=textureLod(plateB,uv,.4).rgb;
+      float contact=smoothstep(.56,1.36,local.y);
+      float edge=1.-smoothstep(.0,.21,abs(local.x));
+      float shadow=.095*(1.-smoothstep(.25,.56,length(local.xy-vec2(.045,1.53))));
+      finalLight=oak*(.93+.055*contact-.055*edge*(1.-contact)-shadow);
+    }
+    if(finish==7 && abs(n.y)>.85 && local.y<.025){
+      float nearPot=length(local.xz-vec2(-1.296,-.083));
+      float repair=1.-smoothstep(.27,.53,nearPot);
+      vec3 tile=vec3(.773,.727,.681)*(.98+.026*sin(local.x*6.+local.z*9.));
+      finalLight=mix(finalLight,tile,repair);
+      float distanceToBase=length(max(abs(local.xz-vec2(.015,-.246))-vec2(halfWidth,.225),vec2(0.)));
+      finalLight*=1.-.24*(1.-smoothstep(.13,.247,nearPot))-.13*(1.-smoothstep(0.,.135,distanceToBase));
+    }
+    if(finish==4) {
+      float rim=pow(1.-abs(dot(normalize(n),normalize(cameraPosition-roomPosition))),2.);
+      vec3 ceramic=vec3(.886,.848,.802)*(.97+.16*n.y-.06*n.x)+rim*.08;
+      finalLight=mix(ceramic,finalLight,.45*cover);
     }
     if(retail>.5 && abs(n.x)>.89){
       float grain=sin(roomPosition.z*631.+.95*sin(5.*roomPosition.y))*.009+sin(roomPosition.z*1220.+1.1*sin(3.*roomPosition.y))*.008;
@@ -178,21 +357,40 @@ export function captureSet({
   options,
 }) {
   const data = [];
-  const depthPass = new T.MeshDepthMaterial({ side: T.DoubleSide });
+  const ids = new Map(), tagged = [];
+  // A single channel is enough for the material groups in a room.
+  function tag(mesh) {
+    if (!mesh.isMesh || !mesh.material?.color) return;
+    const source = mesh.material;
+    if (!ids.has(source)) {
+      const index = ids.size + 1;
+      ids.set(source, new T.ShaderMaterial({
+        uniforms: { id: { value: index / 255 } },
+        vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: 'uniform float id; void main(){gl_FragColor=vec4(id,0.,0.,1.);}',
+        side: source.side,
+        toneMapped: false,
+      }));
+    }
+    tagged.push([mesh,source]);
+    mesh.material = ids.get(source);
+  }
   const original = renderer.getRenderTarget();
   const oldOverride = scene.overrideMaterial;
   const oldShadows = renderer.shadowMap.enabled;
   const oldBackground = scene.background;
   renderer.shadowMap.enabled = false;
-  scene.overrideMaterial = depthPass;
+  scene.overrideMaterial = null;
   scene.background = null;
   const views = [];
   try {
+    scene.traverseVisible(tag);
     for (const index of [0, 60]) {
       const cam = cameraAt(mode, index, root.position);
       const w = set.maps[0].image.width,
         h = set.maps[0].image.height;
       const target = new T.WebGLRenderTarget(w, h, {
+        minFilter: T.NearestFilter, magFilter: T.NearestFilter,
         depthTexture: new T.DepthTexture(w, h, T.UnsignedIntType),
       });
       const matrix = cam.projectionMatrix
@@ -207,7 +405,8 @@ export function captureSet({
     renderer.shadowMap.enabled = oldShadows;
     scene.overrideMaterial = oldOverride;
     scene.background = oldBackground;
-    depthPass.dispose();
+    for (const [mesh,source] of tagged) mesh.material = source;
+    for (const material of ids.values()) material.dispose();
   }
   const uniforms = {
     viewA: { value: views[0].matrix },
@@ -216,13 +415,25 @@ export function captureSet({
     plateB: { value: set.maps[1] },
     depthA: { value: views[0].target.depthTexture },
     depthB: { value: views[1].target.depthTexture },
+    maskA: { value: views[0].target.texture },
+    maskB: { value: views[1].target.texture },
+    origin: { value: root.position.clone() },
+    halfWidth: { value: new T.Box3().setFromObject(root).getSize(new T.Vector3()).x / 2 },
+    pixel: { value: new T.Vector2(1/set.maps[0].image.width,1/set.maps[0].image.height) },
     blend: { value: 0 },
   };
   const materials = new Map();
+  let liveInterior = false;
   function collect(parent, key) {
     parent.traverseVisible((mesh) => {
       if (!mesh.isMesh || !mesh.material?.color) return;
       const original = mesh.material;
+      // Front and three-quarter plates never see inside the drawer boxes.
+      // Keep their real materials and receive shadows from the case instead.
+      if (mode === 'cabinet' && key === 'cabinet' && /sealed interior|clear sealed/i.test(original.name)) {
+        liveInterior = true;
+        return;
+      }
       if (!materials.has(original)) {
         const base = original.color.clone().convertLinearToSRGB();
         if (original.map && original.name.startsWith('Oak'))
@@ -231,6 +442,17 @@ export function captureSet({
           uniforms: {
             ...uniforms,
             base: { value: base },
+            surface: { value: ids.get(original).uniforms.id.value * 255 },
+            mirror: { value: original.name.startsWith('Silver mirror') },
+            finish: { value:
+              original.name === 'Atelier Limewash' ? 1 :
+              original.name === 'Atelier Oiled oak' ? 2 :
+              original.name === 'Ivory stone' ? 3 :
+              original.name === 'Porcelain' ? 4 :
+              original.name === 'Smoked oak' ? 5 :
+              original.name === 'Plaster' ? 6 :
+              original.name === 'Limestone' ? 7 :
+              key === 'cabinet' && /Lacquer|Oak/i.test(original.name) ? 8 : 0 },
             retail: {
               value: mode !== 'complete' && !set.group.visible ? 1 : 0,
             },
@@ -276,7 +498,7 @@ export function captureSet({
           changed.push(row);
         }
       }
-      return !live.isolated && !live.cabinet && !live.room && !live.top;
+      return !liveInterior && !live.isolated && !live.cabinet && !live.room && !live.top;
     },
     after() {
       for (const [mesh, , , original] of changed) mesh.material = original;

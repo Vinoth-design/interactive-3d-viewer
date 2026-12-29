@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { clip, packages, plate } from '../design';
 import { controlsHTML } from './controls';
 import './studio.css';
+import './steps.css';
 import { transitionCSS } from './director.js';
 
 const modes = ['complete', 'combo', 'cabinet'];
@@ -169,7 +170,7 @@ export default function Live({
         <img
           className="firstLight"
           src={poster}
-          fetchPriority="high"
+          fetchpriority="high"
           alt=""
           aria-hidden="true"
         />

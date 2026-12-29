@@ -1,3 +1,4 @@
+import { stockViewer } from './stock';
 import { easeAt, duration, resolution } from './director.js';
 import { lightRoom, affordableLight } from './lighting.js';
 import { framing, capturePose, facingFront } from './camera.js';
@@ -499,6 +500,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     ) {
       shop?.faceCamera(cam);
       updatePins();
+      current?.userData.measure?.();
       const staticLight = atlas?.before(controls.getAzimuthalAngle());
       const shadows = renderer.shadowMap.enabled;
       if (staticLight) renderer.shadowMap.enabled = false;
@@ -1292,13 +1294,8 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     el('set').selectedIndex = modeIndexForLoad;
     el('custom').value = '';
     el('feedback').textContent = '';
-    el('pull').parentElement.hidden = !hasDrawers;
-    el('pull').parentElement.parentElement.style.gridTemplateColumns =
-      hasDrawers ? '1fr 1fr' : '1fr';
-    el('storage').hidden = !hasDrawers;
-    host.querySelector('label[for=storage]').style.display = hasDrawers
-      ? 'block'
-      : 'none';
+    el('pull').closest('.stepField').hidden = !hasDrawers;
+    el('storage').closest('.stepField').hidden = !hasDrawers;
     el('focusView').textContent = 'Details';
     const metals = [
       'Champagne bronze',
@@ -1686,9 +1683,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       const i = el('topType').selectedIndex;
       slab.visible = vessel.visible = i === 0;
       topVariants.forEach((g, j) => (g.visible = i === j + 1));
-      el('bowl').parentElement.hidden = i === 1;
-      el('bowl').parentElement.parentElement.style.gridTemplateColumns =
-        i === 1 ? '1fr' : '1fr 1fr';
+      el('bowl').closest('.stepField').hidden = i === 1;
       el('bowlLabel').textContent = i === 2 ? 'Undermount bowl' : 'Vessel bowl';
       el('topNote').textContent =
         (i === 1
@@ -1942,6 +1937,14 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
         0,
         0.021,
       ).scale.z = 0.53;
+      {
+        const oval = new T.Group();
+        set[1].parent.add(oval);
+        set.push(oval);
+        oval.position.copy(g.position);
+        solid(oval,new T.CylinderGeometry(.006,.009,.019,32),fitting,0,0,.0095).rotation.x=Math.PI/2;
+        solid(oval,new T.SphereGeometry(.018,40,20),fitting,0,0,.021).scale.set(1,.68,.42);
+      }
     }
     const customParts = [],
       uploadedMaps = new Map(),
@@ -2191,7 +2194,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       find('checkout').disabled =
         !!issues.length || (!stock && host.dataset.special !== 'true');
       find('packageName').textContent = [
-        'Complete vanity setup',
+        'Complete setup',
         'Vanity combo',
         'Cabinet only',
       ][getIndex('set')];
@@ -2329,7 +2332,7 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       el('camera36').querySelector('[value=top]').disabled = modeIndex === 2;
       el('topPanel').hidden = modeIndex === 2;
       host.querySelector('[data-shot=home]').textContent =
-        modeIndex === 2 ? 'Full view' : 'Room view';
+        'Full view';
       el('bathSwitch').hidden = false;
 
       el('fixtures').hidden = modeIndex !== 0;
@@ -2340,6 +2343,12 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
     configure();
 
     function apply() {
+      if (host.dataset.special === 'true') {
+        if (getIndex('pull') === 3) assign('pull',0);
+        if (![4,3,1].includes(getIndex('metal'))) assign('metal',4);
+        if (![1,4].includes(getIndex('knob'))) assign('knob',1);
+        for (const key of ['storage','interior']) assign(key,0);
+      }
       blend = null;
       dirtyShadow = true;
       updateOptions();
@@ -3019,11 +3028,15 @@ export function mount(host, initialId, initialMode, lifetime, report, fail) {
       restore(c);
     }
 
+    host.addEventListener('capture-catalog', () => paint(), {signal:session});
+    const packageParts = initialMode === 'cabinet' ? [] : [slab, vessel, ...topVariants, extra];
+    if (initialMode === 'complete') packageParts.push(...glassNodes);
+    current.userData.measure = stockViewer(host, current, box, cam, session, () => paint(), packageParts);
     product.bind(row, () => {
       for (const k of keys.slice(2)) assign(k, 0);
       if (pick === 7) pick = native;
       apply();
-    });
+    }, box.getSize(new T.Vector3()));
     reviewModel(row.id);
     const present = async () => {
       if (request !== serial) return;
